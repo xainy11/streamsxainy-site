@@ -15,19 +15,57 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       {
-        name: 'local-api-5tv',
+        name: 'local-api-handlers',
         configureServer(server) {
-          server.middlewares.use('/api/5tv', async (req, res) => {
+          const adaptAndCall = (modulePath: string) => async (req: any, res: any) => {
             try {
-              // @ts-expect-error JS serverless endpoint
-              const mod = await import('./api/5tv.js');
+              const parsedUrl = new URL(req.url || '/', 'http://localhost');
+              req.query = Object.fromEntries(parsedUrl.searchParams.entries());
+              if (req.method === 'POST' && req.body === undefined) {
+                const chunks: Buffer[] = [];
+                let total = 0;
+                await new Promise<void>((resolve, reject) => {
+                  req.on('data', (chunk: Buffer) => {
+                    total += chunk.length;
+                    if (total > 512 * 1024) {
+                      reject(new Error('Body too large'));
+                      return;
+                    }
+                    chunks.push(chunk);
+                  });
+                  req.on('end', () => resolve());
+                  req.on('error', reject);
+                });
+                const raw = Buffer.concat(chunks).toString('utf8');
+                try { req.body = raw ? JSON.parse(raw) : {}; } catch { req.body = {}; }
+              }
+              res.status = (code: number) => {
+                res.statusCode = code;
+                return res;
+              };
+              res.json = (payload: any) => {
+                if (!res.headersSent) {
+                  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                }
+                res.end(JSON.stringify(payload));
+              };
+              const mod = await import(/* @vite-ignore */ modulePath);
               await mod.default(req, res);
             } catch (e) {
-              res.statusCode = 500;
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ streams: [], embeds: [], error: String(e) }));
+              if (!res.headersSent && !res.writableEnded) {
+                res.statusCode = 500;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: String(e) }));
+              }
             }
-          });
+          };
+
+          server.middlewares.use('/api/5tv', adaptAndCall('./api/5tv.js'));
+          server.middlewares.use('/api/hires-stream', adaptAndCall('./api/hires-stream.js'));
+          server.middlewares.use('/api/soundcloud', adaptAndCall('./api/soundcloud.js'));
+          server.middlewares.use('/api/stream', adaptAndCall('./api/stream.js'));
+          server.middlewares.use('/api/youtubei', adaptAndCall('./api/youtubei.js'));
+          server.middlewares.use('/api/paxsenix-lyrics', adaptAndCall('./api/paxsenix-lyrics.js'));
         },
       },
     ],

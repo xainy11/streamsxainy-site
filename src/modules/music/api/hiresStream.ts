@@ -65,6 +65,14 @@ function cacheSet(key: string, value: { url: string; meta: HiresStream } | null)
   cacheMeta.set(key, Date.now());
 }
 
+/** Drop cached hi-res stream URL for a track after mid-song failure or expiry. */
+export function invalidateHiresStreamCache(title?: string, artist?: string) {
+  if (!title || !artist) return;
+  const key = cacheKey(title, artist);
+  resolvedCache.delete(key);
+  cacheMeta.delete(key);
+}
+
 const q = (quality?: 'lossless' | 'high' | 'low') =>
   quality ? `&quality=${quality.toUpperCase()}` : '';
 
@@ -145,10 +153,15 @@ export async function tryHiresStream(
   for (const { t } of scored.slice(0, 4)) {
     const stream = await resolveHiresStream(t.id, 'lossless');
     if (stream?.url) {
-      // Monochrome/qqdl upstreams don't send CORS headers, and the player's
-      // Web Audio graph requires CORS-clean media or it silently fails.
-      // Netease and Archive send ACAO:* so they can play direct.
-      const needsProxy = /monochrome\.st|qqdl\.site/i.test(stream.url) || stream.provider === 'Monochrome';
+      // Monochrome/Tidal and Chinese CDN upstreams often omit CORS headers (or omit them on redirects),
+      // and the Web Audio graph requires CORS-clean media or playback goes silent.
+      const needsProxy =
+        /monochrome\.st|qqdl\.site|tidal\.com|kinoplus\.online|126\.net|music\.163\.com|kugou\.com|joox\.com|migu\.cn/i.test(stream.url) ||
+        stream.provider === 'Monochrome' ||
+        stream.provider === 'Netease' ||
+        stream.provider === 'Kugou' ||
+        stream.provider === 'Joox' ||
+        stream.provider === 'Migu';
       // loadStream requires an absolute http(s) URL — relative /api paths throw
       const url = needsProxy
         ? `${window.location.origin}${BASE}?proxy=${encodeURIComponent(stream.url)}`

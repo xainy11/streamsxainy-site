@@ -15,10 +15,10 @@ let fakeEvents: any = null;
 const calls: string[] = [];
 g.YT = { Player: class { constructor(_id: string, opts: any) { fakeEvents = opts.events; setTimeout(() => fakeEvents.onReady(), 5); }
   loadVideoById(o: any) { calls.push('load:' + o.videoId + ':' + o.suggestedQuality); }
-  playVideo() { calls.push('play'); } pauseVideo() {} setVolume() {} mute() {} unMute() {} setPlaybackQuality() {}
+  playVideo() { calls.push('play'); } pauseVideo() { calls.push('pause'); } setVolume() {} mute() {} unMute() {} setPlaybackQuality() {}
   getCurrentTime() { return 0; } getDuration() { return 100; } seekTo() {} destroy() {} } };
 
-const audio: any = { crossOrigin: '', pause() {}, removeAttribute() {}, load() {}, volume: 1, muted: false, play: async () => {}, addEventListener() {}, removeEventListener() {}, currentTime: 0 };
+const audio: any = { crossOrigin: '', pause() {}, removeAttribute() {}, load() {}, volume: 1, muted: false, play: async () => {}, addEventListener() {}, removeEventListener() {}, currentTime: 0, paused: false, ended: false, readyState: 4, networkState: 1 };
 
 
 const tick = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -62,3 +62,66 @@ test('YouTube start-up reports what YouTube actually did', async () => {
   assert.ok(calls.includes('play'), 'nudged once before giving up');
   engine.destroy();
 });
+
+test('isPrematureTrackEnd detects mid-song drops without misclassifying previews or retries', async () => {
+  const { isPrematureTrackEnd } = await import('./AudioEngine');
+  assert.equal(isPrematureTrackEnd(65, 210, 0, 'Hi-Res FLAC'), true);
+  assert.equal(isPrematureTrackEnd(199, 210, 0, 'Hi-Res FLAC'), false);
+  assert.equal(isPrematureTrackEnd(30, 210, 0, 'Apple Preview (30s)'), false);
+  assert.equal(isPrematureTrackEnd(65, 210, 2, 'Hi-Res FLAC'), false);
+  assert.equal(isPrematureTrackEnd(15, 30, 0, 'Custom Stream'), false);
+  assert.equal(isPrematureTrackEnd(2, 210, 0, 'Hi-Res FLAC'), false);
+});
+
+test('Wall-clock fades complete even when document is hidden without requestAnimationFrame', async () => {
+  const { MusicAudioEngine } = await import('./AudioEngine');
+  const fadeAudio: any = { ...audio, volume: 1 };
+  const engine = new MusicAudioEngine(fadeAudio);
+
+  g.document.hidden = true;
+  engine.startFadeOut(1200);
+  assert.equal(fadeAudio.volume, 0, 'hidden tab must snap fade-out cleanly to 0');
+  assert.equal(engine.isFaded(), true);
+
+  engine.startFadeIn(900);
+  assert.equal(fadeAudio.volume, 1, 'hidden tab must snap fade-in cleanly back to full volume');
+  assert.equal(engine.isFaded(), false);
+
+  g.document.hidden = false;
+  engine.startFadeOut(80);
+  await tick(130);
+  assert.equal(fadeAudio.volume, 0, 'wall-clock interval fade-out reaches 0 without rAF');
+  engine.startFadeIn(80);
+  await tick(130);
+  assert.equal(fadeAudio.volume, 1, 'wall-clock interval fade-in restores volume without rAF');
+
+  engine.destroy();
+});
+
+test('Unexpected YouTube background pause nudges resume instead of pausing while pause() sets intentionalPause', async () => {
+  const { MusicAudioEngine } = await import('./AudioEngine');
+  const statuses: string[] = [];
+  const engine = new MusicAudioEngine({ ...audio }, { onStatusChange: s => statuses.push(s) });
+
+  const playPromise = engine.playYouTube('bg-track');
+  await tick(20);
+  fakeEvents.onStateChange({ data: 1 });
+  assert.equal(await playPromise, 'playing');
+  assert.equal(engine.getPlaybackHealth().intentionalPause, false);
+
+  const playCallsBefore = calls.filter(c => c === 'play').length;
+  statuses.length = 0;
+  fakeEvents.onStateChange({ data: 2 });
+  await tick(290);
+  assert.equal(statuses.includes('paused'), false, 'unexpected state 2 must not mark playback paused');
+  assert.ok(calls.filter(c => c === 'play').length > playCallsBefore, 'unexpected state 2 nudges playVideo()');
+
+  engine.pause();
+  assert.equal(engine.getPlaybackHealth().intentionalPause, true);
+  fakeEvents.onStateChange({ data: 2 });
+  assert.equal(statuses.includes('paused'), true, 'explicit pause() allows paused status');
+  assert.equal(engine.getPlaybackHealth().paused, true);
+
+  engine.destroy();
+});
+

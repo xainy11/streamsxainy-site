@@ -141,6 +141,32 @@ function cacheStream(cacheKey: string, result: { url: string; isDash: boolean },
   persistStreamCache();
 }
 
+/** Evict cached InnerTube stream URLs when playback drops or returns 403/410 mid-song. */
+export function invalidateStreamUrlCache(
+  trackOrId: string | MusicTrack | { title: string; artist: string; youtubeId?: string } | null | undefined
+) {
+  if (!trackOrId) return;
+  const track = typeof trackOrId === 'string'
+    ? { title: '', artist: '', youtubeId: trackOrId }
+    : trackOrId;
+  const keysToDelete: string[] = [];
+  const idPrefix = track.youtubeId ? `${track.youtubeId}|` : null;
+  const namePrefix = track.title || track.artist
+    ? `${(track.title || '').toLowerCase()}|${(track.artist || '').toLowerCase()}|`
+    : null;
+  for (const k of streamUrlCache.keys()) {
+    if ((idPrefix && k.startsWith(idPrefix)) || (namePrefix && k.startsWith(namePrefix))) {
+      keysToDelete.push(k);
+    }
+  }
+  for (const k of keysToDelete) streamUrlCache.delete(k);
+  if (track.youtubeId) prefetchAttempted.delete(track.youtubeId);
+  if (keysToDelete.length) {
+    streamCacheDirty = true;
+    persistStreamCache();
+  }
+}
+
 /**
  * Resolves full-length audio stream for a track from YouTube Music.
  * Uses yt.music.search to find videoId, fetches basic info, and deciphers the best audio format.

@@ -15,6 +15,35 @@ export interface AudioEngineCallbacks {
 
 export type YouTubeStartResult = 'playing' | 'blocked' | 'error' | 'superseded';
 
+export interface PlaybackHealth {
+  mode: 'html5' | 'youtube';
+  intentionalPause: boolean;
+  paused: boolean;
+  ended: boolean;
+  currentTime: number;
+  duration: number;
+  readyState: number;
+  networkState: number;
+  ytState: number | null;
+}
+
+/**
+ * Detects whether an 'ended' event fired prematurely because the upstream audio stream
+ * dropped or got truncated mid-song (rather than reaching the natural end).
+ */
+export function isPrematureTrackEnd(
+  stoppedAtSec: number,
+  expectedDurationSec: number,
+  recoveryCount: number,
+  streamLabel?: string | null
+): boolean {
+  if (recoveryCount >= 2) return false;
+  if (streamLabel && /preview/i.test(streamLabel)) return false;
+  if (!Number.isFinite(stoppedAtSec) || !Number.isFinite(expectedDurationSec)) return false;
+  if (expectedDurationSec < 45) return false;
+  return stoppedAtSec >= 4 && stoppedAtSec < expectedDurationSec - 12;
+}
+
 let isYtScriptLoaded = false;
 let ytApiReadyPromise: Promise<void> | null = null;
 
@@ -83,12 +112,14 @@ export class MusicAudioEngine {
   private startWaiter: ((r: YouTubeStartResult) => void) | null = null;
   private loadToken = 0;
   private ytTimer: any = null;
+  private lastYtState: number | null = null;
+  private intentionalPause: boolean = false;
   private callbacks: AudioEngineCallbacks | null = null;
   private currentVolume: number = 1;
   private currentMuted: boolean = false;
   /** 0..1 transition gain layered over the user's volume for crossfade-style fades */
   private fadeGain: number = 1;
-  private fadeRaf: number | null = null;
+  private fadeTimer: ReturnType<typeof setInterval> | null = null;
   private fadingDirection: 'in' | 'out' | null = null;
 
   // --- Crossfade / gapless second channel ---
@@ -105,7 +136,7 @@ export class MusicAudioEngine {
   private pendingNext: { trackId: string; url: string; isDash: boolean } | null = null;
   private crossfadeLive = false;
   private promotedTrackId: string | null = null;
-  private mixRaf: number | null = null;
+  private mixTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(audioElement: HTMLAudioElement, callbacks?: AudioEngineCallbacks) {
     this.audioElement = audioElement;
@@ -126,16 +157,25 @@ export class MusicAudioEngine {
       if ((this.audioElement as any).__sourceNode) {
         this.sourceNode = (this.audioElement as any).__sourceNode;
         this.audioContext = (this.audioElement as any).__audioContext;
-        return;
+      } else {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx) {
+          this.audioContext = new AudioCtx();
+          this.sourceNode = this.audioContext.createMediaElementSource(this.audioElement);
+          this.sourceNode.connect(this.audioContext.destination);
+          (this.audioElement as any).__sourceNode = this.sourceNode;
+          (this.audioElement as any).__audioContext = this.audioContext;
+        }
       }
-
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioCtx) {
-        this.audioContext = new AudioCtx();
-        this.sourceNode = this.audioContext.createMediaElementSource(this.audioElement);
-        this.sourceNode.connect(this.audioContext.destination);
-        (this.audioElement as any).__sourceNode = this.sourceNode;
-        (this.audioElement as any).__audioContext = this.audioContext;
+      if (this.audioContext && !(this.audioContext as any).__stateWatchBound) {
+        (this.audioContext as any).__stateWatchBound = true;
+        this.audioContext.addEventListener?.('statechange', () => {
+          const ctx = this.audioContext;
+          if (!ctx) return;
+          if ((ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') && !this.intentionalPause && this.activeMode === 'html5' && !this.activeEl.paused) {
+            ctx.resume().catch(() => {});
+          }
+        });
       }
     } catch (err) {
       console.warn('Web Audio Context initialization deferred or already attached:', err);
@@ -232,7 +272,7 @@ export class MusicAudioEngine {
     this.slotMix = { a: 1, b: 1 };
     this.fadeGain = 1;
     this.fadingDirection = null;
-    if (this.mixRaf !== null) { cancelAnimationFrame(this.mixRaf); this.mixRaf = null; }
+    if (this.mixTimer !== null) { clearInterval(this.mixTimer); this.mixTimer = null; }
     const outgoing = this.otherSlot(this.activeSlot);
     const outgoingEl = this.slotEl(outgoing);
     if (outgoingEl && outgoingEl !== incomingEl) {
@@ -275,7 +315,24 @@ export class MusicAudioEngine {
   private ensureNextShaka(): Promise<any> {
     if (this.nextShaka) return Promise.resolve(this.nextShaka);
     const player = new shaka.Player();
-    player.configure({ streaming: { bufferingGoal: 30 } });
+    player.configure({
+      streaming: {
+        bufferingGoal: 30,
+        rebufferingGoal: 4,
+        retryParameters: {
+          maxAttempts: 4,
+          baseDelay: 500,
+          backoffFactor: 2,
+          fuzzFactor: 0.4,
+          timeout: 15000,
+        },
+      },
+    });
+    player.addEventListener?.('error', () => {
+      if (this.activeMode === 'html5' && this.activeSlot === 'b') {
+        this.callbacks?.onStatusChange?.('error');
+      }
+    });
     this.nextShaka = player;
     return Promise.resolve(player);
   }
@@ -288,7 +345,7 @@ export class MusicAudioEngine {
     return this.crossfadeLive;
   }
 
-  /** Begins the overlap: next channel fades in while the active one fades out. */
+  /** Begins the overlap: next channel fades in while the active one fades out (wall-clock driven so background tabs never freeze). */
   public startCrossfade(durationMs = 2400): boolean {
     if (this.activeMode !== 'html5' || !this.pendingNext || !this.nextAudio || this.crossfadeLive) {
       return false;
@@ -304,23 +361,27 @@ export class MusicAudioEngine {
       this.pendingNext = null;
       this.slotTrackId[nextSlot] = null;
       this.slotMix = { a: 1, b: 1 };
+      if (this.mixTimer !== null) { clearInterval(this.mixTimer); this.mixTimer = null; }
       try { nextEl.pause(); } catch {}
       this.applyVolume();
     });
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - t0) / durationMs);
+    if (this.mixTimer !== null) clearInterval(this.mixTimer);
+    const t0 = Date.now();
+    this.mixTimer = setInterval(() => {
+      if (!this.crossfadeLive) {
+        if (this.mixTimer !== null) { clearInterval(this.mixTimer); this.mixTimer = null; }
+        return;
+      }
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      const t = hidden ? 1 : Math.min(1, (Date.now() - t0) / Math.max(1, durationMs));
       const eased = t * t * (3 - 2 * t); // smoothstep
       this.slotMix[this.activeSlot] = 1 - eased;
       this.slotMix[nextSlot] = eased;
       this.applyVolume();
-      if (t < 1 && this.crossfadeLive) {
-        this.mixRaf = requestAnimationFrame(tick);
-      } else {
-        this.mixRaf = null;
+      if (t >= 1) {
+        if (this.mixTimer !== null) { clearInterval(this.mixTimer); this.mixTimer = null; }
       }
-    };
-    this.mixRaf = requestAnimationFrame(tick);
+    }, 45);
     return true;
   }
 
@@ -335,13 +396,25 @@ export class MusicAudioEngine {
           this.player.configure({
             streaming: {
               bufferingGoal: 30,
-              rebufferingGoal: 5,
+              rebufferingGoal: 4,
+              retryParameters: {
+                maxAttempts: 4,
+                baseDelay: 500,
+                backoffFactor: 2,
+                fuzzFactor: 0.4,
+                timeout: 15000,
+              },
             },
             manifest: {
               dash: {
                 ignoreMinBufferTime: true,
               },
             },
+          });
+          this.player.addEventListener?.('error', () => {
+            if (this.activeMode === 'html5' && this.activeSlot === 'a') {
+              this.callbacks?.onStatusChange?.('error');
+            }
           });
           this.player.attach(this.audioElement).catch((err: any) => {
             console.warn('Failed to attach Shaka Player to audio element:', err);
@@ -362,13 +435,14 @@ export class MusicAudioEngine {
         container = document.createElement('div');
         container.id = 'music-yt-hidden-player-container';
         container.style.position = 'fixed';
-        container.style.bottom = '-9999px';
-        container.style.right = '-9999px';
-        container.style.width = '200px';
-        container.style.height = '200px';
-        container.style.opacity = '0.001';
+        container.style.bottom = '0';
+        container.style.right = '0';
+        container.style.width = '2px';
+        container.style.height = '2px';
+        container.style.opacity = '0.01';
+        container.style.overflow = 'hidden';
         container.style.pointerEvents = 'none';
-        container.style.zIndex = '-999';
+        container.style.zIndex = '-1';
         document.body.appendChild(container);
       }
 
@@ -402,12 +476,22 @@ export class MusicAudioEngine {
           onStateChange: (event: any) => {
             if (this.activeMode !== 'youtube') return;
             const state = event.data;
+            this.lastYtState = typeof state === 'number' ? state : null;
             // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
             if (state === 1) {
               this.callbacks?.onStatusChange?.('playing');
               this.startYouTubeTimer();
               this.settleStart('playing');
             } else if (state === 2) {
+              if (!this.intentionalPause && !this.startWaiter) {
+                // Unexpected pause from browser background throttling / buffering hiccup: nudge resume once
+                setTimeout(() => {
+                  if (this.activeMode === 'youtube' && !this.intentionalPause && this.lastYtState === 2) {
+                    try { this.ytPlayer?.playVideo?.(); } catch {}
+                  }
+                }, 250);
+                return;
+              }
               this.callbacks?.onStatusChange?.('paused');
               this.stopYouTubeTimer();
             } else if (state === 3) {
@@ -441,7 +525,7 @@ export class MusicAudioEngine {
   }
 
   public async resumeAudioContext() {
-    if (this.audioContext && this.audioContext.state === 'suspended') {
+    if (this.audioContext && this.audioContext.state !== 'running') {
       try {
         await this.audioContext.resume();
       } catch {}
@@ -459,6 +543,7 @@ export class MusicAudioEngine {
    */
   public async playYouTube(videoId: string): Promise<YouTubeStartResult> {
     this.activeMode = 'youtube';
+    this.intentionalPause = false;
     const token = ++this.loadToken;
     this.settleStart('superseded'); // release a previous waiter
 
@@ -467,6 +552,7 @@ export class MusicAudioEngine {
     this.crossfadeLive = false;
     this.promotedTrackId = null;
     this.slotMix = { a: 1, b: 1 };
+    if (this.mixTimer !== null) { clearInterval(this.mixTimer); this.mixTimer = null; }
     this.slotTrackId = { a: null, b: null };
     this.audioElement.pause();
     this.audioElement.removeAttribute('src');
@@ -540,20 +626,24 @@ export class MusicAudioEngine {
   }
 
   /**
-   * Loads direct HTTP / DASH audio stream (e.g. for live radio stations).
+   * Loads direct HTTP / DASH audio stream (e.g. for live radio stations & lossless FLAC).
    */
   public async loadStream(streamUrl: string, isDash: boolean = false, trackId?: string): Promise<void> {
     if (!streamUrl || typeof streamUrl !== 'string' || (!streamUrl.startsWith('http') && !streamUrl.startsWith('blob:'))) {
       throw new Error(`Invalid audio stream source: ${String(streamUrl)}`);
     }
 
+    const token = ++this.loadToken;
+    this.settleStart('superseded');
     this.activeMode = 'html5';
+    this.intentionalPause = false;
     this.stopYouTubeTimer();
     // A fresh load replaces whatever was queued for crossfade.
     this.pendingNext = null;
     this.crossfadeLive = false;
     this.promotedTrackId = null;
     this.slotMix = { a: 1, b: 1 };
+    if (this.mixTimer !== null) { clearInterval(this.mixTimer); this.mixTimer = null; }
     const idle = this.otherSlot(this.activeSlot);
     const idleEl = this.slotEl(idle);
     if (idleEl && idleEl !== this.activeEl) {
@@ -568,6 +658,7 @@ export class MusicAudioEngine {
     }
 
     await this.resumeAudioContext();
+    if (token !== this.loadToken) return;
 
     const el = this.activeEl;
     const isSlotB = this.activeSlot === 'b';
@@ -575,13 +666,18 @@ export class MusicAudioEngine {
     if (isDash) {
       try {
         const player = isSlotB ? await this.ensureNextShaka() : this.player;
+        if (token !== this.loadToken) return;
         if (player) {
           await player.attach(el);
+          if (token !== this.loadToken) return;
           await player.load(streamUrl);
+          if (token !== this.loadToken) return;
           await el.play();
+          this.applyVolume();
           return;
         }
       } catch (err) {
+        if (token !== this.loadToken) return;
         console.warn('Shaka DASH load failed, trying standard audio fallback:', err);
       }
     }
@@ -594,12 +690,14 @@ export class MusicAudioEngine {
           await player.detach();
         } catch {}
       }
+      if (token !== this.loadToken) return;
       el.src = streamUrl;
       const playPromise = el.play();
       if (playPromise !== undefined) {
         await playPromise;
       }
     } catch (err: any) {
+      if (token !== this.loadToken) return;
       if (err?.name === 'NotAllowedError') {
         console.warn('Autoplay held by browser policy; user gesture will start playback');
         this.callbacks?.onStatusChange?.('paused');
@@ -609,10 +707,13 @@ export class MusicAudioEngine {
       console.error('Audio play error:', err);
       throw err;
     }
-    this.applyVolume();
+    if (token === this.loadToken) {
+      this.applyVolume();
+    }
   }
 
   public play(): Promise<void> {
+    this.intentionalPause = false;
     if (this.activeMode === 'youtube' && this.ytPlayer && typeof this.ytPlayer.playVideo === 'function') {
       try {
         this.ytPlayer.playVideo();
@@ -639,6 +740,7 @@ export class MusicAudioEngine {
   }
 
   public pause(): void {
+    this.intentionalPause = true;
     if (this.activeMode === 'youtube' && this.ytPlayer && typeof this.ytPlayer.pauseVideo === 'function') {
       try {
         this.ytPlayer.pauseVideo();
@@ -649,6 +751,21 @@ export class MusicAudioEngine {
     if (this.nextAudio) {
       try { this.nextAudio.pause(); } catch {}
     }
+  }
+
+  public getPlaybackHealth(): PlaybackHealth {
+    const el = this.activeEl;
+    return {
+      mode: this.activeMode,
+      intentionalPause: this.intentionalPause,
+      paused: this.activeMode === 'youtube' ? this.lastYtState === 2 : !!el?.paused,
+      ended: this.activeMode === 'youtube' ? this.lastYtState === 0 : !!el?.ended,
+      currentTime: this.getCurrentTime(),
+      duration: this.getDuration(),
+      readyState: typeof el?.readyState === 'number' ? el.readyState : 0,
+      networkState: typeof el?.networkState === 'number' ? el.networkState : 0,
+      ytState: this.activeMode === 'youtube' ? this.lastYtState : null,
+    };
   }
 
   public seek(seconds: number): void {
@@ -683,22 +800,33 @@ export class MusicAudioEngine {
   }
 
   private animateFade(target: number, ms: number) {
-    if (this.fadeRaf !== null) cancelAnimationFrame(this.fadeRaf);
+    if (this.fadeTimer !== null) {
+      clearInterval(this.fadeTimer);
+      this.fadeTimer = null;
+    }
     const from = this.fadeGain;
-    if (from === target) {
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    if (from === target || hidden || ms <= 0) {
       this.fadeGain = target;
+      this.fadingDirection = null;
       this.applyVolume();
       return;
     }
-    const start = performance.now();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / Math.max(1, ms));
+    const start = Date.now();
+    this.fadeTimer = setInterval(() => {
+      const isHiddenNow = typeof document !== 'undefined' && document.hidden;
+      const t = isHiddenNow ? 1 : Math.min(1, (Date.now() - start) / Math.max(1, ms));
       const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       this.fadeGain = from + (target - from) * eased;
       this.applyVolume();
-      this.fadeRaf = t < 1 ? requestAnimationFrame(step) : null;
-    };
-    this.fadeRaf = requestAnimationFrame(step);
+      if (t >= 1) {
+        if (this.fadeTimer !== null) {
+          clearInterval(this.fadeTimer);
+          this.fadeTimer = null;
+        }
+        this.fadingDirection = null;
+      }
+    }, 40);
   }
 
   /** Smooth fade to silence — call near the end of a track for a crossfade feel */
@@ -706,12 +834,6 @@ export class MusicAudioEngine {
     if (this.fadingDirection === 'out' || this.fadeGain <= 0) return;
     this.fadingDirection = 'out';
     this.animateFade(0, ms);
-    // Clear the flag once the ramp lands (or is interrupted by a fade-in)
-    const check = () => {
-      if (this.fadeRaf === null) this.fadingDirection = null;
-      else requestAnimationFrame(check);
-    };
-    requestAnimationFrame(check);
   }
 
   /** True while a fade-out has pushed gain below full — used to detect stuck-silent states */
@@ -724,11 +846,6 @@ export class MusicAudioEngine {
     if (this.fadingDirection === 'in' && this.fadeGain >= 1) return;
     this.fadingDirection = 'in';
     this.animateFade(1, ms);
-    const check = () => {
-      if (this.fadeRaf === null) this.fadingDirection = null;
-      else requestAnimationFrame(check);
-    };
-    requestAnimationFrame(check);
   }
 
   public setVolume(volume: number): void {
@@ -829,8 +946,8 @@ export class MusicAudioEngine {
 
   public destroy() {
     this.stopYouTubeTimer();
-    if (this.fadeRaf !== null) cancelAnimationFrame(this.fadeRaf);
-    if (this.mixRaf !== null) cancelAnimationFrame(this.mixRaf);
+    if (this.fadeTimer !== null) { clearInterval(this.fadeTimer); this.fadeTimer = null; }
+    if (this.mixTimer !== null) { clearInterval(this.mixTimer); this.mixTimer = null; }
     this.pendingNext = null;
     this.crossfadeLive = false;
     this.audioElement.pause();

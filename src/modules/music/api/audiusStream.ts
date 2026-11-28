@@ -6,6 +6,13 @@ interface AudiusMatch {
 
 const audiusCache = new Map<string, AudiusMatch | null>();
 
+export function invalidateAudiusStreamCache(title?: string, artist?: string) {
+  if (!title) return;
+  const cleanTitle = title.replace(/\(.*?remix.*?\)/gi, '').replace(/\[.*?\]/g, '').trim();
+  const cleanArtist = (artist || '').trim();
+  audiusCache.delete(`${cleanTitle}|${cleanArtist}`.toLowerCase());
+}
+
 /**
  * Searches Audius open network for a matching full-length audio stream.
  * Direct 320kbps MP3 stream, completely unblocked, CORS-compliant, no API keys needed.

@@ -4,9 +4,9 @@ import { Home, LayoutGrid, Library, Search, User } from 'lucide-react';
 import { useSessionStore } from './store/useSessionStore';
 import './styles/tokens.css';
 import { useMusicPlayerStore } from './store/useMusicPlayerStore';
-import { MusicAudioEngine } from './player/AudioEngine';
-import { resolveStreamUrl, resolveVideoId, resolveAlternateVideoId, getRadioTracks, prefetchStreamUrl, getInnertube } from './api/innertube';
-import { tryHiresStream, prefetchHiresStream } from './api/hiresStream';
+import { MusicAudioEngine, isPrematureTrackEnd } from './player/AudioEngine';
+import { resolveStreamUrl, resolveVideoId, resolveAlternateVideoId, getRadioTracks, prefetchStreamUrl, getInnertube, invalidateStreamUrlCache } from './api/innertube';
+import { tryHiresStream, prefetchHiresStream, invalidateHiresStreamCache } from './api/hiresStream';
 import type { MusicTrack } from './types';
 import { extensionBridge } from './extension/bridge';
 import { Sidebar } from './components/Sidebar';
@@ -17,8 +17,8 @@ import { ImmersivePlayerOverlay } from './components/ImmersivePlayerOverlay';
 import { replayRecorder } from './api/replay';
 import { fetchLyrics } from './api/lyrics';
 import { getResilientAudioFallback } from './api/fallbackAudio';
-import { getAudiusAudioStream } from './api/audiusStream';
-import { resolveSoundCloudStream, prefetchSoundCloudStream } from './api/soundcloud';
+import { getAudiusAudioStream, invalidateAudiusStreamCache } from './api/audiusStream';
+import { resolveSoundCloudStream, prefetchSoundCloudStream, invalidateSoundCloudStream } from './api/soundcloud';
 import { ARTWORK_PLACEHOLDER } from './api/ytmParse';
 import { listenTogetherClient } from './api/listenTogether';
 import { useListenTogetherStore } from './store/useListenTogetherStore';
@@ -151,6 +151,71 @@ export const MusicModule: React.FC = () => {
   const errorStreakRef = useRef(0);
   const activeChannel = useSessionStore(state => state.activeChannel);
 
+  // Mid-song playback resilience: tracks stream source health, stall timers, and resume position
+  type StreamSourceTier = 'hires' | 'innertube' | 'youtube' | 'audius' | 'soundcloud' | 'fallback';
+  const [recoveryNonce, setRecoveryNonce] = useState(0);
+  const recoveryResumeRef = useRef<{ trackId: string; seekSec: number } | null>(null);
+  const isRecoveringRef = useRef(false);
+  const lastEndedStampRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
+  const playbackHealthRef = useRef<{
+    trackKey: string;
+    activeTier: StreamSourceTier | null;
+    failedTiers: Set<StreamSourceTier>;
+    recoveryCount: number;
+    lastTime: number;
+    lastProgressAt: number;
+    nudgedForCurrentStall: boolean;
+  }>({
+    trackKey: '',
+    activeTier: null,
+    failedTiers: new Set(),
+    recoveryCount: 0,
+    lastTime: 0,
+    lastProgressAt: Date.now(),
+    nudgedForCurrentStall: false,
+  });
+
+  const recoverCurrentTrackPlayback = (reason: string, overridePositionSec?: number): boolean => {
+    const st = useMusicPlayerStore.getState();
+    const track = st.currentTrack;
+    if (!track || track.isLive) return false;
+    // Guests in a Listen Together party follow host state rather than independently hopping sources mid-song unless stream failed
+    const health = playbackHealthRef.current;
+    if (health.recoveryCount >= 2 || isRecoveringRef.current) return false;
+
+    const curPos = typeof overridePositionSec === 'number'
+      ? overridePositionSec
+      : (engineRef.current?.getCurrentTime() ?? st.currentTime);
+
+    health.recoveryCount += 1;
+    health.nudgedForCurrentStall = false;
+    health.lastProgressAt = Date.now();
+
+    const failedTier = health.activeTier;
+    if (failedTier && failedTier !== 'soundcloud') {
+      health.failedTiers.add(failedTier);
+    }
+
+    // Evict stale cached URLs so failover grabs a fresh working stream
+    if (failedTier === 'hires') invalidateHiresStreamCache(track.title, track.artist);
+    else if (failedTier === 'innertube') invalidateStreamUrlCache(track);
+    else if (failedTier === 'audius') invalidateAudiusStreamCache(track.title, track.artist);
+    else if (failedTier === 'soundcloud') invalidateSoundCloudStream(track.id);
+    else {
+      invalidateHiresStreamCache(track.title, track.artist);
+      invalidateStreamUrlCache(track);
+    }
+
+    recoveryResumeRef.current = {
+      trackId: track.id,
+      seekSec: Math.max(0, Number.isFinite(curPos) ? curPos : 0),
+    };
+    isRecoveringRef.current = true;
+    console.warn(`[playback] Recovering "${track.title}" at ${Math.round(curPos)}s (${reason}; tier=${failedTier || 'unknown'})`);
+    setRecoveryNonce(n => n + 1);
+    return true;
+  };
+
   // --- Endless playback: when the queue runs low, queue songs YouTube Music thinks fit next ---
   const radioSeeds = useRef<Set<string>>(new Set());
 
@@ -179,9 +244,35 @@ export const MusicModule: React.FC = () => {
     useMusicPlayerStore.getState().nextTrack();
   };
 
-  /** Natural track end: sleep timer "end of song" wins, then repeat-one, else advance. */
+  /** Natural track end: guard against truncated HTTP streams ending early, then sleep timer / repeat-one / advance. */
   const handleTrackEnded = () => {
     const st = useMusicPlayerStore.getState();
+    const cur = st.currentTrack;
+    if (!cur) return;
+
+    const endedKey = `${cur.id}:${st.trackPlayNonce}`;
+    const now = Date.now();
+    if (lastEndedStampRef.current.key === endedKey && now - lastEndedStampRef.current.at < 1500) {
+      return; // Deduplicate dual slot / engine ended fires
+    }
+    lastEndedStampRef.current = { key: endedKey, at: now };
+
+    const expectedDur = Math.max(st.duration || 0, cur.duration || 0);
+    const stoppedAt = engineRef.current?.getCurrentTime() ?? st.currentTime;
+    if (
+      !cur.isLive &&
+      isPrematureTrackEnd(
+        stoppedAt,
+        expectedDur,
+        playbackHealthRef.current.recoveryCount,
+        st.activeStreamInfo?.label
+      )
+    ) {
+      if (recoverCurrentTrackPlayback('premature-end', stoppedAt)) {
+        return;
+      }
+    }
+
     if (st.sleepTimerMode === 'trackEnd') {
       st.setSleepTimer('off');
       st.pause();
@@ -311,28 +402,50 @@ export const MusicModule: React.FC = () => {
       onTimeUpdate: (currentTime, duration) => {
         setTime(currentTime, duration);
         replayRecorder.onPlayTick();
+        if (Math.abs(currentTime - playbackHealthRef.current.lastTime) >= 0.15) {
+          playbackHealthRef.current.lastTime = currentTime;
+          playbackHealthRef.current.lastProgressAt = Date.now();
+          playbackHealthRef.current.nudgedForCurrentStall = false;
+        }
         // Crossfade: ease into silence over the last ~1.4s so the transition isn't a hard cut
-        if (duration && duration > 0) {
+        // Guard against partial/transient metadata durations muting the middle of a song
+        if (duration && duration >= 15 && currentTime >= 5) {
           const remaining = duration - currentTime;
           const xfActive = engine.hasPendingNext() || engine.isCrossfadeLive();
-          if (!xfActive && remaining > 0 && remaining <= 1.4) {
+          if (!xfActive && remaining > 0.05 && remaining <= 1.4) {
             engine.startFadeOut(Math.min(1400, remaining * 1000));
           } else if (remaining > 1.4 && engine.isFaded()) {
             // Seeked back out of the fade zone (or repeat-one restarted) — restore gain
             engine.startFadeIn(300);
           }
+        } else if (engine.isFaded()) {
+          engine.startFadeIn(200);
         }
       },
       onStatusChange: (status) => {
         setPlaybackStatus(status);
         if (status === 'playing') {
           engine.startFadeIn(900);
+          playbackHealthRef.current.lastProgressAt = Date.now();
+          playbackHealthRef.current.nudgedForCurrentStall = false;
           useListenTogetherStore.getState().setAutoplayBlocked(false);
+        } else if (status === 'error') {
+          const curTime = engine.getCurrentTime();
+          if (curTime > 3 && recoverCurrentTrackPlayback('engine-error', curTime)) {
+            return;
+          }
         }
         if (listenTogetherClient.currentPartyCode) {
           listenTogetherClient.updatePresenceStatus(
             status === 'playing' ? 'playing' : status === 'loading' ? 'buffering' : 'paused'
           );
+        }
+      },
+      onYouTubeError: (code) => {
+        console.warn('Mid-song YouTube playback error:', code);
+        const curTime = engine.getCurrentTime();
+        if (!recoverCurrentTrackPlayback(`yt-error-${code ?? 'unknown'}`, curTime)) {
+          setPlaybackStatus('error');
         }
       },
       onAutoplayBlocked: () => {
@@ -357,7 +470,13 @@ export const MusicModule: React.FC = () => {
 
     const handleTimeUpdate = () => {
       if (engine.activeMode === 'html5' && engine.isActiveElement(audio)) {
-        setTime(audio.currentTime, !isNaN(audio.duration) ? audio.duration : undefined);
+        const d = !isNaN(audio.duration) ? audio.duration : undefined;
+        setTime(audio.currentTime, d);
+        if (Math.abs(audio.currentTime - playbackHealthRef.current.lastTime) >= 0.15) {
+          playbackHealthRef.current.lastTime = audio.currentTime;
+          playbackHealthRef.current.lastProgressAt = Date.now();
+          playbackHealthRef.current.nudgedForCurrentStall = false;
+        }
       }
     };
 
@@ -371,11 +490,17 @@ export const MusicModule: React.FC = () => {
       if (engine.activeMode === 'html5' && engine.isActiveElement(audio)) {
         setPlaybackStatus('playing');
         engine.startFadeIn(900);
+        playbackHealthRef.current.lastProgressAt = Date.now();
+        playbackHealthRef.current.nudgedForCurrentStall = false;
       }
     };
 
     const handlePause = () => {
       if (engine.activeMode === 'html5' && engine.isActiveElement(audio)) {
+        // Ignore transient pauses caused by loading/switching src or natural track end
+        if (audio.readyState === 0 || audio.ended || isRecoveringRef.current) return;
+        const stStatus = useMusicPlayerStore.getState().playbackStatus;
+        if (stStatus === 'loading') return;
         setPlaybackStatus('paused');
       }
     };
@@ -387,10 +512,19 @@ export const MusicModule: React.FC = () => {
       }
     };
 
+    const handleStalled = () => {
+      if (engine.activeMode === 'html5' && engine.isActiveElement(audio) && !audio.paused && !audio.ended) {
+        void engine.resumeAudioContext();
+      }
+    };
+
     const handleError = () => {
       if (engine.activeMode === 'html5' && engine.isActiveElement(audio)) {
-        console.warn('Audio playback error on HTML5 element');
-        setPlaybackStatus('error');
+        console.warn('Audio playback error on HTML5 element', audio.error);
+        const curTime = audio.currentTime || useMusicPlayerStore.getState().currentTime;
+        if (!recoverCurrentTrackPlayback('html5-error', curTime)) {
+          setPlaybackStatus('error');
+        }
       }
     };
 
@@ -399,6 +533,8 @@ export const MusicModule: React.FC = () => {
     audio.addEventListener('playing', handlePlaying);
     audio.addEventListener('pause', handlePause);
     audio.addEventListener('ended', handleEnded);
+    audio.addEventListener('stalled', handleStalled);
+    audio.addEventListener('waiting', handleStalled);
     audio.addEventListener('error', handleError);
 
     // Extension bridge detection listener
@@ -414,6 +550,8 @@ export const MusicModule: React.FC = () => {
       audio.removeEventListener('playing', handlePlaying);
       audio.removeEventListener('pause', handlePause);
       audio.removeEventListener('ended', handleEnded);
+      audio.removeEventListener('stalled', handleStalled);
+      audio.removeEventListener('waiting', handleStalled);
       audio.removeEventListener('error', handleError);
       engine.destroy();
       engineRef.current = null;
@@ -450,12 +588,46 @@ export const MusicModule: React.FC = () => {
     }).catch(() => {});
   };
 
-  // 2. Respond to track changes & stream resolution
+  // 2. Respond to track changes & stream resolution (plus seamless mid-song failover)
   useEffect(() => {
     if (!currentTrack || !engineRef.current) return;
     if (playbackStatus === 'idle' && trackPlayNonce === 0) return;
 
+    const currentKey = `${currentTrack.id}:${trackPlayNonce}`;
+    if (playbackHealthRef.current.trackKey !== currentKey) {
+      playbackHealthRef.current = {
+        trackKey: currentKey,
+        activeTier: null,
+        failedTiers: new Set(),
+        recoveryCount: 0,
+        lastTime: 0,
+        lastProgressAt: Date.now(),
+        nudgedForCurrentStall: false,
+      };
+      isRecoveringRef.current = false;
+    }
+
     let isCancelled = false;
+
+    const applyRecoverySeekIfNeeded = () => {
+      const pending = recoveryResumeRef.current;
+      if (pending && pending.trackId === currentTrack.id) {
+        recoveryResumeRef.current = null;
+        if (pending.seekSec > 1 && engineRef.current) {
+          const trySeek = () => {
+            if (!engineRef.current || isCancelled) return;
+            const d = engineRef.current.getDuration();
+            if (!d || pending.seekSec < d - 2) {
+              engineRef.current.seek(pending.seekSec);
+              useMusicPlayerStore.getState().seek(pending.seekSec);
+            }
+          };
+          trySeek();
+          window.setTimeout(trySeek, 450);
+        }
+      }
+      isRecoveringRef.current = false;
+    };
 
     const loadAndPlay = async () => {
       try {
@@ -464,6 +636,7 @@ export const MusicModule: React.FC = () => {
         const promotedId = engineRef.current?.consumePromotedTrackId();
         const wasPromoted = !!promotedId && promotedId === currentTrack.id;
         if (wasPromoted) {
+          isRecoveringRef.current = false;
           replayRecorder.onTrackStart(currentTrack);
           useMusicPlayerStore.getState().setPlaybackStatus('playing');
           engineRef.current?.syncMediaSession(currentTrack, togglePlayPause, togglePlayPause, nextTrack, prevTrack);
@@ -479,6 +652,7 @@ export const MusicModule: React.FC = () => {
           return;
         }
 
+        const failedTiers = playbackHealthRef.current.failedTiers;
         setPlaybackStatus('loading');
         useMusicPlayerStore.getState().setActiveStreamInfo(null);
         replayRecorder.onTrackStart(currentTrack);
@@ -494,7 +668,10 @@ export const MusicModule: React.FC = () => {
         }
 
         // Common post-playback setup helper
-        const afterStart = () => {
+        const afterStart = (tier: StreamSourceTier) => {
+          playbackHealthRef.current.activeTier = tier;
+          playbackHealthRef.current.lastProgressAt = Date.now();
+          applyRecoverySeekIfNeeded();
           engineRef.current?.syncMediaSession(currentTrack, togglePlayPause, togglePlayPause, nextTrack, prevTrack);
           extensionBridge.updateDiscordRpc({
             title: currentTrack.title,
@@ -517,7 +694,7 @@ export const MusicModule: React.FC = () => {
             if (!isCancelled) {
               useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'Live stream', isLossless: false });
               setPlaybackStatus('playing');
-              afterStart();
+              afterStart('fallback');
             }
           }
           return;
@@ -536,20 +713,24 @@ export const MusicModule: React.FC = () => {
                   isLossless: false,
                 });
                 setPlaybackStatus('playing');
-                afterStart();
+                afterStart('soundcloud');
               }
               return;
             }
           } catch (scErr) {
             console.warn('SoundCloud stream failed:', scErr);
-            if (!isCancelled) setPlaybackStatus('error');
+            if (!isCancelled) {
+              isRecoveringRef.current = false;
+              setPlaybackStatus('error');
+            }
             return;
           }
         }
 
         // 2. HI-RES: real FLAC from multi-source lossless resolver (Monochrome/Netease/Archive)
         //    Only attempted when the user picked "lossless" quality — adds latency, so opt-in.
-        if (useMusicPlayerStore.getState().audioQuality === 'lossless'
+        if (!failedTiers.has('hires')
+            && useMusicPlayerStore.getState().audioQuality === 'lossless'
             && currentTrack.title && currentTrack.artist && !currentTrack.isLive) {
           try {
             const hires = await tryHiresStream(currentTrack.title, currentTrack.artist, currentTrack.duration);
@@ -566,7 +747,7 @@ export const MusicModule: React.FC = () => {
                   isLossless: isFlac,
                 });
                 setPlaybackStatus('playing');
-                afterStart();
+                afterStart('hires');
                 return;
               }
             }
@@ -577,23 +758,30 @@ export const MusicModule: React.FC = () => {
         if (isCancelled) return;
 
         // 3. Direct stream URL if available (e.g. companion extension or cached format)
-        let streamUrl = '';
-        let isDash = false;
-        try {
-          const resolved = await resolveStreamUrl(currentTrack);
-          if (resolved?.url && typeof resolved.url === 'string' && (resolved.url.startsWith('http') || resolved.url.startsWith('blob:'))) {
-            streamUrl = resolved.url;
-            isDash = resolved.isDash || false;
-          }
-        } catch {}
+        if (!failedTiers.has('innertube')) {
+          let streamUrl = '';
+          let isDash = false;
+          try {
+            const resolved = await resolveStreamUrl(currentTrack);
+            if (resolved?.url && typeof resolved.url === 'string' && (resolved.url.startsWith('http') || resolved.url.startsWith('blob:'))) {
+              streamUrl = resolved.url;
+              isDash = resolved.isDash || false;
+            }
+          } catch {}
 
-        if (streamUrl && engineRef.current) {
-          await engineRef.current.loadStream(streamUrl, isDash, currentTrack.id);
-          if (!isCancelled) {
-            useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'YouTube', isLossless: false });
-            setPlaybackStatus('playing');
-            afterStart();
-            return;
+          if (streamUrl && engineRef.current) {
+            try {
+              await engineRef.current.loadStream(streamUrl, isDash, currentTrack.id);
+              if (!isCancelled) {
+                useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'YouTube', isLossless: false });
+                setPlaybackStatus('playing');
+                afterStart('innertube');
+                return;
+              }
+            } catch (directErr) {
+              console.warn('Direct InnerTube stream failed, trying IFrame player:', directErr);
+              invalidateStreamUrlCache(currentTrack);
+            }
           }
         }
         if (isCancelled) return;
@@ -605,7 +793,7 @@ export const MusicModule: React.FC = () => {
           if (isCancelled || result === 'superseded') return true;
           if (result === 'playing') {
             useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'YouTube', isLossless: false });
-            afterStart();
+            afterStart('youtube');
             return true;
           }
           if (result === 'blocked') {
@@ -613,36 +801,38 @@ export const MusicModule: React.FC = () => {
             if (listenTogetherClient.currentPartyCode) {
               useListenTogetherStore.getState().setAutoplayBlocked(true);
             }
-            afterStart();
+            afterStart('youtube');
             return true;
           }
           console.warn(`YouTube would not play ${id}; trying another source`);
           return false;
         };
 
-        let videoId = currentTrack.youtubeId;
-        if (!videoId && (currentTrack.title || currentTrack.artist)) {
-          try {
-            videoId = (await resolveVideoId(currentTrack)) || undefined;
-          } catch (e) {
-            console.debug('Failed to resolve videoId:', e);
+        if (!failedTiers.has('youtube')) {
+          let videoId = currentTrack.youtubeId;
+          if (!videoId && (currentTrack.title || currentTrack.artist)) {
+            try {
+              videoId = (await resolveVideoId(currentTrack)) || undefined;
+            } catch (e) {
+              console.debug('Failed to resolve videoId:', e);
+            }
+          }
+          if (isCancelled) return;
+
+          if (videoId && (await tryYouTube(videoId))) return;
+          if (isCancelled) return;
+
+          // YouTube refused that upload (e.g. embedding disabled): try alternate upload
+          if (videoId) {
+            const altId = await resolveAlternateVideoId(currentTrack, videoId);
+            if (isCancelled) return;
+            if (altId && (await tryYouTube(altId))) return;
           }
         }
         if (isCancelled) return;
 
-        if (videoId && (await tryYouTube(videoId))) return;
-        if (isCancelled) return;
-
-        // YouTube refused that upload (e.g. embedding disabled): try alternate upload
-        if (videoId) {
-          const altId = await resolveAlternateVideoId(currentTrack, videoId);
-          if (isCancelled) return;
-          if (altId && (await tryYouTube(altId))) return;
-        }
-        if (isCancelled) return;
-
         // 5. QUATERNARY ENGINE: Audius Open Network 320kbps MP3 stream (unblocked)
-        if (currentTrack.title && currentTrack.artist) {
+        if (!failedTiers.has('audius') && currentTrack.title && currentTrack.artist) {
           try {
             const audiusStream = await getAudiusAudioStream(currentTrack.title, currentTrack.artist);
             if (audiusStream && engineRef.current) {
@@ -650,7 +840,7 @@ export const MusicModule: React.FC = () => {
               if (!isCancelled) {
                 useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'Audius', isLossless: false });
                 setPlaybackStatus('playing');
-                afterStart();
+                afterStart('audius');
                 return;
               }
             }
@@ -660,7 +850,7 @@ export const MusicModule: React.FC = () => {
         }
         if (isCancelled) return;
 
-        // 6. FINAL RESILIENT FALLBACK: Stream high-quality audio
+        // 6. FINAL RESILIENT FALLBACK: Apple iTunes AAC stream (30s preview)
         let fallbackStream = currentTrack.audioUrl;
         if (!fallbackStream && currentTrack.title && currentTrack.artist) {
           try {
@@ -671,15 +861,9 @@ export const MusicModule: React.FC = () => {
         if (fallbackStream && engineRef.current) {
           await engineRef.current.loadStream(fallbackStream, false, currentTrack.id);
           if (!isCancelled) {
-            useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'Fallback stream', isLossless: false });
+            useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'Apple Preview (30s)', isLossless: false });
             setPlaybackStatus('playing');
-            engineRef.current.syncMediaSession(
-              currentTrack,
-              togglePlayPause,
-              togglePlayPause,
-              nextTrack,
-              prevTrack
-            );
+            afterStart('fallback');
           }
           return;
         }
@@ -687,6 +871,7 @@ export const MusicModule: React.FC = () => {
         throw new Error(`No audio stream available for "${currentTrack.title}"`);
       } catch (err) {
         if (!isCancelled) {
+          isRecoveringRef.current = false;
           console.error('Failed to stream audio:', err);
           setPlaybackStatus('error');
         }
@@ -698,7 +883,54 @@ export const MusicModule: React.FC = () => {
     return () => {
       isCancelled = true;
     };
-  }, [currentTrack?.id, trackPlayNonce]);
+  }, [currentTrack?.id, trackPlayNonce, recoveryNonce]);
+
+  // 2a. Mid-song playback stall watchdog — detects silent buffer freezes & auto-recovers
+  useEffect(() => {
+    const watchdog = window.setInterval(() => {
+      const engine = engineRef.current;
+      const st = useMusicPlayerStore.getState();
+      if (!engine || !st.currentTrack || st.currentTrack.isLive) return;
+      if (isRecoveringRef.current) return;
+
+      const health = engine.getPlaybackHealth();
+      if (health.intentionalPause) return;
+
+      // Monitor whenever playing OR mid-song buffering after track already made progress (>3s)
+      const isMidSongBuffering = st.playbackStatus === 'loading' && playbackHealthRef.current.lastTime > 3;
+      if (st.playbackStatus !== 'playing' && !isMidSongBuffering) return;
+
+      if (Math.abs(health.currentTime - playbackHealthRef.current.lastTime) >= 0.2) {
+        playbackHealthRef.current.lastTime = health.currentTime;
+        playbackHealthRef.current.lastProgressAt = Date.now();
+        playbackHealthRef.current.nudgedForCurrentStall = false;
+        return;
+      }
+
+      const stalledForMs = Date.now() - playbackHealthRef.current.lastProgressAt;
+
+      // Step 1 (~5s stalled): gentle nudge (resume AudioContext, re-trigger play, micro-seek HTML5 range)
+      if (stalledForMs >= 5000 && !playbackHealthRef.current.nudgedForCurrentStall) {
+        playbackHealthRef.current.nudgedForCurrentStall = true;
+        void engine.resumeAudioContext();
+        if (health.mode === 'html5' && health.readyState <= 2) {
+          try {
+            const t = Math.max(0, health.currentTime);
+            engine.seek(t + 0.05);
+          } catch {}
+        }
+        engine.play().catch(() => {});
+        return;
+      }
+
+      // Step 2 (~10s stalled): swap cleanly to the next healthy stream tier at the exact timestamp
+      if (stalledForMs >= 10_000) {
+        recoverCurrentTrackPlayback('stall-timeout', health.currentTime);
+      }
+    }, 2000);
+
+    return () => window.clearInterval(watchdog);
+  }, []);
 
   // 2b. Crossfade trigger — start the overlap ~2.8s before the track ends
   useEffect(() => {

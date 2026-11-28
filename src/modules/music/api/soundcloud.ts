@@ -439,6 +439,10 @@ export async function resolveSoundCloudStream(track: MusicTrack): Promise<{ stre
   return { streamUrl: data.streamUrl, isHls: !!data.isHls };
 }
 
+export function invalidateSoundCloudStream(trackId: string) {
+  if (trackId) streamCache.delete(trackId);
+}
+
 export function prefetchSoundCloudStream(track: MusicTrack) {
   if (!track.soundcloudUrl) return;
   void resolveSoundCloudStream(track).catch(() => {});

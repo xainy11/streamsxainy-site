@@ -75,7 +75,19 @@ async function health() {
 }
 
 // Hosts we are willing to proxy audio from — prevents open-proxy abuse.
-const PROXY_ALLOWED_SUFFIXES = ['monochrome.st', 'qqdl.site', '126.net', 'archive.org', 'music.163.com'];
+const PROXY_ALLOWED_SUFFIXES = [
+  'monochrome.st',
+  'qqdl.site',
+  'tidal.com',
+  'kinoplus.online',
+  '126.net',
+  'archive.org',
+  'music.163.com',
+  'kugou.com',
+  'joox.com',
+  'migu.cn',
+  'audius.co',
+];
 
 function isProxyableHost(rawUrl) {
   try {
@@ -88,11 +100,25 @@ function isProxyableHost(rawUrl) {
   }
 }
 
+const MAX_PROXY_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB keeps responses fast & avoids serverless truncation
+
+function clampRangeHeader(rawRange) {
+  if (!rawRange) return null;
+  const m = /^bytes=(\d+)-(\d*)$/i.exec(String(rawRange).trim());
+  if (!m) return String(rawRange);
+  const start = Number(m[1]);
+  const end = m[2] ? Number(m[2]) : NaN;
+  if (!Number.isFinite(start) || start < 0) return String(rawRange);
+  if (Number.isFinite(end) && end >= start && end - start < MAX_PROXY_CHUNK_BYTES) {
+    return `bytes=${start}-${end}`;
+  }
+  return `bytes=${start}-${start + MAX_PROXY_CHUNK_BYTES - 1}`;
+}
+
 /**
- * Stream-proxy for upstream FLAC URLs that lack CORS headers.
- * The player's Web Audio graph requires CORS-clean media, so we fetch
- * upstream server-side and pipe it back same-origin. Range requests are
- * forwarded so seeking keeps working.
+ * Stream-proxy for upstream audio URLs that lack CORS headers.
+ * Clamps open-ended Range requests to 2 MB chunks so long lossless tracks stream
+ * smoothly without hitting serverless payload/duration timeouts mid-song.
  */
 async function proxyStream(req, res, targetUrl) {
   if (!isProxyableHost(targetUrl)) {
@@ -101,19 +127,35 @@ async function proxyStream(req, res, targetUrl) {
   const headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
     Accept: '*/*',
+    'Accept-Encoding': 'identity',
   };
-  if (req.headers.range) headers.Range = req.headers.range;
+  const clampedRange = clampRangeHeader(req.headers.range);
+  if (clampedRange) headers.Range = clampedRange;
+
+  const ac = new AbortController();
+  const connectTimer = setTimeout(() => ac.abort(), 15000);
+  const abortOnClose = () => {
+    try { ac.abort(); } catch {}
+  };
+  req.on?.('close', abortOnClose);
+  res.on?.('close', abortOnClose);
 
   let upstream;
   try {
-    upstream = await fetch(targetUrl, { headers, redirect: 'follow' });
+    upstream = await fetch(targetUrl, { headers, redirect: 'follow', signal: ac.signal });
   } catch (err) {
+    clearTimeout(connectTimer);
+    req.off?.('close', abortOnClose);
+    res.off?.('close', abortOnClose);
+    if (res.headersSent || res.writableEnded) return;
     return json(res, 502, { error: `upstream unreachable: ${err?.message || err}` });
   }
+  clearTimeout(connectTimer);
 
   const outHeaders = {
     'Content-Type': upstream.headers.get('content-type') || 'application/octet-stream',
     'Access-Control-Allow-Origin': '*',
+    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
     'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes',
     'Cache-Control': 'no-store',
   };
@@ -124,20 +166,37 @@ async function proxyStream(req, res, targetUrl) {
   res.writeHead(upstream.status, outHeaders);
 
   if (!upstream.body) {
+    req.off?.('close', abortOnClose);
+    res.off?.('close', abortOnClose);
     res.end();
     return;
   }
   const reader = upstream.body.getReader();
   try {
     for (;;) {
+      if (ac.signal.aborted || res.destroyed || res.writableEnded) break;
       const { done, value } = await reader.read();
       if (done) break;
-      res.write(Buffer.from(value));
+      const ok = res.write(Buffer.from(value));
+      if (!ok && !res.destroyed && !res.writableEnded) {
+        await new Promise((resolve) => {
+          const doneDrain = () => {
+            res.off?.('drain', doneDrain);
+            res.off?.('close', doneDrain);
+            resolve();
+          };
+          res.once('drain', doneDrain);
+          res.once('close', doneDrain);
+        });
+      }
     }
   } catch {
-    // upstream aborted mid-stream — nothing more we can do
+    // upstream aborted or client closed mid-stream
   } finally {
-    res.end();
+    try { await reader.cancel(); } catch {}
+    req.off?.('close', abortOnClose);
+    res.off?.('close', abortOnClose);
+    if (!res.writableEnded) res.end();
   }
 }
 
