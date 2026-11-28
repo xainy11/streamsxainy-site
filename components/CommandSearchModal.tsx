@@ -133,11 +133,11 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-start justify-center pt-16 sm:pt-24 px-4 pb-6 animate-in fade-in"
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-start justify-center pt-16 sm:pt-24 px-4 pb-6 animate-in fade-in"
       onClick={onClose}
     >
       <div 
-        className="w-full max-w-2xl bg-[#111115] border border-white/15 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] text-white"
+        className="w-full max-w-2xl bg-[rgba(18,18,22,0.86)] backdrop-blur-2xl backdrop-saturate-150 border border-white/15 rounded-3xl shadow-[0_24px_60px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.1)] overflow-hidden flex flex-col max-h-[80vh] text-white"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}

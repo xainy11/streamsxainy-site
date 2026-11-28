@@ -497,10 +497,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Cinema Switcher */}
         <Link
           to="/"
-          className="flex items-center justify-between gap-2 w-full px-2.5 py-2.5 rounded-2xl bg-gradient-to-r from-[rgb(var(--primary-color))]/20 via-rose-500/10 to-transparent hover:from-[rgb(var(--primary-color))]/30 border border-[rgb(var(--primary-color))]/30 hover:border-[rgb(var(--primary-color))]/60 text-white transition-all group cursor-pointer"
+          className="flex items-center justify-between gap-2 w-full px-2.5 py-2.5 rounded-2xl bg-gradient-to-r from-[rgb(var(--primary-color))]/20 via-violet-500/10 to-transparent hover:from-[rgb(var(--primary-color))]/30 border border-[rgb(var(--primary-color))]/30 hover:border-[rgb(var(--primary-color))]/60 text-white transition-all group cursor-pointer"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[rgb(var(--primary-color))] to-rose-600 flex items-center justify-center shadow-lg shadow-[rgb(var(--primary-color))]/30 shrink-0 group-hover:scale-105 transition-transform">
+            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[rgb(var(--primary-color))] to-violet-700 ring-1 ring-inset ring-white/25 flex items-center justify-center shadow-lg shadow-[rgb(var(--primary-color))]/30 shrink-0 group-hover:scale-105 transition-transform">
               <Film className="w-3.5 h-3.5 text-white" />
             </div>
             <div className="min-w-0">

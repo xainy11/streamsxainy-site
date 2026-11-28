@@ -125,7 +125,7 @@ const InteractiveRow = React.memo(({
         <div className="flex items-center gap-2.5">
           <span className="w-1 h-5 rounded-full bg-[rgb(var(--primary-color))] shrink-0" />
           {Icon && (
-            <div className="w-8 h-8 rounded-lg bg-[rgb(var(--primary-color))]/12 border border-[rgb(var(--primary-color))]/25 flex items-center justify-center text-[rgb(var(--primary-color))] shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[rgba(var(--primary-color),0.14)] border border-[rgba(var(--primary-color),0.3)] flex items-center justify-center text-[rgb(var(--primary-color))] shrink-0">
               <Icon className="w-4 h-4" />
             </div>
           )}
@@ -218,7 +218,7 @@ const Top10Showcase = React.memo(({
     <Reveal className="mb-12 relative group/top10 z-10 cv-row">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5 px-4 sm:px-6">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] to-rose-700 flex items-center justify-center text-white shadow-lg shadow-[rgb(var(--primary-color))]/30 shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] to-violet-700 ring-1 ring-inset ring-white/25 flex items-center justify-center text-white shadow-lg shadow-[rgb(var(--primary-color))]/30 shrink-0">
             <Trophy className="w-5 h-5" />
           </div>
           <div>
@@ -233,7 +233,7 @@ const Top10Showcase = React.memo(({
 
         {/* Tab Switcher & Navigation Controls */}
         <div className="flex items-center gap-3">
-          <div className="flex bg-[var(--bg-card)] p-1 rounded-xl border border-[var(--border-subtle)] text-xs font-semibold shadow-sm">
+          <div className="flex apple-glass-pill p-1 rounded-2xl text-xs font-semibold">
             {([
               { id: 'all', label: 'All' },
               { id: 'movies', label: 'Movies' },
@@ -242,9 +242,9 @@ const Top10Showcase = React.memo(({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
                   activeTab === tab.id
-                    ? 'bg-[rgb(var(--primary-color))] text-white shadow-md shadow-[rgb(var(--primary-color))]/25'
+                    ? 'bg-[rgb(var(--primary-color))] text-white shadow-md shadow-[rgb(var(--primary-color))]/35 ring-1 ring-inset ring-white/20'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
@@ -307,7 +307,7 @@ const Top10Showcase = React.memo(({
 
               {/* Poster Column */}
               <div className="w-[144px] sm:w-[168px]">
-                <div className="relative aspect-[2/3] w-full rounded-xl overflow-hidden bg-[var(--bg-card)] border border-[var(--border-subtle)] group-hover:border-[rgb(var(--primary-color))]/70 shadow-xl shadow-black/40 group-hover:shadow-[0_14px_32px_-8px_rgba(var(--primary-color),0.4)] group-hover:-translate-y-1 transition-all duration-300">
+                <div className="relative aspect-[2/3] w-full rounded-2xl overflow-hidden bg-[var(--bg-card)] border border-[var(--glass-border)] group-hover:border-[rgba(var(--primary-color),0.7)] shadow-xl shadow-black/40 group-hover:shadow-[0_14px_32px_-8px_rgba(var(--primary-color),0.4)] group-hover:-translate-y-1 transition-all duration-300">
                   <img
                     src={posterSrc}
                     alt={item.name || item.title}
@@ -678,7 +678,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
       {/* Cinematic Hero Spotlight Carousel */}
       {currentHero && (
         <div 
-          className="relative h-[clamp(440px,76vh,640px)] lg:h-[clamp(480px,80vh,680px)] w-full mb-8 sm:mb-10 group/hero overflow-hidden bg-[#09090b]"
+          className="relative h-[clamp(440px,76vh,640px)] lg:h-[clamp(480px,80vh,680px)] w-full mb-8 sm:mb-10 group/hero overflow-hidden bg-black"
           onMouseEnter={() => setIsHeroHovered(true)}
           onMouseLeave={() => setIsHeroHovered(false)}
         >
@@ -705,20 +705,20 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
             ))}
 
             {/* Top Scrim */}
-            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#09090b]/80 via-[#09090b]/35 to-transparent pointer-events-none z-10" />
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 via-black/35 to-transparent pointer-events-none z-10" />
 
             {/* Left Scrim for Text Contrast */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#09090b]/95 via-[#09090b]/70 to-transparent w-full lg:w-3/5 z-10" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/65 to-transparent w-full lg:w-3/5 z-10" />
 
             {/* Bottom Scrim */}
-            <div className="absolute inset-x-0 bottom-0 h-44 sm:h-52 bg-gradient-to-t from-[#09090b] via-[#09090b]/75 to-transparent pointer-events-none z-10" />
+            <div className="absolute inset-x-0 bottom-0 h-44 sm:h-52 bg-gradient-to-t from-black via-black/75 to-transparent pointer-events-none z-10" />
           </div>
 
           {/* Desktop Direct Hero Chevrons */}
           <button
             type="button"
             onClick={goToPrevHero}
-            className="flex absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/50 hover:bg-black/80 border border-white/15 text-white items-center justify-center opacity-70 sm:opacity-0 sm:group-hover/hero:opacity-100 transition-all cursor-pointer"
+            className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-black/50 hover:bg-black/80 border border-white/15 text-white items-center justify-center opacity-0 group-hover/hero:opacity-100 backdrop-blur-md transition-all cursor-pointer"
             aria-label="Previous Spotlight"
           >
             <ChevronLeft className="w-5 h-5" />
@@ -726,7 +726,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
           <button
             type="button"
             onClick={goToNextHero}
-            className="flex absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/50 hover:bg-black/80 border border-white/15 text-white items-center justify-center opacity-70 sm:opacity-0 sm:group-hover/hero:opacity-100 transition-all cursor-pointer"
+            className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-black/50 hover:bg-black/80 border border-white/15 text-white items-center justify-center opacity-0 group-hover/hero:opacity-100 backdrop-blur-md transition-all cursor-pointer"
             aria-label="Next Spotlight"
           >
             <ChevronRight className="w-5 h-5" />
@@ -790,7 +790,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
               <div className="flex flex-wrap items-center gap-2.5 pt-2 animate-fade-in shrink-0 relative z-30">
                 <button
                   onClick={() => handleQuickPlay(currentHero)}
-                  className="flex items-center gap-2 bg-[rgb(var(--primary-color))] hover:brightness-110 hover:scale-[1.02] active:scale-[0.98] text-white px-6 py-3 rounded-xl font-bold text-xs sm:text-sm shadow-xl shadow-[rgb(var(--primary-color))]/40 transition-all cursor-pointer"
+                  className="flex items-center gap-2 bg-[rgb(var(--primary-color))] hover:brightness-110 hover:scale-[1.02] active:scale-[0.98] text-white px-6 py-3 rounded-2xl font-bold text-xs sm:text-sm shadow-xl shadow-[rgb(var(--primary-color))]/45 ring-1 ring-inset ring-white/25 transition-all cursor-pointer"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   <span>Watch Now</span>
@@ -798,15 +798,15 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
 
                 <button
                   onClick={() => handleOpenTrailer(currentHero)}
-                  className="flex items-center gap-2 bg-black/60 hover:bg-black/80 border border-white/20 text-white px-4 py-3 rounded-xl font-semibold text-xs sm:text-sm backdrop-blur-md transition-all cursor-pointer"
+                  className="flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-4 py-3 rounded-2xl font-semibold text-xs sm:text-sm backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-all cursor-pointer"
                 >
-                  <Youtube className="w-4 h-4 text-red-500" />
+                  <Youtube className="w-4 h-4 text-[rgb(var(--primary-color))]" />
                   <span>Trailer</span>
                 </button>
 
                 <button
                   onClick={() => handleSelect(currentHero)}
-                  className="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 border border-white/20 text-white px-4 py-3 rounded-xl font-semibold text-xs sm:text-sm backdrop-blur-md transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-4 py-3 rounded-2xl font-semibold text-xs sm:text-sm backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-all cursor-pointer"
                 >
                   <Info className="w-4 h-4" />
                   <span>Details</span>
@@ -814,10 +814,10 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
 
                 <button
                   onClick={toggleWatchlistForHero}
-                  className={`p-3 rounded-xl border backdrop-blur-md transition-all flex items-center justify-center cursor-pointer ${
+                  className={`p-3 rounded-2xl border backdrop-blur-xl transition-all flex items-center justify-center cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] ${
                     inWatchlistState
-                      ? 'bg-[rgb(var(--primary-color))]/25 border-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
-                      : 'bg-black/60 hover:bg-black/80 border-white/20 text-white/85 hover:text-white'
+                      ? 'bg-[rgb(var(--primary-color))]/30 border-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
+                      : 'bg-white/10 hover:bg-white/20 border-white/20 text-white/90 hover:text-white'
                   }`}
                   title={inWatchlistState ? 'In Watchlist' : 'Add to Watchlist'}
                   aria-label={inWatchlistState ? 'In Watchlist' : 'Add to Watchlist'}
@@ -828,7 +828,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
             </div>
 
             {/* Carousel Thumbnail Strip (Bottom Right) */}
-            <div className="hidden xl:flex items-center gap-2 absolute bottom-8 right-8 z-20 bg-black/50 p-1.5 rounded-xl border border-white/10 backdrop-blur-md">
+            <div className="hidden xl:flex items-center gap-2 absolute bottom-8 right-8 z-20 bg-black/45 p-1.5 rounded-2xl border border-white/15 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(0,0,0,0.45)]">
               {featuredList.map((item, idx) => {
                 const isActive = idx === heroIndex;
                 return (
@@ -892,7 +892,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
 
         {/* Floating Glass Category Filter Bar */}
         <div className="-mt-12 sm:-mt-14 mb-4 flex justify-start">
-          <div className="inline-flex items-center gap-1.5 bg-[var(--bg-card)]/90 backdrop-blur-xl border border-[var(--border-subtle)] p-1.5 rounded-2xl shadow-2xl overflow-x-auto max-w-full custom-scrollbar">
+          <div className="inline-flex items-center gap-1.5 apple-glass p-1.5 rounded-2xl overflow-x-auto max-w-full custom-scrollbar">
             {[
               { id: 'all', label: 'All', icon: LayoutGrid },
               { id: 'movies', label: 'Movies', icon: Film },
@@ -908,8 +908,8 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                   onClick={() => setActiveCategory(cat.id)}
                   className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                     isActive
-                      ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/30'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]/70'
+                      ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/35 ring-1 ring-inset ring-white/25'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-white/[0.08]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -926,7 +926,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
             <div className="flex items-center justify-between mb-4 px-4 sm:px-6">
               <div className="flex items-center gap-2.5">
                 <span className="w-1 h-5 rounded-full bg-[rgb(var(--primary-color))]" />
-                <div className="w-8 h-8 rounded-lg bg-[rgb(var(--primary-color))]/12 border border-[rgb(var(--primary-color))]/25 flex items-center justify-center text-[rgb(var(--primary-color))]">
+                <div className="w-8 h-8 rounded-lg bg-[rgba(var(--primary-color),0.14)] border border-[rgba(var(--primary-color),0.3)] flex items-center justify-center text-[rgb(var(--primary-color))]">
                   <Clock className="w-4 h-4" />
                 </div>
                 <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">

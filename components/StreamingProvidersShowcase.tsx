@@ -116,16 +116,16 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-          <div className="flex items-center bg-[var(--bg-card)] p-1 rounded-lg border border-[var(--border-subtle)]">
+          <div className="flex items-center apple-glass-pill p-1 rounded-xl">
             <button
               type="button"
               onClick={() => {
                 setMediaType(MediaType.MOVIE);
                 setSelectedGenre(0);
               }}
-              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 mediaType === MediaType.MOVIE
-                  ? 'bg-[var(--bg-hover)] text-[var(--text-main)] font-semibold'
+                  ? 'bg-[rgb(var(--primary-color))] text-white font-semibold shadow-sm'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
             >
@@ -137,9 +137,9 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                 setMediaType(MediaType.TV);
                 setSelectedGenre(0);
               }}
-              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 mediaType === MediaType.TV
-                  ? 'bg-[var(--bg-hover)] text-[var(--text-main)] font-semibold'
+                  ? 'bg-[rgb(var(--primary-color))] text-white font-semibold shadow-sm'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
             >
@@ -219,7 +219,7 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
 
       {/* Selected Platform Filter Bar with Dynamic Brand Lighting */}
       <div
-        className="relative overflow-hidden rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 sm:p-5 space-y-4 shadow-xl"
+        className="relative overflow-hidden rounded-3xl apple-glass p-4 sm:p-5 space-y-4"
         style={{
           backgroundImage: `radial-gradient(ellipse at top left, ${selectedProvider.brandColor}1f, transparent 58%)`,
           borderColor: `${selectedProvider.brandColor}40`,

@@ -4,14 +4,14 @@ import { Link } from 'react-router-dom';
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-[var(--bg-main)] border-t border-[var(--border-subtle)] pt-12 pb-8 mt-auto transition-colors duration-200">
+    <footer className="bg-[var(--bg-main)] border-t border-[var(--glass-border)] pt-12 pb-8 mt-auto transition-colors duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10">
 
           {/* Brand */}
           <div className="col-span-2 md:col-span-1 space-y-3">
             <Link to="/" className="inline-flex items-center gap-2.5 group">
-              <span className="w-7 h-7 rounded-lg bg-[rgb(var(--primary-color))] flex items-center justify-center text-white">
+              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] via-purple-500 to-violet-700 flex items-center justify-center text-white shadow-[0_6px_18px_-4px_rgba(var(--primary-color),0.55)] ring-1 ring-inset ring-white/25">
                 <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
               </span>
               <span className="font-display font-bold text-lg tracking-tight text-[var(--text-main)]">

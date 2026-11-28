@@ -335,7 +335,7 @@ export const LiveTV: React.FC = () => {
       <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5 sticky top-0 z-10">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] to-rose-700 flex items-center justify-center text-white shadow-md shadow-[rgb(var(--primary-color))]/30 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] to-violet-700 ring-1 ring-inset ring-white/25 flex items-center justify-center text-white shadow-md shadow-[rgb(var(--primary-color))]/30 shrink-0">
               <Tv2 className="w-4 h-4" />
             </div>
             <div>

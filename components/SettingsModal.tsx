@@ -17,9 +17,9 @@ interface SettingsModalProps {
 }
 
 const THEME_OPTIONS = [
-  { id: 'red', name: 'Crimson Red', hex: '#dc2626', rgb: '220, 38, 38' },
   { id: 'purple', name: 'Royal Purple', hex: '#9333ea', rgb: '147, 51, 234' },
   { id: 'blue', name: 'Electric Blue', hex: '#2563eb', rgb: '37, 99, 235' },
+  { id: 'red', name: 'Crimson Red', hex: '#dc2626', rgb: '220, 38, 38' },
   { id: 'green', name: 'Emerald Green', hex: '#16a34a', rgb: '22, 163, 74' },
   { id: 'orange', name: 'Sunset Orange', hex: '#ea580c', rgb: '234, 88, 12' },
 ];
@@ -37,8 +37,8 @@ const SERVER_OPTIONS = [
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
   const [activeTab, setActiveTab] = useState<'appearance' | 'streaming' | 'data' | 'providers'>('appearance');
   
-  const [activeTheme, setActiveTheme] = useState('red');
-  const [customHex, setCustomHex] = useState('#dc2626');
+  const [activeTheme, setActiveTheme] = useState('purple');
+  const [customHex, setCustomHex] = useState('#9333ea');
   const [currentMode, setCurrentMode] = useState<'dark' | 'light'>('dark');
   const [defaultServer, setDefServerState] = useState('ishowstream');
   const [autoplayNext, setAutoplayState] = useState(true);
@@ -56,7 +56,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     if (isOpen) {
       setActiveTheme(getTheme());
       const stored = getTheme();
-      setCustomHex(stored.startsWith('#') ? stored : '#dc2626');
+      setCustomHex(stored.startsWith('#') ? stored : '#9333ea');
       setCurrentMode(getMode());
       setDefServerState(getDefaultServer());
       setAutoplayState(getAutoplayNext());
@@ -140,15 +140,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-fade-in" onClick={onClose}>
       <div 
-        className="w-full max-w-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-2xl apple-glass-sidebar border border-[var(--border-subtle)] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-main)]/50">
+        <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex items-center justify-between bg-white/[0.02]">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-[rgb(var(--primary-color))]/15 text-[rgb(var(--primary-color))]">
+            <div className="p-2 rounded-xl bg-[rgba(var(--primary-color),0.16)] text-[rgb(var(--primary-color))]">
               <Settings className="w-5 h-5" />
             </div>
             <div>
@@ -223,7 +223,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                     onClick={() => setCurrentMode('dark')}
                     className={`p-4 rounded-2xl border flex items-center gap-3 transition-all text-left ${
                       currentMode === 'dark'
-                        ? 'border-[rgb(var(--primary-color))] bg-[rgb(var(--primary-color))]/10 ring-1 ring-[rgb(var(--primary-color))]'
+                        ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.12)] ring-1 ring-[rgb(var(--primary-color))]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-input)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
@@ -241,7 +241,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                     onClick={() => setCurrentMode('light')}
                     className={`p-4 rounded-2xl border flex items-center gap-3 transition-all text-left ${
                       currentMode === 'light'
-                        ? 'border-[rgb(var(--primary-color))] bg-[rgb(var(--primary-color))]/10 ring-1 ring-[rgb(var(--primary-color))]'
+                        ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.12)] ring-1 ring-[rgb(var(--primary-color))]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-input)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
@@ -269,7 +269,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                       onClick={() => setActiveTheme(theme.id)}
                       className={`p-3 rounded-2xl border flex items-center gap-3 transition-all text-left ${
                         activeTheme === theme.id
-                          ? 'border-[rgb(var(--primary-color))] bg-[rgb(var(--primary-color))]/10 ring-1 ring-[rgb(var(--primary-color))]'
+                          ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.12)] ring-1 ring-[rgb(var(--primary-color))]'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-input)] hover:bg-[var(--bg-hover)]'
                       }`}
                     >
@@ -291,7 +291,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                 <div
                   className={`p-3 rounded-2xl border flex items-center gap-3 transition-all ${
                     activeTheme.startsWith('#')
-                      ? 'border-[rgb(var(--primary-color))] bg-[rgb(var(--primary-color))]/10 ring-1 ring-[rgb(var(--primary-color))]'
+                      ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.12)] ring-1 ring-[rgb(var(--primary-color))]'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-input)]'
                   }`}
                 >

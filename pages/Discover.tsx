@@ -177,7 +177,7 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
       {/* Page Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8 border-b border-[var(--border-subtle)] pb-6">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] to-rose-700 flex items-center justify-center text-white shadow-lg shadow-[rgb(var(--primary-color))]/30 shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] to-violet-700 ring-1 ring-inset ring-white/25 flex items-center justify-center text-white shadow-lg shadow-[rgb(var(--primary-color))]/30 shrink-0">
             <Compass className="w-5 h-5" />
           </div>
           <div>
@@ -382,7 +382,7 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
       {/* Floating Title Roulette Trigger */}
       <button 
         onClick={() => setIsRouletteOpen(true)}
-        className="fixed bottom-8 right-8 z-40 bg-gradient-to-br from-[rgb(var(--primary-color))] to-rose-700 text-white p-3.5 rounded-2xl shadow-xl shadow-[rgb(var(--primary-color))]/40 hover:scale-105 active:scale-95 transition-all group cursor-pointer flex items-center gap-2"
+        className="fixed bottom-8 right-8 z-40 bg-gradient-to-br from-[rgb(var(--primary-color))] to-violet-700 ring-1 ring-inset ring-white/25 text-white p-3.5 rounded-2xl shadow-xl shadow-[rgb(var(--primary-color))]/40 hover:scale-105 active:scale-95 transition-all group cursor-pointer flex items-center gap-2"
         title="Random Title Roulette"
         aria-label="Spin Movie Roulette"
       >

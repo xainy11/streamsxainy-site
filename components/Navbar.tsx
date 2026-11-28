@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
-  Search, Menu, X, Settings, Sun, Moon, Command,
-  Github, Instagram, ChevronRight, Play
+  Search, X, Settings, Sun, Moon, Command,
+  Github, Instagram, ChevronRight, Home, Compass,
+  Sparkles, Trophy, Tv, Music2, Bookmark, PanelLeft
 } from 'lucide-react';
 import { CommandSearchModal } from './CommandSearchModal';
 import { TMDBResult, MediaType } from '../types';
@@ -14,6 +15,17 @@ interface NavbarProps {
   currentMode: 'light' | 'dark';
   onToggleMode: () => void;
 }
+
+const StreamHubLogoMark: React.FC<{ className?: string }> = ({ className = 'w-8 h-8' }) => (
+  <span
+    className={`${className} rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] via-purple-500 to-violet-700 flex items-center justify-center text-white shadow-[0_6px_20px_-4px_rgba(var(--primary-color),0.6)] ring-1 ring-inset ring-white/25 transition-transform duration-200 group-hover:scale-105 shrink-0`}
+  >
+    <svg viewBox="0 0 24 24" className="w-4 h-4 fill-none stroke-current" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2.5" y="3.5" width="19" height="17" rx="4.5" className="fill-white/10" />
+      <polygon points="10,8.5 16,12 10,15.5" className="fill-white stroke-none" />
+    </svg>
+  </span>
+);
 
 export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onToggleMode }) => {
   const [query, setQuery] = useState('');
@@ -97,15 +109,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
   };
 
   const navLinks = [
-    { path: '/', label: 'Home', description: 'Featured films, series and resume queue' },
-    { path: '/discover', label: 'Discover', description: 'Filter by genre, year, platform and rating' },
-    { path: '/anime', label: 'Anime', description: 'Seasonal simulcasts, top series and studios' },
-    { path: '/sports', label: 'Sports', description: 'Live match fixtures, scores and standings' },
-    { path: '/livetv', label: 'Live TV', description: 'Global broadcast channels and EPG guide' },
-    { path: '/music', label: 'Music', description: 'Tracks, soundtracks and live radio' },
+    { path: '/', label: 'Home', icon: Home, description: 'Featured films, series and resume queue' },
+    { path: '/discover', label: 'Discover', icon: Compass, description: 'Filter by genre, year, platform and rating' },
+    { path: '/anime', label: 'Anime', icon: Sparkles, description: 'Seasonal simulcasts, top series and studios' },
+    { path: '/sports', label: 'Sports', icon: Trophy, description: 'Live match fixtures, scores and standings' },
+    { path: '/livetv', label: 'Live TV', icon: Tv, description: 'Global broadcast channels and EPG guide' },
+    { path: '/music', label: 'Music', icon: Music2, description: 'Tracks, soundtracks and live radio' },
     {
       path: '/library',
       label: 'Library',
+      icon: Bookmark,
       count: watchlistCount > 0 ? watchlistCount : undefined,
       description: 'Saved watchlist and playback progress',
     },
@@ -126,33 +139,50 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
     <>
       <nav
         aria-label="Main navigation"
-        className={`sticky top-0 z-40 transition-colors duration-200 overflow-x-clip ${
+        className={`sticky top-0 z-40 transition-all duration-200 overflow-x-clip ${
           isScrolled
-            ? 'bg-[var(--bg-main)]/90 backdrop-blur-xl border-b border-[var(--border-subtle)] py-3'
-            : 'bg-gradient-to-b from-[var(--bg-main)]/80 to-transparent py-3.5'
+            ? 'bg-[var(--glass-bg)] backdrop-blur-2xl backdrop-saturate-150 border-b border-[var(--glass-border)] shadow-[0_8px_32px_rgba(0,0,0,0.28)] py-2.5'
+            : 'bg-gradient-to-b from-[var(--bg-main)]/85 via-[var(--bg-main)]/45 to-transparent backdrop-blur-md py-3'
         }`}
       >
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-6 min-w-0">
+          <div className="flex items-center justify-between gap-3 min-w-0">
 
-            {/* Brand Wordmark */}
-            <Link
-              to="/"
-              className="flex items-center gap-2.5 shrink-0 select-none group"
-              title="StreamHub Home"
-            >
-              <span className="w-7 h-7 rounded-lg bg-[rgb(var(--primary-color))] flex items-center justify-center text-white transition-transform duration-150 group-hover:scale-105">
-                <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-              </span>
-              <span className="font-display font-bold text-lg tracking-tight text-[var(--text-main)] whitespace-nowrap">
-                StreamHub
-              </span>
-            </Link>
+            {/* Left: Frosted Glass Sidebar Toggle + Brand Lockup */}
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsSidebarOpen(true)}
+                aria-label="Open navigation sidebar"
+                aria-expanded={isSidebarOpen}
+                title="Open Glass Sidebar"
+                className="p-2 rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[rgba(var(--primary-color),0.5)] transition-all cursor-pointer shrink-0"
+              >
+                <PanelLeft className="w-4 h-4" />
+              </button>
 
-            {/* Primary Navigation Links */}
-            <div className="hidden lg:flex items-center gap-6 shrink-0">
+              <Link
+                to="/"
+                className="flex items-center gap-2.5 shrink-0 select-none group"
+                title="StreamHub Home"
+              >
+                <StreamHubLogoMark className="w-8 h-8" />
+                <div className="flex flex-col leading-none">
+                  <span className="font-display font-bold text-[17px] tracking-tight text-[var(--text-main)] whitespace-nowrap">
+                    StreamHub
+                  </span>
+                  <span className="hidden sm:block text-[9px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] mt-0.5">
+                    Cinema · Pro
+                  </span>
+                </div>
+              </Link>
+            </div>
+
+            {/* Center: Apple Frosted-Glass Segmented Navigation Bar with Icons */}
+            <div className="hidden lg:flex items-center gap-0.5 xl:gap-1 apple-glass-pill rounded-full p-1 shrink-0">
               {navLinks.map(link => {
-                const isCurrent = location.pathname === link.path;
+                const Icon = link.icon;
+                const isCurrent = location.pathname === link.path || (link.path !== '/' && location.pathname.startsWith(link.path));
                 return (
                   <Link
                     key={link.path}
@@ -160,20 +190,24 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                     onPointerEnter={() => preloadRoute(link.path)}
                     onFocus={() => preloadRoute(link.path)}
                     aria-current={isCurrent ? 'page' : undefined}
-                    className={`relative py-1 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                    className={`relative px-2.5 xl:px-3 py-1.5 rounded-full text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
                       isCurrent
-                        ? 'text-[var(--text-main)] font-semibold'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                        ? 'bg-[rgb(var(--primary-color))] text-white font-semibold shadow-[0_4px_16px_-2px_rgba(var(--primary-color),0.65)] ring-1 ring-inset ring-white/25'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-white/[0.08]'
                     }`}
                   >
+                    <Icon className={`w-3.5 h-3.5 shrink-0 ${isCurrent ? 'text-white' : 'text-[var(--text-muted)]'}`} />
                     <span>{link.label}</span>
                     {link.count !== undefined && (
-                      <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
-                        ({link.count})
+                      <span
+                        className={`text-[10px] font-mono tabular-nums px-1.5 py-0.2 rounded-full ${
+                          isCurrent
+                            ? 'bg-white/20 text-white'
+                            : 'bg-white/10 text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {link.count}
                       </span>
-                    )}
-                    {isCurrent && (
-                      <span className="absolute inset-x-0 -bottom-1 h-[2px] rounded-full bg-[rgb(var(--primary-color))]" />
                     )}
                   </Link>
                 );
@@ -181,16 +215,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
             </div>
 
             {/* Right Controls */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsCommandOpen(true)}
-                className="hidden md:flex items-center gap-2 bg-[var(--bg-card)]/90 hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                className="hidden md:flex items-center gap-2 apple-glass-pill hover:border-[rgba(var(--primary-color),0.5)] rounded-full px-3 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] transition-all cursor-pointer whitespace-nowrap shrink-0"
                 aria-label="Search titles"
               >
                 <Search className="w-3.5 h-3.5 shrink-0" />
-                <span className="pr-2 whitespace-nowrap">Search</span>
-                <kbd className="hidden xl:inline-flex items-center gap-0.5 text-[10px] font-mono text-[var(--text-muted)] bg-[var(--bg-main)] px-1.5 py-0.5 rounded border border-[var(--border-subtle)]">
+                <span className="hidden xl:inline pr-1">Search</span>
+                <kbd className="hidden xl:inline-flex items-center gap-0.5 text-[10px] font-mono text-[var(--text-muted)] bg-[var(--bg-main)]/60 px-1.5 py-0.5 rounded-full border border-[var(--glass-border)]">
                   {isMac ? <Command className="w-2.5 h-2.5" /> : <span>Ctrl</span>}
                   <span>K</span>
                 </kbd>
@@ -199,7 +233,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
               <button
                 type="button"
                 onClick={() => setIsCommandOpen(true)}
-                className="md:hidden p-2 rounded-lg hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                className="md:hidden p-2 rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                 aria-label="Open search"
               >
                 <Search className="w-4 h-4" />
@@ -210,7 +244,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                 onClick={onToggleMode}
                 aria-label={currentMode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 title={currentMode === 'dark' ? 'Light mode' : 'Dark mode'}
-                className="p-2 rounded-lg hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                className="p-2 rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
               >
                 {currentMode === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
@@ -220,75 +254,72 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                 onClick={onOpenSettings}
                 aria-label="Open settings"
                 title="Preferences"
-                className="p-2 rounded-lg hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                className="p-2 rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[rgb(var(--primary-color))] hover:border-[rgba(var(--primary-color),0.5)] transition-all cursor-pointer shrink-0"
               >
                 <Settings className="w-4 h-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsSidebarOpen(true)}
-                aria-label="Open navigation menu"
-                aria-expanded={isSidebarOpen}
-                className="lg:hidden p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-                title="Menu"
-              >
-                <Menu className="h-5 w-5" />
               </button>
             </div>
           </div>
         </div>
       </nav>
 
-      {/* Mobile / Drawer Navigation */}
+      {/* Apple-Inspired Frosted Glass Sidebar Drawer */}
       {isSidebarOpen && (
-        <div className="fixed inset-0 z-50 overflow-hidden">
+        <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-label="Navigation sidebar">
           <div
             onClick={() => setIsSidebarOpen(false)}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
+            className="fixed inset-0 bg-black/55 backdrop-blur-md animate-fade-in"
             aria-hidden="true"
           />
 
-          <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+          <div className="fixed inset-y-0 left-0 max-w-full flex pr-8 sm:pr-12">
             <div
               ref={sidebarRef}
-              className="w-screen max-w-sm bg-[var(--bg-card)] border-l border-[var(--border-subtle)] shadow-2xl flex flex-col justify-between overflow-y-auto custom-scrollbar"
+              className="relative w-screen max-w-[340px] apple-glass-sidebar border-r flex flex-col justify-between overflow-y-auto custom-scrollbar"
+              style={{
+                backgroundImage: 'radial-gradient(ellipse at top left, rgba(var(--primary-color), 0.16), transparent 55%)',
+              }}
             >
               <div>
-                <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
+                {/* Sidebar Header */}
+                <div className="px-5 py-4 border-b border-[var(--glass-border)] flex items-center justify-between">
                   <Link
                     to="/"
                     onClick={() => setIsSidebarOpen(false)}
-                    className="flex items-center gap-2.5"
+                    className="flex items-center gap-2.5 group"
                   >
-                    <span className="w-7 h-7 rounded-lg bg-[rgb(var(--primary-color))] flex items-center justify-center text-white">
-                      <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                    </span>
-                    <span className="font-display font-bold text-lg tracking-tight text-[var(--text-main)]">
-                      StreamHub
-                    </span>
+                    <StreamHubLogoMark className="w-8 h-8" />
+                    <div className="flex flex-col leading-none">
+                      <span className="font-display font-bold text-lg tracking-tight text-[var(--text-main)]">
+                        StreamHub
+                      </span>
+                      <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[rgb(var(--primary-color))] mt-0.5">
+                        Pro Cinema
+                      </span>
+                    </div>
                   </Link>
 
                   <button
                     type="button"
                     onClick={() => setIsSidebarOpen(false)}
-                    aria-label="Close menu"
-                    className="p-2 rounded-lg hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                    aria-label="Close sidebar"
+                    className="p-2 rounded-full apple-glass-pill text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                   >
-                    <X className="w-5 h-5" />
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
 
+                {/* Search Input */}
                 <div className="p-4 pb-2">
                   <form onSubmit={handleSubmit} className="relative">
                     <input
                       type="text"
-                      className="w-full bg-[var(--bg-input)] rounded-lg pl-9 pr-8 py-2 text-xs text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--primary-color))] border border-[var(--border-subtle)]"
+                      className="w-full apple-glass-pill rounded-xl pl-9 pr-8 py-2.5 text-xs text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--primary-color))]"
                       placeholder="Search films, series, anime..."
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                     />
-                    <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    <Search className="absolute left-3 top-3 h-3.5 w-3.5 text-[var(--text-muted)]" />
                     {query && (
                       <button
                         type="button"
@@ -301,9 +332,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                   </form>
                 </div>
 
-                <div className="px-3 py-2 space-y-0.5">
+                {/* Navigation List */}
+                <div className="px-3.5 py-2 space-y-1">
+                  <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+                    Browse
+                  </div>
                   {navLinks.map(link => {
-                    const isCurrent = location.pathname === link.path;
+                    const Icon = link.icon;
+                    const isCurrent = location.pathname === link.path || (link.path !== '/' && location.pathname.startsWith(link.path));
                     return (
                       <Link
                         key={link.path}
@@ -311,43 +347,55 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                         onTouchStart={() => preloadRoute(link.path)}
                         onPointerEnter={() => preloadRoute(link.path)}
                         onClick={() => setIsSidebarOpen(false)}
-                        className={`flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors ${
+                        className={`flex items-center justify-between px-3 py-2.5 rounded-2xl transition-all duration-150 border ${
                           isCurrent
-                            ? 'bg-[var(--bg-hover)] text-[var(--text-main)]'
-                            : 'hover:bg-[var(--bg-hover)]/60 text-[var(--text-main)]'
+                            ? 'bg-[rgba(var(--primary-color),0.16)] border-[rgba(var(--primary-color),0.4)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] text-[var(--text-main)]'
+                            : 'border-transparent hover:bg-white/[0.06] hover:border-[var(--glass-border)] text-[var(--text-main)]'
                         }`}
                       >
-                        <div className="min-w-0 pr-3">
-                          <div className="flex items-center gap-2">
-                            <span className={`text-sm font-semibold ${isCurrent ? 'text-[rgb(var(--primary-color))]' : ''}`}>
-                              {link.label}
-                            </span>
-                            {link.count !== undefined && (
-                              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
-                                ({link.count})
+                        <div className="flex items-center gap-3 min-w-0 pr-2">
+                          <span
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                              isCurrent
+                                ? 'bg-[rgb(var(--primary-color))] text-white shadow-[0_4px_14px_rgba(var(--primary-color),0.45)] ring-1 ring-inset ring-white/25'
+                                : 'apple-glass-pill text-[var(--text-muted)]'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className={`text-sm font-semibold ${isCurrent ? 'text-[var(--text-main)]' : ''}`}>
+                                {link.label}
                               </span>
-                            )}
+                              {link.count !== undefined && (
+                                <span className="text-[11px] font-mono tabular-nums px-1.5 py-0.2 rounded-full bg-[rgba(var(--primary-color),0.2)] text-[rgb(var(--primary-color))]">
+                                  {link.count}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                              {link.description}
+                            </p>
                           </div>
-                          <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
-                            {link.description}
-                          </p>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                        <ChevronRight className={`w-4 h-4 shrink-0 ${isCurrent ? 'text-[rgb(var(--primary-color))]' : 'text-[var(--text-muted)]'}`} />
                       </Link>
                     );
                   })}
                 </div>
 
-                <div className="px-5 py-4 mt-2 border-t border-[var(--border-subtle)]">
+                {/* Quick Genres */}
+                <div className="px-4 py-4 mt-2 border-t border-[var(--glass-border)]">
                   <div className="flex items-center justify-between mb-2.5">
-                    <span className="text-xs font-semibold text-[var(--text-muted)]">Genres</span>
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">Genres</span>
                     <button
                       type="button"
                       onClick={() => {
                         navigate('/discover');
                         setIsSidebarOpen(false);
                       }}
-                      className="text-xs font-medium text-[rgb(var(--primary-color))] hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[rgb(var(--primary-color))] hover:underline cursor-pointer"
                     >
                       View all
                     </button>
@@ -361,7 +409,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                           navigate(`/discover?type=movie&genre=${genre.id}&genreName=${encodeURIComponent(genre.name)}`);
                           setIsSidebarOpen(false);
                         }}
-                        className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer text-center truncate"
+                        className="px-2.5 py-1.5 rounded-xl apple-glass-pill hover:border-[rgba(var(--primary-color),0.5)] text-xs font-medium text-[var(--text-main)] transition-all cursor-pointer text-center truncate"
                       >
                         {genre.name}
                       </button>
@@ -370,12 +418,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                 </div>
               </div>
 
-              <div className="p-5 border-t border-[var(--border-subtle)] space-y-3">
+              {/* Bottom Controls */}
+              <div className="p-4 border-t border-[var(--glass-border)] space-y-3 bg-white/[0.02]">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={onToggleMode}
-                    className="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
+                    className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl apple-glass-pill hover:border-[rgba(var(--primary-color),0.5)] text-xs font-semibold text-[var(--text-main)] transition-all cursor-pointer"
                   >
                     {currentMode === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
                     <span>{currentMode === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
@@ -387,7 +436,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                       setIsSidebarOpen(false);
                       onOpenSettings();
                     }}
-                    className="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-main)] transition-colors cursor-pointer"
+                    className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[rgb(var(--primary-color))] text-white shadow-[0_6px_18px_-4px_rgba(var(--primary-color),0.5)] hover:brightness-110 text-xs font-semibold transition-all cursor-pointer"
                   >
                     <Settings className="w-3.5 h-3.5" />
                     <span>Settings</span>
