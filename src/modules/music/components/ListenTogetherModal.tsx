@@ -44,6 +44,8 @@ interface ListenTogetherModalProps {
   /** Prefilled room code from a ?party= deep link */
   joinCode?: string | null;
   onUnlockAudio?: () => void;
+  /** Called synchronously on Join/Create tap to unlock mobile browser audio playback */
+  onPrepareAudio?: () => void;
 }
 
 const REACTION_EMOJIS = ['🔥', '💜', '🎧', '🙌', '✨', '⚡'] as const;
@@ -68,6 +70,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
   onClose,
   joinCode,
   onUnlockAudio,
+  onPrepareAudio,
 }) => {
   const activeTab = useListenTogetherStore((s) => s.activeTab);
   const setActiveTab = useListenTogetherStore((s) => s.setActiveTab);
@@ -182,6 +185,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
         : `Aligning (${telemetry.driftMs > 0 ? '+' : ''}${telemetry.driftMs}ms)`;
 
   const handleCreateParty = async () => {
+    onPrepareAudio?.();
     setIsBusy(true);
     setError(null);
     const res = await listenTogetherClient.createParty(userName.trim() || 'Host', {
@@ -194,6 +198,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
   };
 
   const handleJoinParty = async (codeOverride?: string) => {
+    onPrepareAudio?.();
     const code = (codeOverride ?? inputCode).trim().toUpperCase();
     if (!code) return;
     setIsBusy(true);

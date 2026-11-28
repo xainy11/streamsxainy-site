@@ -14,11 +14,13 @@ import { listenTogetherClient } from '../api/listenTogether';
 interface FloatingPlayerProps {
   onToggleMobileSidebar?: () => void;
   onSeek: (seconds: number) => void;
+  onUnlockAudio?: () => void;
 }
 
 export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
   onToggleMobileSidebar,
   onSeek,
+  onUnlockAudio,
 }) => {
   const navigate = useNavigate();
   const [resolving, setResolving] = useState<'artist' | 'album' | null>(null);
@@ -58,12 +60,18 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
   const isPartyHost = useListenTogetherStore(state => state.isHost);
   const partySettings = useListenTogetherStore(state => state.roomSettings);
   const partyUnread = useListenTogetherStore(state => state.unreadChatCount);
+  const autoplayBlocked = useListenTogetherStore(state => state.autoplayBlocked);
   const openPartyModal = useListenTogetherStore(state => state.openModal);
 
   const isGuestRestricted = !!partyCode && !isPartyHost && partySettings.controlMode === 'host';
   const isOpenDjGuest = !!partyCode && !isPartyHost && partySettings.controlMode === 'everyone';
+  const canGuestSyncPlay = !!partyCode && !isPartyHost && (autoplayBlocked || playbackStatus === 'error' || playbackStatus === 'paused');
 
   const handleTransportPlayPause = () => {
+    if (canGuestSyncPlay && onUnlockAudio) {
+      onUnlockAudio();
+      return;
+    }
     if (isOpenDjGuest) {
       listenTogetherClient.requestRemoteControl(playbackStatus === 'playing' ? 'pause' : 'play');
       return;
@@ -278,10 +286,10 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 <button
                   type="button"
                   onClick={handleTransportPlayPause}
-                  disabled={isLoading || isGuestRestricted}
+                  disabled={isLoading || (isGuestRestricted && !canGuestSyncPlay)}
                   className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/10 active:scale-95 disabled:opacity-45 transition-all cursor-pointer"
-                  aria-label={isLoading ? 'Loading song' : isPlaying ? 'Pause' : 'Play'}
-                  title={isGuestRestricted ? 'Host controls playback' : isLoading ? 'Loading song...' : isPlaying ? 'Pause' : 'Play'}
+                  aria-label={canGuestSyncPlay ? 'Sync audio to party' : isLoading ? 'Loading song' : isPlaying ? 'Pause' : 'Play'}
+                  title={canGuestSyncPlay ? 'Tap to sync party audio' : isGuestRestricted ? 'Host controls playback' : isLoading ? 'Loading song...' : isPlaying ? 'Pause' : 'Play'}
                 >
                   {isLoading ? (
                     <Loader2 className="w-5 h-5 text-white animate-spin" />
@@ -344,9 +352,9 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
               <button
                 type="button"
                 onClick={handleTransportPlayPause}
-                disabled={isLoading || isGuestRestricted}
+                disabled={isLoading || (isGuestRestricted && !canGuestSyncPlay)}
                 className="p-1 text-white hover:scale-105 active:scale-95 disabled:opacity-45 transition-transform cursor-pointer relative"
-                title={isGuestRestricted ? 'Host controls playback' : isLoading ? 'Loading song...' : isPlaying ? 'Pause' : 'Play'}
+                title={canGuestSyncPlay ? 'Tap to sync party audio' : isGuestRestricted ? 'Host controls playback' : isLoading ? 'Loading song...' : isPlaying ? 'Pause' : 'Play'}
               >
                 {isLoading ? (
                   <div className="w-7 h-7 flex items-center justify-center">

@@ -545,17 +545,13 @@ export class XainyMusicBridge {
     return this.getAuthState(false);
   }
 
-  private localProxyUnavailable = typeof window !== 'undefined' && (
-    window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1' ||
-    window.location.hostname.endsWith('.run.app')
-  );
+  private localProxyUnavailable = false;
 
   /**
-   * Routes a YouTube InnerTube API call through the site's own Vercel function
+   * Routes a YouTube InnerTube API call through the site's own serverless function
    * (/api/youtubei). Server-side fetch bypasses CORS, so the public catalog
-   * works without the extension. Remembers when /api/youtubei isn't hosted
-   * locally so subsequent requests don't spam 404s.
+   * works without the extension (especially on mobile phones). Remembers when
+   * /api/youtubei isn't hosted locally so subsequent requests don't spam 404s.
    */
   private async fetchViaServerlessProxy(
     url: string,
@@ -583,8 +579,9 @@ export class XainyMusicBridge {
           headers: { 'Content-Type': 'application/json' },
           body: payload,
         });
-        if (!res.ok) {
-          if (base === '/api/youtubei' && (res.status === 404 || res.status === 405)) {
+        const ct = res.headers.get('content-type') || '';
+        if (!res.ok || !ct.includes('json')) {
+          if (base === '/api/youtubei' && (res.status === 404 || res.status === 405 || !ct.includes('json'))) {
             this.localProxyUnavailable = true;
           }
           continue;

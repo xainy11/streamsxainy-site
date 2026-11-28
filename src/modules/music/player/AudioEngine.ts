@@ -44,6 +44,13 @@ export function isPrematureTrackEnd(
   return stoppedAtSec >= 4 && stoppedAtSec < expectedDurationSec - 12;
 }
 
+export const SILENT_UNLOCK_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+export function isSilentUnlockSrc(src?: string | null): boolean {
+  return !!src && (src === SILENT_UNLOCK_DATA_URI || src.startsWith('data:audio/wav;base64,UklGRig'));
+}
+
 let isYtScriptLoaded = false;
 let ytApiReadyPromise: Promise<void> | null = null;
 
@@ -235,7 +242,10 @@ export class MusicAudioEngine {
   // 'ended' on the PRIMARY element — attached here so crossfade promotion runs
   // before the host component's own 'ended' listener advances the queue.
   private attachPrimaryEndedListener() {
-    this.audioElement.addEventListener('ended', () => this.handleSlotEnded('a'));
+    this.audioElement.addEventListener('ended', () => {
+      if (isSilentUnlockSrc(this.audioElement.currentSrc || this.audioElement.src)) return;
+      this.handleSlotEnded('a');
+    });
   }
 
   private handleSlotEnded(slot: 'a' | 'b') {
@@ -528,6 +538,31 @@ export class MusicAudioEngine {
     if (this.audioContext && this.audioContext.state !== 'running') {
       try {
         await this.audioContext.resume();
+      } catch {}
+    }
+  }
+
+  /**
+   * Synchronously unlocks AudioContext + HTMLAudioElement inside a user gesture
+   * (Join Room, Create Party, Tap to Sync Audio) so iOS Safari & Android Chrome
+   * allow subsequent WebSocket-triggered Listen Together playback without blocking.
+   */
+  public unlockForAutoplay() {
+    void this.resumeAudioContext();
+    const el = this.audioElement;
+    if (!el) return;
+    const activeSrc = el.currentSrc || el.getAttribute?.('src') || el.src || '';
+    if (!activeSrc || isSilentUnlockSrc(activeSrc)) {
+      try {
+        el.src = SILENT_UNLOCK_DATA_URI;
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (isSilentUnlockSrc(el.currentSrc || el.src)) {
+              try { el.pause(); el.removeAttribute('src'); el.load(); } catch {}
+            }
+          }).catch(() => {});
+        }
       } catch {}
     }
   }

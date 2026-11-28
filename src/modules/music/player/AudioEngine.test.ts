@@ -125,3 +125,50 @@ test('Unexpected YouTube background pause nudges resume instead of pausing while
   engine.destroy();
 });
 
+test('unlockForAutoplay primes idle HTMLAudioElement with silent pulse and clears cleanly without firing onEnded', async () => {
+  const { MusicAudioEngine, isSilentUnlockSrc, SILENT_UNLOCK_DATA_URI } = await import('./AudioEngine');
+  const listeners: Record<string, Function[]> = {};
+  let endedCount = 0;
+  let playCalls = 0;
+  const mobileAudio: any = {
+    crossOrigin: '',
+    src: '',
+    currentSrc: '',
+    volume: 1,
+    muted: false,
+    paused: true,
+    ended: false,
+    readyState: 0,
+    networkState: 0,
+    currentTime: 0,
+    getAttribute(attr: string) { return attr === 'src' ? this.src : null; },
+    removeAttribute(attr: string) { if (attr === 'src') { this.src = ''; this.currentSrc = ''; } },
+    load() {},
+    pause() { this.paused = true; },
+    async play() {
+      playCalls += 1;
+      this.currentSrc = this.src;
+      this.paused = false;
+    },
+    addEventListener(ev: string, fn: Function) { (listeners[ev] ||= []).push(fn); },
+    removeEventListener() {},
+  };
+
+  const engine = new MusicAudioEngine(mobileAudio, { onEnded: () => { endedCount += 1; } });
+  engine.unlockForAutoplay();
+  assert.equal(playCalls, 1, 'unlockForAutoplay triggers a synchronous play() gesture');
+  assert.equal(isSilentUnlockSrc(SILENT_UNLOCK_DATA_URI), true);
+  assert.equal(isSilentUnlockSrc('https://cdn.example.com/song.mp3'), false);
+
+  // Even if 'ended' fires while holding the silent pulse, onEnded must not advance tracks
+  mobileAudio.src = SILENT_UNLOCK_DATA_URI;
+  mobileAudio.currentSrc = SILENT_UNLOCK_DATA_URI;
+  for (const fn of listeners.ended || []) fn();
+  assert.equal(endedCount, 0, 'silent unlock pulse must not emit onEnded');
+
+  await tick(20);
+  assert.equal(mobileAudio.src, '', 'unlock pulse clears src cleanly after play resolves');
+  engine.destroy();
+});
+
+

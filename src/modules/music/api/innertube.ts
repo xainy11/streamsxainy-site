@@ -167,32 +167,63 @@ export function invalidateStreamUrlCache(
   }
 }
 
+async function resolveServerStreamUrl(videoId: string): Promise<{ url: string; isDash: boolean } | null> {
+  if (!videoId || !/^[\w-]{11}$/.test(videoId) || typeof window === 'undefined') return null;
+  try {
+    const res = await fetch(`/api/stream?id=${encodeURIComponent(videoId)}`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) return null;
+    const data = await res.json();
+    const proxyPath = typeof data?.proxyPath === 'string' ? data.proxyPath : '';
+    const rawUrl = typeof data?.url === 'string' ? data.url : '';
+    if (proxyPath) {
+      return { url: `${window.location.origin}${proxyPath}`, isDash: false };
+    }
+    if (rawUrl.startsWith('http')) {
+      return { url: `${window.location.origin}/api/stream?proxy=${encodeURIComponent(rawUrl)}`, isDash: false };
+    }
+  } catch {}
+  return null;
+}
+
 /**
  * Resolves full-length audio stream for a track from YouTube Music.
- * Uses yt.music.search to find videoId, fetches basic info, and deciphers the best audio format.
+ * Uses companion extension when present; on mobile or extensionless browsers,
+ * uses server-side /api/stream (IOS/ANDROID_VR AAC + CORS Range proxy) so playback
+ * works seamlessly without any browser extension.
  */
 export async function resolveStreamUrl(
   trackOrId: string | MusicTrack | { title: string; artist: string; youtubeId?: string }
 ): Promise<{ url: string; isDash: boolean }> {
-  const track = typeof trackOrId === 'string' 
-    ? { title: '', artist: '', youtubeId: trackOrId } 
+  const track = typeof trackOrId === 'string'
+    ? { title: '', artist: '', youtubeId: trackOrId }
     : trackOrId;
 
-  let videoId = await resolveVideoId(track);
+  const videoId = await resolveVideoId(track);
   const qualityPref = useMusicPlayerStore.getState().audioQuality;
-  const cacheKey = `${videoId || (typeof trackOrId === 'string' ? trackOrId : `${track.title}|${track.artist}`.toLowerCase())}|${qualityPref}`;
+  const hasExtension = extensionBridge.getStatus().available;
+  const cacheKey = `${videoId || (typeof trackOrId === 'string' ? trackOrId : `${track.title}|${track.artist}`.toLowerCase())}|${qualityPref}|${hasExtension ? 'ext' : 'web'}`;
 
   const cached = streamUrlCache.get(cacheKey);
   if (cached && Date.now() < cached.expiresAt) {
     return { url: cached.url, isDash: cached.isDash };
   }
 
+  // Extensionless / mobile browsers: server-side resolver returns direct AAC audio
+  // proxied through /api/stream?proxy= so IP-bound googlevideo URLs & CORS never fail.
+  if (!hasExtension && videoId) {
+    const serverStream = await resolveServerStreamUrl(videoId);
+    if (serverStream) {
+      cacheStream(cacheKey, serverStream, 1000 * 60 * 60 * 2);
+      return serverStream;
+    }
+  }
+
   const yt = await getInnertube();
 
   // 2. Fetch stream format via getInfo — it loads the player needed to
-  //    decipher signature_cipher formats. getBasicInfo races faster but
-  //    returns undecipherable formats, which silently pushed playback into
-  //    the slow YouTube-player fallback (~4s → ~8s regression).
+  //    decipher signature_cipher formats.
   if (videoId) {
     try {
       const info: any = await yt.getInfo(videoId);
@@ -242,8 +273,8 @@ export async function resolveStreamUrl(
           }
         }
 
-        // Try DASH manifest if available
-        if (!streamUrl && typeof info.toDash === 'function') {
+        // Try DASH manifest if available (extension-backed only; server IPs need proxy)
+        if (!streamUrl && hasExtension && typeof info.toDash === 'function') {
           try {
             const dashXml = await info.toDash();
             if (dashXml && typeof dashXml === 'string') {
@@ -257,8 +288,13 @@ export async function resolveStreamUrl(
       }
 
       if (streamUrl && typeof streamUrl === 'string' && streamUrl.startsWith('http')) {
-        const streamResult = { url: streamUrl, isDash: false };
-        cacheStream(cacheKey, streamResult, 1000 * 60 * 60 * 3);
+        // If resolved via server /api/youtubei without the browser extension, proxy googlevideo
+        // so server-IP-bound tokens & missing CORS headers still play cleanly on mobile.
+        const finalUrl = (!hasExtension && /googlevideo\.com/i.test(streamUrl) && typeof window !== 'undefined')
+          ? `${window.location.origin}/api/stream?proxy=${encodeURIComponent(streamUrl)}`
+          : streamUrl;
+        const streamResult = { url: finalUrl, isDash: false };
+        cacheStream(cacheKey, streamResult, 1000 * 60 * 60 * 2);
         return streamResult;
       }
     } catch (err) {

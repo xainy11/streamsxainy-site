@@ -39,8 +39,8 @@ const CACHE_MAX = 300;
 const CACHE_TTL = 30 * 60 * 1000; // stream URLs are signed; refresh after 30min
 const cacheMeta = new Map<string, number>();
 
-function cacheKey(title: string, artist: string) {
-  return `${title.toLowerCase()}|${artist.toLowerCase()}`;
+function cacheKey(title: string, artist: string, quality: 'lossless' | 'high' | 'low' = 'lossless') {
+  return `${title.toLowerCase()}|${artist.toLowerCase()}|${quality}`;
 }
 
 function cacheGet(key: string) {
@@ -68,9 +68,11 @@ function cacheSet(key: string, value: { url: string; meta: HiresStream } | null)
 /** Drop cached hi-res stream URL for a track after mid-song failure or expiry. */
 export function invalidateHiresStreamCache(title?: string, artist?: string) {
   if (!title || !artist) return;
-  const key = cacheKey(title, artist);
-  resolvedCache.delete(key);
-  cacheMeta.delete(key);
+  for (const tier of ['lossless', 'high', 'low'] as const) {
+    const key = cacheKey(title, artist, tier);
+    resolvedCache.delete(key);
+    cacheMeta.delete(key);
+  }
 }
 
 const q = (quality?: 'lossless' | 'high' | 'low') =>
@@ -106,23 +108,24 @@ export async function resolveHiresStream(
 }
 
 /**
- * Try to find + resolve a lossless stream for a track.
- * Returns a playable URL plus real codec metadata, or null.
+ * Try to find + resolve a stream for a track via /api/hires-stream.
+ * Returns a playable CORS-clean URL plus real codec metadata, or null.
  */
 export async function tryHiresStream(
   title: string,
   artist: string,
-  duration?: number
+  duration?: number,
+  quality: 'lossless' | 'high' | 'low' = 'lossless'
 ): Promise<{ url: string; meta: HiresStream } | null> {
   if (!title || !artist) return null;
 
-  const key = cacheKey(title, artist);
+  const key = cacheKey(title, artist, quality);
   const hit = cacheGet(key);
   if (hit !== undefined) return hit;
 
   // Strip featured-artist noise for a cleaner catalog query
   const cleanTitle = title.replace(/\s*[([](?:feat|ft|with|prod)[^)\]]*[)\]]/gi, '').trim();
-  const tracks = await searchHires(`${artist} ${cleanTitle || title}`, 'lossless');
+  const tracks = await searchHires(`${artist} ${cleanTitle || title}`, quality);
   if (!tracks.length) {
     cacheSet(key, null);
     return null;
@@ -151,7 +154,7 @@ export async function tryHiresStream(
 
   // Try top candidates until one resolves to a real stream
   for (const { t } of scored.slice(0, 4)) {
-    const stream = await resolveHiresStream(t.id, 'lossless');
+    const stream = await resolveHiresStream(t.id, quality);
     if (stream?.url) {
       // Monochrome/Tidal and Chinese CDN upstreams often omit CORS headers (or omit them on redirects),
       // and the Web Audio graph requires CORS-clean media or playback goes silent.

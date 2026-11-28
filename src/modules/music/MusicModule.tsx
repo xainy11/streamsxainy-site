@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState, Suspense, lazy } from 'react';
 import { Routes, Route, Navigate, useLocation, Link, useSearchParams } from 'react-router-dom';
-import { Home, LayoutGrid, Library, Search, User } from 'lucide-react';
+import { Home, LayoutGrid, Library, Search, User, Users } from 'lucide-react';
 import { useSessionStore } from './store/useSessionStore';
 import './styles/tokens.css';
 import { useMusicPlayerStore } from './store/useMusicPlayerStore';
-import { MusicAudioEngine, isPrematureTrackEnd } from './player/AudioEngine';
+import { MusicAudioEngine, isPrematureTrackEnd, isSilentUnlockSrc } from './player/AudioEngine';
 import { resolveStreamUrl, resolveVideoId, resolveAlternateVideoId, getRadioTracks, prefetchStreamUrl, getInnertube, invalidateStreamUrlCache } from './api/innertube';
 import { tryHiresStream, prefetchHiresStream, invalidateHiresStreamCache } from './api/hiresStream';
 import type { MusicTrack } from './types';
@@ -123,6 +123,8 @@ export const MusicModule: React.FC = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const isListenTogetherOpen = useListenTogetherStore(state => state.isModalOpen);
   const partyJoinCode = useListenTogetherStore(state => state.prefillJoinCode);
+  const partyCode = useListenTogetherStore(state => state.activeCode);
+  const partyMembersCount = useListenTogetherStore(state => state.members.length);
   const openListenTogetherModal = useListenTogetherStore(state => state.openModal);
   const closeListenTogetherModal = useListenTogetherStore(state => state.closeModal);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -156,6 +158,7 @@ export const MusicModule: React.FC = () => {
   const [recoveryNonce, setRecoveryNonce] = useState(0);
   const recoveryResumeRef = useRef<{ trackId: string; seekSec: number } | null>(null);
   const isRecoveringRef = useRef(false);
+  const resolvedYtIdRef = useRef<{ trackId: string; youtubeId: string } | null>(null);
   const lastEndedStampRef = useRef<{ key: string; at: number }>({ key: '', at: 0 });
   const playbackHealthRef = useRef<{
     trackKey: string;
@@ -468,7 +471,10 @@ export const MusicModule: React.FC = () => {
     // Audio event listeners for HTML5 mode
     const audio = audioRef.current;
 
+    const isUnlockPulse = () => isSilentUnlockSrc(audio.currentSrc || audio.src);
+
     const handleTimeUpdate = () => {
+      if (isUnlockPulse()) return;
       if (engine.activeMode === 'html5' && engine.isActiveElement(audio)) {
         const d = !isNaN(audio.duration) ? audio.duration : undefined;
         setTime(audio.currentTime, d);
@@ -481,12 +487,14 @@ export const MusicModule: React.FC = () => {
     };
 
     const handleLoadedMetadata = () => {
+      if (isUnlockPulse()) return;
       if (engine.activeMode === 'html5' && engine.isActiveElement(audio) && !isNaN(audio.duration) && audio.duration > 0) {
         setTime(audio.currentTime, audio.duration);
       }
     };
 
     const handlePlaying = () => {
+      if (isUnlockPulse()) return;
       if (engine.activeMode === 'html5' && engine.isActiveElement(audio)) {
         setPlaybackStatus('playing');
         engine.startFadeIn(900);
@@ -496,6 +504,7 @@ export const MusicModule: React.FC = () => {
     };
 
     const handlePause = () => {
+      if (isUnlockPulse()) return;
       if (engine.activeMode === 'html5' && engine.isActiveElement(audio)) {
         // Ignore transient pauses caused by loading/switching src or natural track end
         if (audio.readyState === 0 || audio.ended || isRecoveringRef.current) return;
@@ -506,6 +515,7 @@ export const MusicModule: React.FC = () => {
     };
 
     const handleEnded = () => {
+      if (isUnlockPulse()) return;
       if (engine.activeMode === 'html5' && engine.isActiveElement(audio)) {
         replayRecorder.onTrackEnd(true);
         handleTrackEnded();
@@ -513,12 +523,14 @@ export const MusicModule: React.FC = () => {
     };
 
     const handleStalled = () => {
+      if (isUnlockPulse()) return;
       if (engine.activeMode === 'html5' && engine.isActiveElement(audio) && !audio.paused && !audio.ended) {
         void engine.resumeAudioContext();
       }
     };
 
     const handleError = () => {
+      if (isUnlockPulse()) return;
       if (engine.activeMode === 'html5' && engine.isActiveElement(audio)) {
         console.warn('Audio playback error on HTML5 element', audio.error);
         const curTime = audio.currentTime || useMusicPlayerStore.getState().currentTime;
@@ -719,21 +731,25 @@ export const MusicModule: React.FC = () => {
             }
           } catch (scErr) {
             console.warn('SoundCloud stream failed:', scErr);
-            if (!isCancelled) {
-              isRecoveringRef.current = false;
-              setPlaybackStatus('error');
+            const isPartyGuest = !!listenTogetherClient.currentPartyCode && !listenTogetherClient.isCurrentHost;
+            if (!isPartyGuest || !currentTrack.title || !currentTrack.artist) {
+              if (!isCancelled) {
+                isRecoveringRef.current = false;
+                setPlaybackStatus('error');
+              }
+              return;
             }
-            return;
           }
         }
 
         // 2. HI-RES: real FLAC from multi-source lossless resolver (Monochrome/Netease/Archive)
-        //    Only attempted when the user picked "lossless" quality — adds latency, so opt-in.
+        //    Only attempted first when the user picked "lossless" quality — adds latency, so opt-in.
+        const qualityPref = useMusicPlayerStore.getState().audioQuality;
         if (!failedTiers.has('hires')
-            && useMusicPlayerStore.getState().audioQuality === 'lossless'
+            && qualityPref === 'lossless'
             && currentTrack.title && currentTrack.artist && !currentTrack.isLive) {
           try {
-            const hires = await tryHiresStream(currentTrack.title, currentTrack.artist, currentTrack.duration);
+            const hires = await tryHiresStream(currentTrack.title, currentTrack.artist, currentTrack.duration, 'lossless');
             if (hires?.url && engineRef.current && !isCancelled) {
               await engineRef.current.loadStream(hires.url, false, currentTrack.id);
               if (!isCancelled) {
@@ -757,7 +773,7 @@ export const MusicModule: React.FC = () => {
         }
         if (isCancelled) return;
 
-        // 3. Direct stream URL if available (e.g. companion extension or cached format)
+        // 3. Direct stream URL if available (companion extension OR /api/stream AAC proxy for mobile)
         if (!failedTiers.has('innertube')) {
           let streamUrl = '';
           let isDash = false;
@@ -779,16 +795,42 @@ export const MusicModule: React.FC = () => {
                 return;
               }
             } catch (directErr) {
-              console.warn('Direct InnerTube stream failed, trying IFrame player:', directErr);
+              console.warn('Direct InnerTube stream failed, trying next source:', directErr);
               invalidateStreamUrlCache(currentTrack);
             }
           }
         }
         if (isCancelled) return;
 
+        // 3b. Extensionless / mobile fallback via /api/hires-stream (HIGH quality CORS audio)
+        //     when lossless wasn't selected and direct InnerTube failed
+        if (!failedTiers.has('hires')
+            && !extensionBridge.getStatus().available
+            && qualityPref !== 'lossless'
+            && currentTrack.title && currentTrack.artist && !currentTrack.isLive) {
+          try {
+            const hiresFallback = await tryHiresStream(currentTrack.title, currentTrack.artist, currentTrack.duration, 'high');
+            if (hiresFallback?.url && engineRef.current && !isCancelled) {
+              await engineRef.current.loadStream(hiresFallback.url, false, currentTrack.id);
+              if (!isCancelled) {
+                const m = hiresFallback.meta;
+                useMusicPlayerStore.getState().setActiveStreamInfo({
+                  label: `${m.quality || 'High'}${m.provider ? ` · ${m.provider}` : ''}`,
+                  isLossless: false,
+                });
+                setPlaybackStatus('playing');
+                afterStart('hires');
+                return;
+              }
+            }
+          } catch {}
+        }
+        if (isCancelled) return;
+
         // 4. TERTIARY ENGINE: YouTube player fallback
         const tryYouTube = async (id: string): Promise<boolean> => {
           if (!engineRef.current) return false;
+          resolvedYtIdRef.current = { trackId: currentTrack.id, youtubeId: id };
           const result = await engineRef.current.playYouTube(id);
           if (isCancelled || result === 'superseded') return true;
           if (result === 'playing') {
@@ -813,6 +855,7 @@ export const MusicModule: React.FC = () => {
           if (!videoId && (currentTrack.title || currentTrack.artist)) {
             try {
               videoId = (await resolveVideoId(currentTrack)) || undefined;
+              if (videoId) resolvedYtIdRef.current = { trackId: currentTrack.id, youtubeId: videoId };
             } catch (e) {
               console.debug('Failed to resolve videoId:', e);
             }
@@ -1011,10 +1054,25 @@ export const MusicModule: React.FC = () => {
 
   const handleUnlockPartyAudio = async () => {
     useListenTogetherStore.getState().setAutoplayBlocked(false);
+    const engine = engineRef.current;
+    engine?.unlockForAutoplay();
+    const st = useMusicPlayerStore.getState();
+    const cur = st.currentTrack;
+    const htmlAudioReady = engine?.activeMode === 'html5' && (audioRef.current?.readyState ?? 0) >= 2 && !!audioRef.current?.currentSrc;
+
     try {
-      await engineRef.current?.resumeAudioContext();
-      await engineRef.current?.play();
-      useMusicPlayerStore.getState().play();
+      if (cur && (!htmlAudioReady || st.playbackStatus === 'error')) {
+        // Reload track cleanly inside the unlocked user gesture (skips blocked YT iframe if it stalled)
+        if (engine?.activeMode === 'youtube') {
+          playbackHealthRef.current.failedTiers.add('youtube');
+        }
+        playbackHealthRef.current.recoveryCount = 0;
+        isRecoveringRef.current = false;
+        st.playTrack(cur, st.queue.length ? st.queue : [cur]);
+      } else {
+        await engine?.play();
+        st.play();
+      }
       listenTogetherClient.runClockSyncBurst(3);
       listenTogetherClient.requestStateSync();
     } catch {}
@@ -1028,12 +1086,18 @@ export const MusicModule: React.FC = () => {
       const lt = useListenTogetherStore.getState();
       if (!st.currentTrack) return;
       const start = Math.max(0, st.queueIndex - 2);
+      const extraYtId = resolvedYtIdRef.current?.trackId === st.currentTrack.id
+        ? resolvedYtIdRef.current.youtubeId
+        : undefined;
+      const sharedTrack = (!st.currentTrack.youtubeId && extraYtId)
+        ? { ...st.currentTrack, youtubeId: extraYtId }
+        : st.currentTrack;
       const voters = voteSkipRef.current.trackId === st.currentTrack.id
         ? Array.from(voteSkipRef.current.voters)
         : [];
       client.publishState({
         to,
-        track: st.currentTrack,
+        track: sharedTrack,
         queue: st.queue.slice(start, start + 50),
         queueIndex: st.queueIndex - start,
         positionMs: Math.round((engineRef.current?.getCurrentTime() ?? st.currentTime) * 1000),
@@ -1484,21 +1548,37 @@ export const MusicModule: React.FC = () => {
             </svg>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsYtLinkOpen(true)}
-            className="w-10 h-10 min-w-[44px] min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 flex items-center justify-center overflow-hidden hover:bg-white/15 transition-colors cursor-pointer"
-            aria-label={activeChannel ? `Account: ${activeChannel.name}` : 'YouTube Music account'}
-            title={activeChannel ? activeChannel.name : 'Sign in to YouTube Music'}
-          >
-            {activeChannel?.avatarUrl ? (
-              <img src={activeChannel.avatarUrl} alt={activeChannel.name} className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-7 h-7 rounded-full border border-white/25 flex items-center justify-center text-white/75">
-                <User className="w-4 h-4" />
-              </div>
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openListenTogetherModal()}
+              className={`min-h-[38px] px-3 rounded-full border flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                partyCode
+                  ? 'bg-[rgba(var(--primary-color),0.2)] border-[rgba(var(--primary-color),0.45)] text-purple-200'
+                  : 'bg-white/[0.06] border-white/12 text-white/80 hover:bg-white/[0.12]'
+              }`}
+              aria-label={partyCode ? `Listen Together room ${partyCode}` : 'Open Listen Together'}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>{partyCode ? `${partyCode} · ${Math.max(1, partyMembersCount)}` : 'Party'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsYtLinkOpen(true)}
+              className="w-10 h-10 min-w-[44px] min-h-[44px] rounded-full bg-white/[0.08] border border-white/15 flex items-center justify-center overflow-hidden hover:bg-white/15 transition-colors cursor-pointer"
+              aria-label={activeChannel ? `Account: ${activeChannel.name}` : 'YouTube Music account'}
+              title={activeChannel ? activeChannel.name : 'Sign in to YouTube Music'}
+            >
+              {activeChannel?.avatarUrl ? (
+                <img src={activeChannel.avatarUrl} alt={activeChannel.name} className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-7 h-7 rounded-full border border-white/25 flex items-center justify-center text-white/75">
+                  <User className="w-4 h-4" />
+                </div>
+              )}
+            </button>
+          </div>
         </div>
         
         {/* Extension Detection Banner (desktop only — mobile uses inline compact card) */}
@@ -1577,6 +1657,7 @@ export const MusicModule: React.FC = () => {
       <PlayerChrome
         onToggleMobileSidebar={() => setIsMobileSidebarOpen(prev => !prev)}
         onSeek={handleSeek}
+        onUnlockAudio={handleUnlockPartyAudio}
       />
 
       {/* Full-Screen Lyrics & Queue Immersive View */}
@@ -1598,6 +1679,7 @@ export const MusicModule: React.FC = () => {
             onClose={closeListenTogetherModal}
             joinCode={partyJoinCode}
             onUnlockAudio={handleUnlockPartyAudio}
+            onPrepareAudio={() => engineRef.current?.unlockForAutoplay()}
           />
         </Suspense>
       )}
