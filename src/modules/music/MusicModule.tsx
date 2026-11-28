@@ -21,6 +21,8 @@ import { getAudiusAudioStream } from './api/audiusStream';
 import { resolveSoundCloudStream, prefetchSoundCloudStream } from './api/soundcloud';
 import { ARTWORK_PLACEHOLDER } from './api/ytmParse';
 import { listenTogetherClient } from './api/listenTogether';
+import { useListenTogetherStore } from './store/useListenTogetherStore';
+import { LivePartyHud } from './components/LivePartyHud';
 
 // Keep home feed static for 0ms initial render
 import { BrowseRoute } from './routes/BrowseRoute';
@@ -119,8 +121,10 @@ export const MusicModule: React.FC = () => {
   const engineRef = useRef<MusicAudioEngine | null>(null);
 
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [isListenTogetherOpen, setIsListenTogetherOpen] = useState(false);
-  const [partyJoinCode, setPartyJoinCode] = useState<string | null>(null);
+  const isListenTogetherOpen = useListenTogetherStore(state => state.isModalOpen);
+  const partyJoinCode = useListenTogetherStore(state => state.prefillJoinCode);
+  const openListenTogetherModal = useListenTogetherStore(state => state.openModal);
+  const closeListenTogetherModal = useListenTogetherStore(state => state.closeModal);
   const [searchParams, setSearchParams] = useSearchParams();
   const [isYtLinkOpen, setIsYtLinkOpen] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -151,6 +155,8 @@ export const MusicModule: React.FC = () => {
   const radioSeeds = useRef<Set<string>>(new Set());
 
   const extendQueueWithRadio = async (track: MusicTrack | null): Promise<number> => {
+    // Guests in a Listen Together party follow host's queue rather than branching locally
+    if (listenTogetherClient.currentPartyCode && !listenTogetherClient.isCurrentHost) return 0;
     const seed = track?.youtubeId;
     if (!seed || track?.isLive || !useMusicPlayerStore.getState().autoplayRadio) return 0;
     if (radioSeeds.current.has(seed)) return 0; // already asked for this song's radio
@@ -319,7 +325,20 @@ export const MusicModule: React.FC = () => {
       },
       onStatusChange: (status) => {
         setPlaybackStatus(status);
-        if (status === 'playing') engine.startFadeIn(900);
+        if (status === 'playing') {
+          engine.startFadeIn(900);
+          useListenTogetherStore.getState().setAutoplayBlocked(false);
+        }
+        if (listenTogetherClient.currentPartyCode) {
+          listenTogetherClient.updatePresenceStatus(
+            status === 'playing' ? 'playing' : status === 'loading' ? 'buffering' : 'paused'
+          );
+        }
+      },
+      onAutoplayBlocked: () => {
+        if (listenTogetherClient.currentPartyCode) {
+          useListenTogetherStore.getState().setAutoplayBlocked(true);
+        }
       },
       onEnded: () => {
         replayRecorder.onTrackEnd(true);
@@ -591,6 +610,9 @@ export const MusicModule: React.FC = () => {
           }
           if (result === 'blocked') {
             setPlaybackStatus('paused');
+            if (listenTogetherClient.currentPartyCode) {
+              useListenTogetherStore.getState().setAutoplayBlocked(true);
+            }
             afterStart();
             return true;
           }
@@ -718,13 +740,15 @@ export const MusicModule: React.FC = () => {
     });
   }, [playbackStatus, currentTrack]);
 
-  // 3b. Auto-advance past tracks that fail on every source (max 3 skips in a row)
+  // 3b. Auto-advance past tracks that fail on every source (max 3 skips in a row, host/solo only)
   useEffect(() => {
     if (playbackStatus === 'playing') {
       errorStreakRef.current = 0;
+      useListenTogetherStore.getState().setAutoplayBlocked(false);
       return;
     }
     if (playbackStatus !== 'error' || errorStreakRef.current >= 3) return;
+    if (listenTogetherClient.currentPartyCode && !listenTogetherClient.isCurrentHost) return;
     errorStreakRef.current += 1;
     const timer = window.setTimeout(() => {
       void advance();
@@ -746,19 +770,35 @@ export const MusicModule: React.FC = () => {
     return () => window.clearInterval(id);
   }, [sleepTimerMode, sleepTimerEndsAt]);
 
-  // 6. Listen Together — host publishes playback state, guests follow it
+  // 6. Listen Together — authoritative host sync, smooth micro-rate drift steering, & collaborative DJ actions
   const pendingRemoteRef = useRef<{ trackId: string; positionMs: number; anchorMs: number; isPlaying: boolean } | null>(null);
   const lastSeekBroadcastRef = useRef(0);
   /** Last remote playhead the guest was told about — drives drift correction. */
   const lastRemoteRef = useRef<{ trackId: string; positionMs: number; anchorMs: number; isPlaying: boolean } | null>(null);
+  const voteSkipRef = useRef<{ trackId: string; voters: Set<string> }>({ trackId: '', voters: new Set() });
+
+  const handleUnlockPartyAudio = async () => {
+    useListenTogetherStore.getState().setAutoplayBlocked(false);
+    try {
+      await engineRef.current?.resumeAudioContext();
+      await engineRef.current?.play();
+      useMusicPlayerStore.getState().play();
+      listenTogetherClient.runClockSyncBurst(3);
+      listenTogetherClient.requestStateSync();
+    } catch {}
+  };
 
   useEffect(() => {
     const client = listenTogetherClient;
 
     const publishCurrentState = (to?: string) => {
       const st = useMusicPlayerStore.getState();
+      const lt = useListenTogetherStore.getState();
       if (!st.currentTrack) return;
       const start = Math.max(0, st.queueIndex - 2);
+      const voters = voteSkipRef.current.trackId === st.currentTrack.id
+        ? Array.from(voteSkipRef.current.voters)
+        : [];
       client.publishState({
         to,
         track: st.currentTrack,
@@ -766,24 +806,39 @@ export const MusicModule: React.FC = () => {
         queueIndex: st.queueIndex - start,
         positionMs: Math.round((engineRef.current?.getCurrentTime() ?? st.currentTime) * 1000),
         isPlaying: st.playbackStatus === 'playing',
+        voteSkip: { trackId: st.currentTrack.id, voterIds: voters },
+        queuedByMap: lt.queuedByMap,
       });
     };
 
-    // --- Guest side: apply remote state & controls ---
+    // --- Guest & collaborative host handlers ---
     const unsubEvents = client.subscribe((type, payload) => {
       const st = useMusicPlayerStore.getState();
+      const lt = useListenTogetherStore.getState();
 
       if (type === 'state' && payload?.track) {
         const sameTrack = st.currentTrack?.id === payload.track.id;
+        const posSec = client.computePlayheadMs(payload.positionMs, payload.anchorMs, payload.isPlaying) / 1000;
         if (!sameTrack) {
           st.playTrack(
             payload.track,
             Array.isArray(payload.queue) && payload.queue.length ? payload.queue : undefined
           );
+          if (!payload.isPlaying) {
+            // Will pause cleanly when loaded via pendingRemoteRef
+          }
         } else if (st.playbackStatus === 'playing' || st.playbackStatus === 'paused') {
-          // Same song — correct drift immediately if we're off by >2s
-          const posSec = client.computePlayheadMs(payload.positionMs, payload.anchorMs, payload.isPlaying) / 1000;
-          if (Math.abs(posSec - st.currentTime) > 2) handleSeek(posSec);
+          // Enforce play/pause parity on state snapshots so late/missed controls self-heal
+          if (payload.isPlaying && st.playbackStatus !== 'playing') {
+            handleSeek(posSec);
+            st.play();
+          } else if (!payload.isPlaying && st.playbackStatus === 'playing') {
+            handleSeek(posSec);
+            st.pause();
+          } else {
+            const actual = engineRef.current?.getCurrentTime?.() ?? st.currentTime;
+            if (Math.abs(posSec - actual) > 1.8) handleSeek(posSec);
+          }
         }
         pendingRemoteRef.current = {
           trackId: payload.track.id,
@@ -794,25 +849,31 @@ export const MusicModule: React.FC = () => {
         lastRemoteRef.current = pendingRemoteRef.current;
       } else if (type === 'control' && payload?.action) {
         if (payload.action === 'pause') {
+          engineRef.current?.setPlaybackRate(st.playbackRate);
           if (typeof payload.positionMs === 'number' && payload.anchorMs) {
             const posSec = client.computePlayheadMs(payload.positionMs, payload.anchorMs, false) / 1000;
             handleSeek(posSec);
           }
           st.pause();
         } else if (payload.action === 'play') {
-          if (st.playbackStatus !== 'playing' && st.currentTrack) {
+          if (st.currentTrack) {
+            const posSec = typeof payload.positionMs === 'number' && payload.anchorMs
+              ? client.computePlayheadMs(payload.positionMs, payload.anchorMs, true) / 1000
+              : st.currentTime;
+            if (Math.abs(posSec - (engineRef.current?.getCurrentTime?.() ?? st.currentTime)) > 0.6) {
+              handleSeek(posSec);
+            }
             pendingRemoteRef.current = {
               trackId: st.currentTrack.id,
               positionMs: payload.positionMs ?? st.currentTime * 1000,
               anchorMs: payload.anchorMs ?? Date.now(),
               isPlaying: true,
             };
-            st.play();
+            if (st.playbackStatus !== 'playing') st.play();
           }
         } else if (payload.action === 'seek' && typeof payload.positionMs === 'number') {
           handleSeek(payload.positionMs / 1000);
         }
-        // Refresh the drift-correction anchor on play/pause/seek controls too
         if (payload.action === 'play' || payload.action === 'pause') {
           lastRemoteRef.current = {
             trackId: st.currentTrack?.id || '',
@@ -829,21 +890,78 @@ export const MusicModule: React.FC = () => {
           };
         }
       } else if (type === 'state_request' && client.isCurrentHost && payload?.memberId) {
-        // A guest asked for a fresh snapshot — answer addressed to them only
         publishCurrentState(payload.memberId);
       } else if (type === 'member_joined' && payload?.hello && client.isCurrentHost) {
-        // A guest just announced themselves — send the snapshot addressed to them
         publishCurrentState(payload.hello.memberId);
       } else if (type === 'promoted' && client.isCurrentHost) {
-        // Host migration: we just became host — push our real playback state
-        // so guests re-anchor to the new clock domain immediately.
+        engineRef.current?.setPlaybackRate(st.playbackRate);
         publishCurrentState();
+      } else if (type === 'bye' || type === 'kicked') {
+        engineRef.current?.setPlaybackRate(st.playbackRate);
+        lastRemoteRef.current = null;
+        pendingRemoteRef.current = null;
+      } else if (type === 'remote_control' && client.isCurrentHost) {
+        // Host executes validated guest actions in Open DJ mode
+        if (payload.action === 'play') st.play();
+        else if (payload.action === 'pause') st.pause();
+        else if (payload.action === 'next') void advance();
+        else if (payload.action === 'prev') st.prevTrack();
+        else if (payload.action === 'seek' && typeof payload.positionMs === 'number') {
+          handleSeek(payload.positionMs / 1000);
+        } else if (payload.action === 'jump' && payload.trackId) {
+          const target = st.queue.find((t) => t.id === payload.trackId);
+          if (target) st.playTrack(target, st.queue);
+        }
+        if (payload.name) {
+          lt.addSystemMessage(`${payload.name} triggered ${payload.action}`);
+        }
+      } else if (type === 'queue_add' && client.isCurrentHost && payload?.track) {
+        const track = payload.track as MusicTrack;
+        st.addToQueue(track, !!payload.playNext);
+        const byName = payload.name || 'Guest';
+        lt.setTrackQueuedBy(track.id, byName);
+        lt.addSystemMessage(`${byName} added "${track.title}" to queue`);
+        window.setTimeout(() => publishCurrentState(), 30);
+      } else if (type === 'queue_remove' && client.isCurrentHost && payload?.trackId) {
+        const idx = useMusicPlayerStore
+          .getState()
+          .queue.findIndex((t, i) => i > st.queueIndex && t.id === payload.trackId);
+        if (idx >= 0) {
+          st.removeFromQueue(idx);
+          window.setTimeout(() => publishCurrentState(), 30);
+        }
+      } else if (type === 'vote_skip' && client.isCurrentHost && payload?.trackId && payload?.memberId) {
+        if (!st.currentTrack || st.currentTrack.id !== payload.trackId) return;
+        if (voteSkipRef.current.trackId !== st.currentTrack.id) {
+          voteSkipRef.current = { trackId: st.currentTrack.id, voters: new Set() };
+        }
+        voteSkipRef.current.voters.add(payload.memberId);
+        const memberCount = Math.max(1, lt.members.length);
+        const required = Math.max(1, Math.ceil(memberCount / 2));
+        const votersArr = Array.from(voteSkipRef.current.voters);
+        lt.setVoteSkipState(st.currentTrack.id, votersArr);
+        lt.addSystemMessage(
+          `${payload.name || 'Listener'} voted to skip (${votersArr.length}/${required})`
+        );
+        if (votersArr.length >= required) {
+          voteSkipRef.current = { trackId: '', voters: new Set() };
+          lt.setVoteSkipState(null, []);
+          void advance();
+        } else {
+          publishCurrentState();
+        }
       }
     });
 
     // --- Host side: mirror local playback into broadcasts ---
     const unsubStore = useMusicPlayerStore.subscribe((state, prev) => {
       if (!client.isCurrentHost || !client.currentPartyCode) return;
+
+      // Reset vote skip when track changes
+      if (state.currentTrack?.id !== prev.currentTrack?.id) {
+        voteSkipRef.current = { trackId: state.currentTrack?.id || '', voters: new Set() };
+        useListenTogetherStore.getState().setVoteSkipState(state.currentTrack?.id || null, []);
+      }
 
       // New track → full state snapshot
       if (state.trackPlayNonce !== prev.trackPlayNonce && state.currentTrack) {
@@ -884,28 +1002,49 @@ export const MusicModule: React.FC = () => {
       }
     });
 
-    // Guest drift correction — every 5s compare our playhead against the
-    // host-anchored position and snap if we've drifted >1.5s (buffering,
-    // tab throttling, missed broadcasts all cause slow drift).
+    // Smooth Guest Drift Steering (every 2.5s):
+    // - < 180ms: aligned, restore normal 1.0x speed
+    // - 180ms–1.8s (HTML5): micro-nudge playbackRate (±3.5%) so catch-up is click-free
+    // - > 1.8s: hard seek immediately
     const driftTimer = window.setInterval(() => {
       const remote = lastRemoteRef.current;
       const st = useMusicPlayerStore.getState();
       if (!remote || client.isCurrentHost || !client.currentPartyCode) return;
       if (!st.currentTrack || st.currentTrack.id !== remote.trackId) return;
+
       const expected = client.computePlayheadMs(remote.positionMs, remote.anchorMs, remote.isPlaying) / 1000;
       const actual = engineRef.current?.getCurrentTime?.() ?? st.currentTime;
-      if (Math.abs(expected - actual) > 1.5) {
-        handleSeek(expected);
-        // Re-anchor to now so we don't correct again next tick
-        lastRemoteRef.current = { ...remote, positionMs: Math.round(expected * 1000), anchorMs: client.getServerNowMs() };
-      }
-    }, 5000);
+      const driftSec = expected - actual;
+      const absDrift = Math.abs(driftSec);
 
-    // Host heartbeat — republish the snapshot every 20s so late joiners and
-    // guests that missed a broadcast re-anchor to a fresh playhead.
+      useListenTogetherStore.getState().setDriftMs(Math.round(driftSec * 1000));
+
+      if (!remote.isPlaying) {
+        engineRef.current?.setPlaybackRate(st.playbackRate);
+        if (absDrift > 0.8) handleSeek(expected);
+        return;
+      }
+
+      if (absDrift < 0.18) {
+        engineRef.current?.setPlaybackRate(st.playbackRate);
+      } else if (absDrift <= 1.8 && engineRef.current?.activeMode === 'html5') {
+        const nudge = driftSec > 0 ? 0.035 : -0.035;
+        engineRef.current.setPlaybackRate(Math.max(0.94, Math.min(1.06, st.playbackRate + nudge)));
+      } else {
+        engineRef.current?.setPlaybackRate(st.playbackRate);
+        handleSeek(expected);
+        lastRemoteRef.current = {
+          ...remote,
+          positionMs: Math.round(expected * 1000),
+          anchorMs: client.getServerNowMs(),
+        };
+      }
+    }, 2500);
+
+    // Host heartbeat — republish snapshot every 15s for late joiners & stale tabs
     const heartbeat = window.setInterval(() => {
       if (client.isCurrentHost && client.currentPartyCode) publishCurrentState();
-    }, 20_000);
+    }, 15_000);
 
     return () => {
       window.clearInterval(driftTimer);
@@ -921,14 +1060,13 @@ export const MusicModule: React.FC = () => {
   useEffect(() => {
     const code = searchParams.get('party');
     if (!code) return;
-    setPartyJoinCode(code.trim().toUpperCase());
-    setIsListenTogetherOpen(true);
+    openListenTogetherModal(code.trim().toUpperCase());
     setSearchParams(prev => {
       const next = new URLSearchParams(prev);
       next.delete('party');
       return next;
     }, { replace: true });
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, openListenTogetherModal]);
 
   // Deep link: /music?track=<youtubeId> plays a shared track
   useEffect(() => {
@@ -982,9 +1120,10 @@ export const MusicModule: React.FC = () => {
     if (!p.isPlaying) st.pause();
   }, [playbackStatus]);
 
-  // Keep similar songs queued ahead of time so the next song starts without a gap
+  // Keep similar songs queued ahead of time (skip for party guests so host queue stays authoritative)
   useEffect(() => {
     if (!currentTrack || currentTrack.isLive) return;
+    if (listenTogetherClient.currentPartyCode && !listenTogetherClient.isCurrentHost) return;
     const { queue, queueIndex } = useMusicPlayerStore.getState();
     if (queue.length - queueIndex <= 3) void extendQueueWithRadio(currentTrack);
   }, [currentTrack?.id]);
@@ -1089,7 +1228,7 @@ export const MusicModule: React.FC = () => {
       <Sidebar
         isOpenOnMobile={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
-        onOpenListenTogether={() => setIsListenTogetherOpen(true)}
+        onOpenListenTogether={() => openListenTogetherModal()}
         onOpenYouTubeLink={() => setIsYtLinkOpen(true)}
       />
 
@@ -1199,6 +1338,9 @@ export const MusicModule: React.FC = () => {
         </div>
       </nav>
 
+      {/* Live Listen Together Floating HUD & Reaction Bar */}
+      <LivePartyHud onUnlockAudio={handleUnlockPartyAudio} />
+
       {/* Floating Glassmorphic Player Capsule Dock */}
       <PlayerChrome
         onToggleMobileSidebar={() => setIsMobileSidebarOpen(prev => !prev)}
@@ -1221,8 +1363,9 @@ export const MusicModule: React.FC = () => {
         <Suspense fallback={null}>
           <ListenTogetherModal
             isOpen={isListenTogetherOpen}
-            onClose={() => { setIsListenTogetherOpen(false); setPartyJoinCode(null); }}
+            onClose={closeListenTogetherModal}
             joinCode={partyJoinCode}
+            onUnlockAudio={handleUnlockPartyAudio}
           />
         </Suspense>
       )}

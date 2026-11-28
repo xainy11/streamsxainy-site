@@ -239,7 +239,7 @@ export const SportsMultiviewModal: React.FC<SportsMultiviewModalProps> = ({
               key={slot.slotId}
               className={`relative rounded-xl border flex flex-col overflow-hidden bg-[#0a0a0e] shadow-xl transition-all ${
                 isAudioActive
-                  ? 'border-[rgb(var(--primary-color))] ring-1 ring-[rgb(var(--primary-color))]/50'
+                  ? 'border-[rgb(var(--primary-color))] ring-1 ring-[rgba(var(--primary-color),0.5)]'
                   : 'border-white/10'
               }`}
             >

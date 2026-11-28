@@ -105,6 +105,40 @@ export interface PartyMember {
   avatar?: string;
   isHost?: boolean;
   joinedAt?: number;
+  status?: 'playing' | 'paused' | 'buffering';
+}
+
+export type PartyControlMode = 'host' | 'everyone';
+
+export interface PartyRoomSettings {
+  controlMode: PartyControlMode;
+  allowGuestQueue: boolean;
+  isLocked: boolean;
+}
+
+export interface PartyChatMessage {
+  id: string;
+  memberId: string;
+  name: string;
+  text: string;
+  ts: number;
+  kind?: 'chat' | 'system';
+  isHost?: boolean;
+}
+
+export interface PartyReaction {
+  id: string;
+  emoji: string;
+  memberId: string;
+  name: string;
+  ts: number;
+}
+
+export interface PartySyncTelemetry {
+  rttMs: number | null;
+  clockOffsetMs: number;
+  driftMs: number;
+  lastSyncAt: number | null;
 }
 
 export interface PartyState {
@@ -117,6 +151,7 @@ export interface PartyState {
   serverTimeMs: number;
   members: PartyMember[];
   queue: MusicTrack[];
+  settings?: PartyRoomSettings;
 }
 
 export interface ReplayStats {

@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
+import {
   Shuffle, SkipBack, Play, Pause, SkipForward, Repeat, Repeat1,
   Star, MoreHorizontal, MessageSquareQuote, List, Volume2, VolumeX,
-  Loader2, Menu, Plus, Disc, User, Compass, Share2, Check, Moon, ChevronRight
+  Loader2, Menu, Plus, Disc, User, Compass, Share2, Check, Moon, ChevronRight, Users
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { resolveArtistId, resolveAlbumId } from '../api/innertube';
 import { resolveSoundCloudArtistId, findSoundCloudPlaylistForTrack } from '../api/soundcloud';
+import { useListenTogetherStore } from '../store/useListenTogetherStore';
+import { listenTogetherClient } from '../api/listenTogether';
 
 interface FloatingPlayerProps {
   onToggleMobileSidebar?: () => void;
@@ -51,6 +53,39 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
   const queue = useMusicPlayerStore(state => state.queue);
   const queueIndex = useMusicPlayerStore(state => state.queueIndex);
   const playTrack = useMusicPlayerStore(state => state.playTrack);
+
+  const partyCode = useListenTogetherStore(state => state.activeCode);
+  const isPartyHost = useListenTogetherStore(state => state.isHost);
+  const partySettings = useListenTogetherStore(state => state.roomSettings);
+  const partyUnread = useListenTogetherStore(state => state.unreadChatCount);
+  const openPartyModal = useListenTogetherStore(state => state.openModal);
+
+  const isGuestRestricted = !!partyCode && !isPartyHost && partySettings.controlMode === 'host';
+  const isOpenDjGuest = !!partyCode && !isPartyHost && partySettings.controlMode === 'everyone';
+
+  const handleTransportPlayPause = () => {
+    if (isOpenDjGuest) {
+      listenTogetherClient.requestRemoteControl(playbackStatus === 'playing' ? 'pause' : 'play');
+      return;
+    }
+    togglePlayPause();
+  };
+
+  const handleTransportNext = () => {
+    if (isOpenDjGuest) {
+      listenTogetherClient.requestRemoteControl('next');
+      return;
+    }
+    nextTrack();
+  };
+
+  const handleTransportPrev = () => {
+    if (isOpenDjGuest) {
+      listenTogetherClient.requestRemoteControl('prev');
+      return;
+    }
+    prevTrack();
+  };
 
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSleepOptions, setShowSleepOptions] = useState(false);
@@ -120,14 +155,19 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
   };
 
   const seekFromClientX = (clientX: number, el: HTMLElement) => {
-    if (!duration || duration <= 0) return;
+    if (!duration || duration <= 0 || isGuestRestricted) return;
     const rect = el.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    onSeek(ratio * duration);
+    const targetSec = ratio * duration;
+    if (isOpenDjGuest) {
+      listenTogetherClient.requestRemoteControl('seek', { positionMs: Math.round(targetSec * 1000) });
+      return;
+    }
+    onSeek(targetSec);
   };
 
   const handleScrubberPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!duration || duration <= 0) return;
+    if (!duration || duration <= 0 || isGuestRestricted) return;
     e.preventDefault();
     seekFromClientX(e.clientX, e.currentTarget);
     const el = e.currentTarget;
@@ -237,11 +277,11 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
               <div className="flex items-center gap-0.5 shrink-0 text-white">
                 <button
                   type="button"
-                  onClick={togglePlayPause}
-                  disabled={isLoading}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                  onClick={handleTransportPlayPause}
+                  disabled={isLoading || isGuestRestricted}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/10 active:scale-95 disabled:opacity-45 transition-all cursor-pointer"
                   aria-label={isLoading ? 'Loading song' : isPlaying ? 'Pause' : 'Play'}
-                  title={isLoading ? 'Loading song...' : isPlaying ? 'Pause' : 'Play'}
+                  title={isGuestRestricted ? 'Host controls playback' : isLoading ? 'Loading song...' : isPlaying ? 'Pause' : 'Play'}
                 >
                   {isLoading ? (
                     <Loader2 className="w-5 h-5 text-white animate-spin" />
@@ -254,10 +294,11 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
 
                 <button
                   type="button"
-                  onClick={nextTrack}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                  onClick={handleTransportNext}
+                  disabled={isGuestRestricted}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/10 active:scale-95 disabled:opacity-45 transition-all cursor-pointer"
                   aria-label="Next track"
-                  title="Next Track"
+                  title={isGuestRestricted ? 'Host controls playback' : 'Next Track'}
                 >
                   <svg viewBox="0 0 24 16" className="w-6 h-4 fill-current" aria-hidden="true">
                     <path d="M1.5 2.4c0-.9.98-1.45 1.75-.98l8.1 5.1c.7.44.7 1.52 0 1.96l-8.1 5.1c-.77.47-1.75-.08-1.75-.98V2.4zM12.5 2.4c0-.9.98-1.45 1.75-.98l8.1 5.1c.7.44.7 1.52 0 1.96l-8.1 5.1c-.77.47-1.75-.08-1.75-.98V2.4z" />
@@ -291,9 +332,10 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
               {/* Previous */}
               <button
                 type="button"
-                onClick={prevTrack}
-                className="p-1.5 rounded-full text-[#98989d] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                title="Previous Track"
+                onClick={handleTransportPrev}
+                disabled={isGuestRestricted}
+                className="p-1.5 rounded-full text-[#98989d] hover:text-white hover:bg-white/10 disabled:opacity-40 transition-colors cursor-pointer"
+                title={isGuestRestricted ? 'Host controls playback' : 'Previous Track'}
               >
                 <SkipBack className="w-4 h-4 fill-current" />
               </button>
@@ -301,10 +343,10 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
               {/* Play / Pause / Loading Button */}
               <button
                 type="button"
-                onClick={togglePlayPause}
-                disabled={isLoading}
-                className="p-1 text-white hover:scale-105 active:scale-95 transition-transform cursor-pointer relative"
-                title={isLoading ? 'Loading song...' : isPlaying ? 'Pause' : 'Play'}
+                onClick={handleTransportPlayPause}
+                disabled={isLoading || isGuestRestricted}
+                className="p-1 text-white hover:scale-105 active:scale-95 disabled:opacity-45 transition-transform cursor-pointer relative"
+                title={isGuestRestricted ? 'Host controls playback' : isLoading ? 'Loading song...' : isPlaying ? 'Pause' : 'Play'}
               >
                 {isLoading ? (
                   <div className="w-7 h-7 flex items-center justify-center">
@@ -324,9 +366,10 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
               {/* Next */}
               <button
                 type="button"
-                onClick={nextTrack}
-                className="p-1.5 rounded-full text-[#98989d] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                title="Next Track"
+                onClick={handleTransportNext}
+                disabled={isGuestRestricted}
+                className="p-1.5 rounded-full text-[#98989d] hover:text-white hover:bg-white/10 disabled:opacity-40 transition-colors cursor-pointer"
+                title={isGuestRestricted ? 'Host controls playback' : 'Next Track'}
               >
                 <SkipForward className="w-4 h-4 fill-current" />
               </button>
@@ -492,12 +535,17 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                     {upNextTrack && !upNextIsCurrent && (
                       <button
                         type="button"
+                        disabled={isGuestRestricted}
                         onClick={() => {
                           setShowMoreMenu(false);
-                          playTrack(upNextTrack, queue);
+                          if (isOpenDjGuest) {
+                            listenTogetherClient.requestRemoteControl('jump', { trackId: upNextTrack.id });
+                          } else {
+                            playTrack(upNextTrack, queue);
+                          }
                         }}
-                        className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center gap-2.5 cursor-pointer transition-colors mb-0.5"
-                        title={`Play next: ${upNextTrack.title}`}
+                        className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 disabled:opacity-45 flex items-center gap-2.5 cursor-pointer transition-colors mb-0.5"
+                        title={isGuestRestricted ? 'Host controls playback' : `Play next: ${upNextTrack.title}`}
                       >
                         <img
                           src={upNextTrack.artwork}
@@ -514,29 +562,41 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                     )}
 
                     {/* Queue Controls */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        addToQueue(currentTrack, true);
-                        setShowMoreMenu(false);
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-white/90 hover:text-white cursor-pointer transition-colors"
-                    >
-                      <Plus className="w-3.5 h-3.5 text-white/70" />
-                      <span>Play Next</span>
-                    </button>
+                    {(!partyCode || isPartyHost || partySettings.allowGuestQueue || partySettings.controlMode === 'everyone') && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (partyCode && !isPartyHost) {
+                              listenTogetherClient.sendQueueAdd(currentTrack, true);
+                            } else {
+                              addToQueue(currentTrack, true);
+                            }
+                            setShowMoreMenu(false);
+                          }}
+                          className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-white/90 hover:text-white cursor-pointer transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5 text-white/70" />
+                          <span>{partyCode && !isPartyHost ? 'Play Next in Party' : 'Play Next'}</span>
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        addToQueue(currentTrack, false);
-                        setShowMoreMenu(false);
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-white/90 hover:text-white cursor-pointer transition-colors"
-                    >
-                      <Disc className="w-3.5 h-3.5 text-white/70" />
-                      <span>Add to Queue</span>
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (partyCode && !isPartyHost) {
+                              listenTogetherClient.sendQueueAdd(currentTrack, false);
+                            } else {
+                              addToQueue(currentTrack, false);
+                            }
+                            setShowMoreMenu(false);
+                          }}
+                          className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-white/90 hover:text-white cursor-pointer transition-colors"
+                        >
+                          <Disc className="w-3.5 h-3.5 text-white/70" />
+                          <span>{partyCode && !isPartyHost ? 'Add to Party Queue' : 'Add to Queue'}</span>
+                        </button>
+                      </>
+                    )}
 
                     <div className="my-1 border-t border-white/10" />
 
@@ -667,6 +727,21 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 title="Lyrics"
               >
                 <MessageSquareQuote className="w-4 h-4" />
+              </button>
+
+              {/* Listen Together Quick Room Trigger */}
+              <button
+                type="button"
+                onClick={() => openPartyModal()}
+                className={`relative p-1.5 rounded-full transition-colors cursor-pointer hover:bg-white/10 ${
+                  partyCode ? 'text-purple-300 bg-[rgba(var(--primary-color),0.18)]' : 'text-[#98989d] hover:text-white'
+                }`}
+                title={partyCode ? `Listen Together (${partyCode})` : 'Listen Together'}
+              >
+                <Users className="w-4 h-4" />
+                {partyUnread > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[rgb(var(--primary-color))]" />
+                )}
               </button>
 
               {/* Up Next Queue Toggle (List) */}

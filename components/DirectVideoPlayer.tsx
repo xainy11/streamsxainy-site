@@ -1418,7 +1418,7 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
                           }}
                           className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                             isActive
-                              ? 'bg-[rgb(var(--primary-color))]/25 text-white border border-[rgb(var(--primary-color))]/50'
+                              ? 'bg-[rgba(var(--primary-color),0.25)] text-white border border-[rgba(var(--primary-color),0.55)]'
                               : 'bg-white/5 hover:bg-white/10 text-white/80 border border-transparent'
                           }`}
                         >

@@ -351,7 +351,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                       onClick={() => setDefServerState(s.id)}
                       className={`p-3 rounded-xl border flex items-center justify-between text-xs font-bold transition-all text-left ${
                         defaultServer === s.id
-                          ? 'border-[rgb(var(--primary-color))] bg-[rgb(var(--primary-color))]/15 text-[rgb(var(--primary-color))]'
+                          ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.15)] text-[rgb(var(--primary-color))]'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                       }`}
                     >

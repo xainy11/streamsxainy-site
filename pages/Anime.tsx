@@ -149,7 +149,7 @@ const AnimeRow = React.memo(({
         <div className="flex items-center gap-2.5">
           <span className="w-1 h-5 rounded-full bg-[rgb(var(--primary-color))] shrink-0" />
           {Icon && (
-            <div className="w-8 h-8 rounded-lg bg-[rgb(var(--primary-color))]/12 border border-[rgb(var(--primary-color))]/25 flex items-center justify-center text-[rgb(var(--primary-color))] shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[rgba(var(--primary-color),0.14)] border border-[rgba(var(--primary-color),0.3)] flex items-center justify-center text-[rgb(var(--primary-color))] shrink-0">
               <Icon className="w-4 h-4" />
             </div>
           )}
@@ -157,7 +157,7 @@ const AnimeRow = React.memo(({
             {title}
           </h2>
           {badge && (
-            <span className="px-2 py-0.5 rounded-md bg-[rgb(var(--primary-color))]/15 text-[rgb(var(--primary-color))] text-[11px] font-semibold">
+            <span className="px-2 py-0.5 rounded-md bg-[rgba(var(--primary-color),0.16)] text-[rgb(var(--primary-color))] text-[11px] font-semibold">
               {badge}
             </span>
           )}

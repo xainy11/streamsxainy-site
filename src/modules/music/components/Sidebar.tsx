@@ -8,6 +8,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { extensionBridge } from '../extension/bridge';
+import { useListenTogetherStore } from '../store/useListenTogetherStore';
 
 import { useSessionStore } from '../store/useSessionStore';
 import { resetInnertube } from '../api/innertube';
@@ -35,6 +36,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const queryClient = useQueryClient();
 
   const extensionConnected = useMusicPlayerStore(state => state.extensionConnected);
+  const partyCode = useListenTogetherStore(state => state.activeCode);
+  const partyMembers = useListenTogetherStore(state => state.members);
+  const unreadChatCount = useListenTogetherStore(state => state.unreadChatCount);
   
   // Connect to unified session store for alt channels & YouTube identity
   const channels = useSessionStore(state => state.channels);
@@ -228,15 +232,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
               if (onOpenListenTogether) onOpenListenTogether();
               if (onCloseMobile) onCloseMobile();
             }}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-[#1a1a1a] hover:bg-[#222222] border border-white/5 text-white/90 hover:text-white transition-all cursor-pointer shadow-sm group"
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer shadow-sm group ${
+              partyCode
+                ? 'bg-[rgba(var(--primary-color),0.16)] hover:bg-[rgba(var(--primary-color),0.24)] border-[rgba(var(--primary-color),0.4)] text-white'
+                : 'bg-[#1a1a1a] hover:bg-[#222222] border-white/5 text-white/90 hover:text-white'
+            }`}
           >
-            <div className="flex items-center gap-2.5">
-              <Users className="w-4 h-4 text-violet-400 group-hover:scale-110 transition-transform" />
-              <span>Listen Together</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Users className="w-4 h-4 text-purple-300 group-hover:scale-110 transition-transform shrink-0" />
+              <div className="min-w-0 text-left">
+                <span className="block truncate">Listen Together</span>
+                {partyCode && (
+                  <span className="block text-[10px] font-mono text-purple-200/80 truncate">
+                    {partyCode} · {Math.max(1, partyMembers.length)} live
+                  </span>
+                )}
+              </div>
             </div>
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300">
-              Live
-            </span>
+            {partyCode ? (
+              <span className="flex items-center gap-1 shrink-0">
+                {unreadChatCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-[rgb(var(--primary-color))] text-white text-[9px] font-bold">
+                    {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                  </span>
+                )}
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              </span>
+            ) : (
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[rgba(var(--primary-color),0.2)] text-purple-200 border border-[rgba(var(--primary-color),0.3)]">
+                Party
+              </span>
+            )}
           </button>
         </div>
 
@@ -497,7 +523,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Cinema Switcher */}
         <Link
           to="/"
-          className="flex items-center justify-between gap-2 w-full px-2.5 py-2.5 rounded-2xl bg-gradient-to-r from-[rgb(var(--primary-color))]/20 via-violet-500/10 to-transparent hover:from-[rgb(var(--primary-color))]/30 border border-[rgb(var(--primary-color))]/30 hover:border-[rgb(var(--primary-color))]/60 text-white transition-all group cursor-pointer"
+          className="flex items-center justify-between gap-2 w-full px-2.5 py-2.5 rounded-2xl bg-gradient-to-r from-[rgba(var(--primary-color),0.22)] via-violet-500/10 to-transparent hover:from-[rgba(var(--primary-color),0.32)] border border-[rgba(var(--primary-color),0.35)] hover:border-[rgba(var(--primary-color),0.65)] text-white transition-all group cursor-pointer"
         >
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[rgb(var(--primary-color))] to-violet-700 ring-1 ring-inset ring-white/25 flex items-center justify-center shadow-lg shadow-[rgb(var(--primary-color))]/30 shrink-0 group-hover:scale-105 transition-transform">

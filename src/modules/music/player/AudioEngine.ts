@@ -9,6 +9,8 @@ export interface AudioEngineCallbacks {
   onEnded?: () => void;
   /** YouTube refused / failed to play the loaded video (code = YT iframe error: 2,5,100,101,150) */
   onYouTubeError?: (code: number | undefined) => void;
+  /** Browser autoplay policy blocked audio start until user interaction */
+  onAutoplayBlocked?: () => void;
 }
 
 export type YouTubeStartResult = 'playing' | 'blocked' | 'error' | 'superseded';
@@ -601,6 +603,7 @@ export class MusicAudioEngine {
       if (err?.name === 'NotAllowedError') {
         console.warn('Autoplay held by browser policy; user gesture will start playback');
         this.callbacks?.onStatusChange?.('paused');
+        this.callbacks?.onAutoplayBlocked?.();
         return;
       }
       console.error('Audio play error:', err);
@@ -620,7 +623,13 @@ export class MusicAudioEngine {
     if (this.crossfadeLive && this.nextAudio && this.nextAudio.paused) {
       this.nextAudio.play().catch(() => {});
     }
-    return this.activeEl.play();
+    return this.activeEl.play().catch((err: any) => {
+      if (err?.name === 'NotAllowedError') {
+        this.callbacks?.onStatusChange?.('paused');
+        this.callbacks?.onAutoplayBlocked?.();
+      }
+      throw err;
+    });
   }
 
   public setMediaSessionState(state: 'playing' | 'paused' | 'none') {

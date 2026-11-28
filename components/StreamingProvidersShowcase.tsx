@@ -341,7 +341,7 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                   onClick={() => onSelect(item)}
                   className="w-64 sm:w-80 shrink-0 group/card cursor-pointer snap-start flex flex-col"
                 >
-                  <div className="aspect-video w-full rounded-xl overflow-hidden relative bg-zinc-900 border border-[var(--border-subtle)] group-hover/card:border-[rgb(var(--primary-color))]/60 transition-all duration-200 shadow-lg shadow-black/30">
+                  <div className="aspect-video w-full rounded-xl overflow-hidden relative bg-zinc-900 border border-[var(--border-subtle)] group-hover/card:border-[rgba(var(--primary-color),0.65)] transition-all duration-200 shadow-lg shadow-black/30">
                     {backdropUrl ? (
                       <img
                         src={backdropUrl}

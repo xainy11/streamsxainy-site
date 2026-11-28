@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { Infinity as InfinityIcon, MoreHorizontal, Play, X, Trash2, ListMusic } from 'lucide-react';
+import { Infinity as InfinityIcon, Play, X, Trash2, ListMusic, Users } from 'lucide-react';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
+import { useListenTogetherStore } from '../store/useListenTogetherStore';
+import { listenTogetherClient } from '../api/listenTogether';
 
 export const QueueDrawer: React.FC = () => {
   const showQueue = useMusicPlayerStore(state => state.showQueue);
@@ -20,6 +22,14 @@ export const QueueDrawer: React.FC = () => {
   const duration = useMusicPlayerStore(state => state.duration);
 
   const [showMenu, setShowMenu] = useState(false);
+
+  const partyCode = useListenTogetherStore(state => state.activeCode);
+  const isPartyHost = useListenTogetherStore(state => state.isHost);
+  const partySettings = useListenTogetherStore(state => state.roomSettings);
+  const queuedByMap = useListenTogetherStore(state => state.queuedByMap);
+
+  const canControlPlayback = !partyCode || isPartyHost || partySettings.controlMode === 'everyone';
+  const canEditQueue = !partyCode || isPartyHost || partySettings.allowGuestQueue || partySettings.controlMode === 'everyone';
 
   // Guard: Never render duplicate slide-out drawer when full-screen immersive overlay is active
   if (!showQueue || showLyrics) return null;
@@ -60,7 +70,7 @@ export const QueueDrawer: React.FC = () => {
           </h3>
 
           <div className="flex items-center gap-3">
-            {upNextTracks.length > 0 && (
+            {upNextTracks.length > 0 && (!partyCode || isPartyHost) && (
               <button
                 type="button"
                 onClick={clearQueue}
@@ -97,13 +107,21 @@ export const QueueDrawer: React.FC = () => {
         </div>
 
         {/* Subtitle: Playing from [context] · N songs · total time */}
-        <p className="text-[12px] text-[#98989d] truncate mt-1 font-normal">
-          Playing from {playingFrom}
-          {upNextTracks.length > 0 && (
-            <span className="text-[#666666]">
-              {' '}· {upNextTracks.length} song{upNextTracks.length === 1 ? '' : 's'} · {formatTotal(upNextTracks)}
+        <p className="text-[12px] text-[#98989d] truncate mt-1 font-normal flex items-center gap-1.5">
+          {partyCode && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[rgba(var(--primary-color),0.2)] text-purple-200 text-[10px] font-mono shrink-0">
+              <Users className="w-2.5 h-2.5" />
+              Party {partyCode}
             </span>
           )}
+          <span className="truncate">
+            Playing from {playingFrom}
+            {upNextTracks.length > 0 && (
+              <span className="text-[#666666]">
+                {' '}· {upNextTracks.length} song{upNextTracks.length === 1 ? '' : 's'} · {formatTotal(upNextTracks)}
+              </span>
+            )}
+          </span>
         </p>
       </div>
 
@@ -159,11 +177,21 @@ export const QueueDrawer: React.FC = () => {
         ) : (
           upNextTracks.map((track, i) => {
             const actualQueueIdx = queueIndex + 1 + i;
+            const addedBy = partyCode ? queuedByMap[track.id] : undefined;
             return (
               <div
                 key={`${track.id}-${actualQueueIdx}`}
-                onClick={() => setTrack(track)}
-                className="group flex items-center justify-between p-2 rounded-xl hover:bg-white/[0.08] transition-colors cursor-pointer select-none"
+                onClick={() => {
+                  if (!canControlPlayback) return;
+                  if (partyCode && !isPartyHost) {
+                    listenTogetherClient.requestRemoteControl('jump', { trackId: track.id });
+                  } else {
+                    setTrack(track);
+                  }
+                }}
+                className={`group flex items-center justify-between p-2 rounded-xl hover:bg-white/[0.08] transition-colors select-none ${
+                  canControlPlayback ? 'cursor-pointer' : 'cursor-default'
+                }`}
               >
                 {/* Artwork + Title/Artist */}
                 <div className="flex items-center gap-3 min-w-0 flex-1 pr-2">
@@ -173,9 +201,11 @@ export const QueueDrawer: React.FC = () => {
                       alt="" 
                       className="w-full h-full object-cover" 
                     />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <Play className="w-4 h-4 fill-white text-white ml-0.5" />
-                    </div>
+                    {canControlPlayback && (
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <Play className="w-4 h-4 fill-white text-white ml-0.5" />
+                      </div>
+                    )}
                   </div>
 
                   <div className="min-w-0 flex-1 text-left">
@@ -184,27 +214,34 @@ export const QueueDrawer: React.FC = () => {
                     </h5>
                     <p className="text-[12px] text-[#98989d] truncate text-left leading-tight mt-0.5 font-normal">
                       {track.artist}
+                      {addedBy ? ` · Queued by ${addedBy}` : ''}
                     </p>
                   </div>
                 </div>
 
                 {/* Duration & Remove Button (Matching Image 2) */}
                 <div className="shrink-0 flex items-center justify-end gap-2 min-w-[44px]">
-                  <span className="text-[12px] text-[#8e8e93] font-mono group-hover:hidden">
+                  <span className={`text-[12px] text-[#8e8e93] font-mono ${canEditQueue ? 'group-hover:hidden' : ''}`}>
                     {formatDuration(track.duration)}
                   </span>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeFromQueue(actualQueueIdx);
-                    }}
-                    className="hidden group-hover:flex p-1.5 text-[#ff453a] hover:text-[#ff6961] transition-colors cursor-pointer"
-                    title="Remove from Up Next"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {canEditQueue && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (partyCode && !isPartyHost) {
+                          listenTogetherClient.sendQueueRemove(actualQueueIdx, track.id);
+                        } else {
+                          removeFromQueue(actualQueueIdx);
+                        }
+                      }}
+                      className="hidden group-hover:flex p-1.5 text-[#ff453a] hover:text-[#ff6961] transition-colors cursor-pointer"
+                      title="Remove from Up Next"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             );

@@ -294,7 +294,7 @@ export const LiveTV: React.FC = () => {
         <button
           onClick={() => data.onSelect(channel)}
           className={`w-full text-left p-3 flex items-center gap-3 hover:bg-[var(--bg-hover)] h-full group transition-colors ${
-            isActive ? 'bg-[rgb(var(--primary-color))]/10 border-l-4 border-[rgb(var(--primary-color))]' : 'border-l-4 border-transparent'
+            isActive ? 'bg-[rgba(var(--primary-color),0.12)] border-l-4 border-[rgb(var(--primary-color))]' : 'border-l-4 border-transparent'
           }`}
         >
           <div className="w-12 h-12 bg-white/5 rounded-lg flex items-center justify-center shrink-0 overflow-hidden relative">
@@ -310,7 +310,7 @@ export const LiveTV: React.FC = () => {
                 {channel.name}
               </p>
               {countryInfo && <span className="text-xs">{countryInfo.flag}</span>}
-              {channel.quality && <span className="text-xs bg-[rgb(var(--primary-color))]/20 text-[rgb(var(--primary-color))] px-2 py-0.5 rounded">{channel.quality}</span>}
+              {channel.quality && <span className="text-xs bg-[rgba(var(--primary-color),0.2)] text-[rgb(var(--primary-color))] px-2 py-0.5 rounded">{channel.quality}</span>}
             </div>
             {currentProgram ? (
               <p className="text-xs text-[rgb(var(--primary-color))] truncate flex items-center gap-1">

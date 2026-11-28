@@ -336,7 +336,7 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
       ) : (
         /* Initial Empty Search State */
         <div className="flex flex-col items-center justify-center py-24 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-[rgb(var(--primary-color))]/10 text-[rgb(var(--primary-color))] flex items-center justify-center mb-4">
+          <div className="w-16 h-16 rounded-2xl bg-[rgba(var(--primary-color),0.14)] border border-[rgba(var(--primary-color),0.3)] text-[rgb(var(--primary-color))] flex items-center justify-center mb-4">
             <SearchIcon className="w-8 h-8" />
           </div>
           <h2 className="text-xl font-bold text-[var(--text-main)] mb-2">Search the Infinite Library</h2>

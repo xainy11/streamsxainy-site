@@ -1223,7 +1223,7 @@ export const Details: React.FC = () => {
                   onClick={toggleLibrary}
                   className={`p-3 rounded-xl border transition-all flex items-center justify-center ${
                     inLibrary
-                      ? 'bg-[rgb(var(--primary-color))]/20 border-[rgb(var(--primary-color))] text-[rgb(var(--primary-color))]'
+                      ? 'bg-[rgba(var(--primary-color),0.2)] border-[rgb(var(--primary-color))] text-[rgb(var(--primary-color))]'
                       : 'bg-black/40 hover:bg-black/60 border-white/15 text-white/80 hover:text-white'
                   }`}
                   title={inLibrary ? 'In Watchlist' : 'Add to Watchlist'}
@@ -1919,7 +1919,7 @@ export const Details: React.FC = () => {
 
                                     {/* Progress Badges */}
                                     {isThisEpProgress && (
-                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[rgb(var(--primary-color))]/20 text-[rgb(var(--primary-color))] border border-[rgb(var(--primary-color))]/30">
+                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[rgba(var(--primary-color),0.2)] text-[rgb(var(--primary-color))] border border-[rgba(var(--primary-color),0.35)]">
                                         Resume ({epProgressPct}%)
                                       </span>
                                     )}

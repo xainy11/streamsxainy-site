@@ -1,36 +1,57 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { PartyMember, PartyState, MusicTrack } from '../types';
+import {
+  PartyMember,
+  PartyState,
+  MusicTrack,
+  PartyRoomSettings,
+} from '../types';
 import { supabase, isAppCacheConfigured } from '../../../lib/appCache';
 
 /**
- * Listen Together — real-time synced listening over Supabase Realtime.
+ * Listen Together — real-time synchronized listening over Supabase Realtime.
  *
- * One public Realtime channel per party (`lt-party-{code}`) carries:
- *  - presence  → who is in the room (member list)
- *  - broadcast → host state snapshots + play/pause/seek controls
+ * Channel per party (`lt-party-{code}`) carries:
+ *  - presence  → active listeners, roles, playback health
+ *  - broadcast → monotonic-sequenced playback state, transport controls,
+ *                multi-ping NTP clock sync, collaborative queue edits,
+ *                democratic vote-skip, host transfer/moderation, chat & reactions
  *
- * Guests are listen-only: they receive state and follow it, they never
- * publish playback controls. The host is the single source of truth.
- *
- * Requires VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (public anon key is
- * safe to ship — Realtime channels here are not backed by RLS tables).
+ * Host acts as the authoritative clock & state owner for the party room.
+ * In Open DJ mode (`settings.controlMode === 'everyone'`) or Collaborative Queue
+ * mode (`settings.allowGuestQueue === true`), guests submit validated action
+ * requests to the host, who applies and broadcasts them atomically.
  */
 
 export const isPartyBackendConfigured = isAppCacheConfigured;
 
+export const DEFAULT_ROOM_SETTINGS: PartyRoomSettings = {
+  controlMode: 'host',
+  allowGuestQueue: true,
+  isLocked: false,
+};
+
 export type PartyEventType =
   | 'welcome'
+  | 'connecting'
   | 'state'
   | 'control'
   | 'members'
-  | 'sync'
+  | 'telemetry'
   | 'error'
   | 'bye'
   | 'host_left'
   | 'promoted'
   | 'member_joined'
   | 'state_request'
-  | 'chat';
+  | 'chat'
+  | 'reaction'
+  | 'room_settings'
+  | 'remote_control'
+  | 'queue_add'
+  | 'queue_remove'
+  | 'vote_skip'
+  | 'kicked'
+  | 'room_locked';
 
 export type PartyEventListener = (type: PartyEventType, payload: any) => void;
 
@@ -39,30 +60,120 @@ export interface RemotePlaybackState {
   queue: MusicTrack[];
   queueIndex: number;
   positionMs: number;
-  anchorMs: number;   // host-clock timestamp when positionMs was true
+  anchorMs: number;
   isPlaying: boolean;
+  seq?: number;
+  epoch?: number;
+  hostId?: string;
+  settings?: PartyRoomSettings;
+  voteSkip?: { trackId: string; voterIds: string[] };
+  queuedByMap?: Record<string, string>;
   /** If set, only this member should apply the message */
   to?: string;
 }
 
+export type RemoteControlAction = 'play' | 'pause' | 'seek' | 'next' | 'prev' | 'jump';
+
 export interface RemoteControl {
   action: 'play' | 'pause' | 'seek';
   positionMs?: number;
-  /** host-clock timestamp the positionMs/anchor pair is anchored to */
   anchorMs?: number;
+  seq?: number;
+  epoch?: number;
   to?: string;
 }
 
-const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no ambiguous chars
+export interface ClockSample {
+  rttMs: number;
+  offsetMs: number;
+  receivedAt: number;
+}
 
-const makeCode = (): string => {
+export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no ambiguous chars (I/L/O/0/1)
+
+export function isValidPartyCode(raw: string): boolean {
+  return /^[A-Z0-9]{6}$/.test(raw.trim().toUpperCase());
+}
+
+export const makePartyCode = (): string => {
   let code = '';
-  for (let i = 0; i < 6; i++) code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+  for (let i = 0; i < 6; i++) {
+    code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+  }
   return code;
 };
 
-interface SyncPing { t0: number; }
-interface SyncPong { to: string; t0: number; t1: number; }
+/**
+ * Computes playhead extrapolation in milliseconds from an anchor timestamp.
+ */
+export function computePlayheadPositionMs(
+  positionMs: number,
+  anchorMs: number,
+  isPlaying: boolean,
+  hostNowMs: number
+): number {
+  if (!isPlaying || anchorMs <= 0) return Math.max(0, positionMs);
+  return Math.max(0, positionMs + Math.max(0, hostNowMs - anchorMs));
+}
+
+/**
+ * Selects the lowest-RTT sample (lowest asymmetric network jitter) from recent
+ * clock samples and blends smoothly with the previous offset to prevent sudden jumps.
+ */
+export function pickBestClockSample(
+  samples: ClockSample[],
+  previousOffsetMs: number,
+  hasExistingSync: boolean
+): { offsetMs: number; bestRttMs: number } | null {
+  const valid = samples.filter(
+    (s) => Number.isFinite(s.rttMs) && s.rttMs >= 0 && s.rttMs < 15_000 && Math.abs(s.offsetMs) < 86_400_000
+  );
+  if (valid.length === 0) return null;
+
+  const sortedByRtt = [...valid].sort((a, b) => a.rttMs - b.rttMs);
+  const best = sortedByRtt[0];
+
+  if (!hasExistingSync || Math.abs(best.offsetMs - previousOffsetMs) > 2500) {
+    return { offsetMs: Math.round(best.offsetMs), bestRttMs: Math.round(best.rttMs) };
+  }
+
+  // Smooth updates on established connections to avoid micro-oscillations
+  const alpha = best.rttMs <= 80 ? 0.45 : 0.25;
+  return {
+    offsetMs: Math.round(previousOffsetMs * (1 - alpha) + best.offsetMs * alpha),
+    bestRttMs: Math.round(best.rttMs),
+  };
+}
+
+/**
+ * Determines if an incoming sequenced packet is newer than the last applied packet
+ * for a given host epoch. Prevents stale heartbeats or out-of-order packets from
+ * rewinding state.
+ */
+export function shouldAcceptSequencedPacket(
+  incomingEpoch: number | undefined,
+  incomingSeq: number | undefined,
+  lastEpoch: number,
+  lastSeq: number
+): boolean {
+  const epoch = typeof incomingEpoch === 'number' ? incomingEpoch : 0;
+  const seq = typeof incomingSeq === 'number' ? incomingSeq : 0;
+  if (epoch < lastEpoch) return false;
+  if (epoch > lastEpoch) return true;
+  if (seq === 0 && lastSeq === 0) return true;
+  return seq >= lastSeq;
+}
+
+interface SyncPing {
+  t0: number;
+  pingId: number;
+}
+interface SyncPong {
+  to: string;
+  t0: number;
+  t1: number;
+  pingId: number;
+}
 
 export class ListenTogetherClient {
   private static instance: ListenTogetherClient;
@@ -72,12 +183,33 @@ export class ListenTogetherClient {
   private memberName: string = '';
   private isHost: boolean = false;
   private myJoinedAt = 0;
+  private myStatus: 'playing' | 'paused' | 'buffering' = 'paused';
   private listeners: Set<PartyEventListener> = new Set();
-  /** Offset that maps local Date.now() onto the host's clock domain */
+
+  // Clock synchronization (multi-ping NTP burst + smoothing)
   private clockOffsetMs: number = 0;
-  private lastSyncAt = 0;
+  private hasSyncedClock = false;
+  private lastRttMs: number | null = null;
+  private clockSamples: ClockSample[] = [];
+  private pingSeq = 0;
   private syncInterval: ReturnType<typeof setInterval> | null = null;
+  private burstTimers: ReturnType<typeof setTimeout>[] = [];
+
+  // Monotonic ordering & host epoch
+  private hostEpoch = 1;
+  private hostSeq = 0;
+  private lastAppliedEpoch = 0;
+  private lastAppliedSeq = 0;
+
+  // Governance & presence state
+  private roomSettings: PartyRoomSettings = { ...DEFAULT_ROOM_SETTINGS };
+  private knownMembers: PartyMember[] = [];
   private subscribed = false;
+  private connectOutcome: 'pending' | 'subscribed' | 'failed' = 'pending';
+  private reconnectAttempts = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private intentionalLeave = false;
+  private visibilityListenerBound = false;
 
   public static getInstance(): ListenTogetherClient {
     if (!ListenTogetherClient.instance) {
@@ -86,15 +218,29 @@ export class ListenTogetherClient {
     return ListenTogetherClient.instance;
   }
 
+  private constructor() {
+    this.bindVisibilityListener();
+  }
+
+  private bindVisibilityListener() {
+    if (this.visibilityListenerBound || typeof document === 'undefined') return;
+    this.visibilityListenerBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this.partyCode && !this.isHost && this.subscribed) {
+        this.runClockSyncBurst(3);
+        this.requestStateSync();
+      }
+    });
+  }
+
   /** Host clock domain "now" for guests; local now for the host. */
   public getServerNowMs(): number {
-    return Date.now() + this.clockOffsetMs;
+    return Date.now() + (this.isHost ? 0 : this.clockOffsetMs);
   }
 
   /** playhead = positionMs + elapsed-since-anchor while playing */
   public computePlayheadMs(positionMs: number, anchorMs: number, isPlaying: boolean): number {
-    if (!isPlaying || anchorMs <= 0) return positionMs;
-    return positionMs + Math.max(0, this.getServerNowMs() - anchorMs);
+    return computePlayheadPositionMs(positionMs, anchorMs, isPlaying, this.getServerNowMs());
   }
 
   public get configured(): boolean {
@@ -117,129 +263,358 @@ export class ListenTogetherClient {
     return this.memberName;
   }
 
+  public get currentSettings(): PartyRoomSettings {
+    return { ...this.roomSettings };
+  }
+
+  public get currentTelemetry(): { rttMs: number | null; clockOffsetMs: number } {
+    return { rttMs: this.lastRttMs, clockOffsetMs: this.isHost ? 0 : this.clockOffsetMs };
+  }
+
   // ---------------------------------------------------------------- create/join
 
-  public async createParty(hostName: string): Promise<{ code?: string; error?: string }> {
+  public async createParty(
+    hostName: string,
+    initialSettings?: Partial<PartyRoomSettings>
+  ): Promise<{ code?: string; error?: string }> {
     if (!supabase) return { error: 'Listen Together is not configured on this deployment.' };
     this.leaveParty();
 
+    this.intentionalLeave = false;
     this.memberId = `m_${Math.random().toString(36).slice(2, 10)}`;
-    this.memberName = hostName || 'Host';
+    this.memberName = (hostName || 'Host').trim().slice(0, 32);
     this.isHost = true;
     this.myJoinedAt = Date.now();
+    this.hostEpoch = Date.now();
+    this.hostSeq = 0;
+    this.clockOffsetMs = 0;
+    this.hasSyncedClock = true;
+    this.lastRttMs = 0;
+    this.roomSettings = { ...DEFAULT_ROOM_SETTINGS, ...initialSettings };
 
-    // Retry a few codes in case of a rare collision on an existing channel
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const code = makeCode();
+    this.emit('connecting', { role: 'host' });
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const code = makePartyCode();
       const channel = this.openChannel(code);
       const ok = await this.waitForSubscribe(channel);
-      if (!ok) continue;
+      if (!ok) {
+        this.teardownChannel();
+        continue;
+      }
       this.partyCode = code;
-      this.emit('welcome', { code, role: 'host' });
+      this.reconnectAttempts = 0;
+      this.emit('welcome', {
+        code,
+        role: 'host',
+        memberId: this.memberId,
+        settings: this.currentSettings,
+      });
       return { code };
     }
-    return { error: 'Could not create a party room. Try again.' };
+    return { error: 'Could not create a party room. Check your connection and try again.' };
   }
 
   public async joinParty(code: string, memberName: string): Promise<{ success: boolean; error?: string }> {
     if (!supabase) return { success: false, error: 'Listen Together is not configured on this deployment.' };
     const cleanCode = code.trim().toUpperCase();
-    if (!/^[A-Z0-9]{6}$/.test(cleanCode)) {
+    if (!isValidPartyCode(cleanCode)) {
       return { success: false, error: 'Enter the 6-character party code.' };
     }
     this.leaveParty();
 
+    this.intentionalLeave = false;
     this.memberId = `m_${Math.random().toString(36).slice(2, 10)}`;
-    this.memberName = memberName || 'Guest';
+    this.memberName = (memberName || 'Guest').trim().slice(0, 32);
     this.isHost = false;
     this.clockOffsetMs = 0;
+    this.hasSyncedClock = false;
+    this.lastRttMs = null;
+    this.clockSamples = [];
+    this.lastAppliedEpoch = 0;
+    this.lastAppliedSeq = 0;
     this.myJoinedAt = Date.now();
+    this.roomSettings = { ...DEFAULT_ROOM_SETTINGS };
+
+    this.emit('connecting', { code: cleanCode, role: 'guest' });
 
     const channel = this.openChannel(cleanCode);
     const ok = await this.waitForSubscribe(channel);
-    if (!ok) return { success: false, error: 'Could not connect to that room.' };
+    if (!ok) {
+      this.teardownChannel();
+      return { success: false, error: 'Could not connect to that room.' };
+    }
 
     this.partyCode = cleanCode;
-    // Announce ourselves — the host replies with the current state addressed to us
-    this.send('hello', { memberId: this.memberId, name: this.memberName });
-    this.emit('welcome', { code: cleanCode, role: 'guest' });
+    this.reconnectAttempts = 0;
+    this.send('hello', { memberId: this.memberId, name: this.memberName, joinedAt: this.myJoinedAt });
+    this.emit('welcome', {
+      code: cleanCode,
+      role: 'guest',
+      memberId: this.memberId,
+      settings: this.currentSettings,
+    });
     return { success: true };
   }
 
-  public leaveParty() {
+  public leaveParty(silent = false) {
     const wasHost = this.isHost;
     const code = this.partyCode;
+    this.intentionalLeave = true;
 
-    if (this.channel && supabase) {
+    if (this.channel && supabase && !silent) {
       try {
         if (wasHost && code) {
-          // Tell guests the room is done before we go
           this.channel.send({
             type: 'broadcast',
             event: 'party',
-            payload: { kind: 'host_left' },
+            payload: { kind: 'host_left', hostId: this.memberId },
           });
         }
+      } catch {}
+    }
+
+    this.teardownChannel();
+    this.partyCode = null;
+    this.isHost = false;
+    this.knownMembers = [];
+    this.clockSamples = [];
+    this.hasSyncedClock = false;
+    this.lastRttMs = null;
+    this.clockOffsetMs = 0;
+    this.lastAppliedEpoch = 0;
+    this.lastAppliedSeq = 0;
+    if (code && !silent) this.emit('bye', { code });
+  }
+
+  private teardownChannel() {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.syncInterval) {
+      clearInterval(this.syncInterval);
+      this.syncInterval = null;
+    }
+    this.clearBurstTimers();
+    if (this.channel && supabase) {
+      try {
         supabase.removeChannel(this.channel);
       } catch {}
     }
     this.channel = null;
-    if (this.syncInterval) { clearInterval(this.syncInterval); this.syncInterval = null; }
-    this.partyCode = null;
-    this.isHost = false;
     this.subscribed = false;
-    if (code) this.emit('bye', { code });
+  }
+
+  private clearBurstTimers() {
+    for (const t of this.burstTimers) clearTimeout(t);
+    this.burstTimers = [];
   }
 
   // ---------------------------------------------------------------- host publish API
 
-  /** Host: publish the full playback snapshot (track, queue, position anchor). */
-  public publishState(state: Omit<RemotePlaybackState, 'anchorMs' | 'to'> & { to?: string }) {
+  /** Update presence playback health (`playing` / `paused` / `buffering`) */
+  public updatePresenceStatus(status: 'playing' | 'paused' | 'buffering') {
+    if (this.myStatus === status || !this.channel || !this.subscribed) return;
+    this.myStatus = status;
+    try {
+      void this.channel.track({
+        id: this.memberId,
+        name: this.memberName,
+        isHost: this.isHost,
+        joinedAt: this.myJoinedAt,
+        status: this.myStatus,
+      });
+    } catch {}
+  }
+
+  /** Host: publish the full playback snapshot (track, queue, position anchor, settings). */
+  public publishState(state: Omit<RemotePlaybackState, 'anchorMs' | 'seq' | 'epoch' | 'hostId'>) {
     if (!this.isHost || !this.channel) return;
-    const payload: RemotePlaybackState = { ...state, anchorMs: Date.now() };
+    const seq = ++this.hostSeq;
+    const payload: RemotePlaybackState = {
+      ...state,
+      anchorMs: Date.now(),
+      seq,
+      epoch: this.hostEpoch,
+      hostId: this.memberId,
+      settings: this.currentSettings,
+    };
     this.send('state', payload);
   }
 
-  /** Host: publish a transport control, stamped with the host clock. */
-  public publishControl(control: RemoteControl) {
+  /** Host: publish a transport control, stamped with monotonic seq & host clock. */
+  public publishControl(control: Omit<RemoteControl, 'seq' | 'epoch' | 'anchorMs'>) {
     if (!this.isHost || !this.channel) return;
-    this.send('control', { ...control, anchorMs: Date.now() });
+    const seq = ++this.hostSeq;
+    this.send('control', {
+      ...control,
+      anchorMs: Date.now(),
+      seq,
+      epoch: this.hostEpoch,
+    });
   }
 
-  /** Anyone in the room can chat — social, not a playback control. */
+  /** Host: update & broadcast room governance settings (`controlMode`, `allowGuestQueue`, `isLocked`). */
+  public updateRoomSettings(patch: Partial<PartyRoomSettings>) {
+    if (!this.isHost || !this.channel) return;
+    this.roomSettings = { ...this.roomSettings, ...patch };
+    const seq = ++this.hostSeq;
+    this.send('room_settings', {
+      settings: this.currentSettings,
+      updatedBy: this.memberName,
+      seq,
+      epoch: this.hostEpoch,
+    });
+    this.emit('room_settings', { settings: this.currentSettings, updatedBy: this.memberName });
+  }
+
+  /** Host: transfer crown to another listener in the room. */
+  public transferHost(targetMemberId: string) {
+    if (!this.isHost || !this.channel || targetMemberId === this.memberId) return;
+    this.send('transfer_host', {
+      to: targetMemberId,
+      fromId: this.memberId,
+      fromName: this.memberName,
+      newEpoch: this.hostEpoch + 1,
+    });
+    this.isHost = false;
+    this.hasSyncedClock = false;
+    this.clockSamples = [];
+    try {
+      void this.channel.track({
+        id: this.memberId,
+        name: this.memberName,
+        isHost: false,
+        joinedAt: this.myJoinedAt,
+        status: this.myStatus,
+      });
+    } catch {}
+    this.startClockSync();
+    this.emit('room_settings', { settings: this.currentSettings });
+    this.emit('welcome', {
+      code: this.partyCode,
+      role: 'guest',
+      memberId: this.memberId,
+      settings: this.currentSettings,
+    });
+  }
+
+  /** Host: remove a listener from the room. */
+  public kickMember(targetMemberId: string, reason = 'Removed from the party by host') {
+    if (!this.isHost || !this.channel || targetMemberId === this.memberId) return;
+    this.send('kick_member', { to: targetMemberId, reason, by: this.memberName });
+  }
+
+  // ---------------------------------------------------------------- collaborative & social API
+
+  /** Anyone in the room can chat. */
   public sendChat(text: string) {
-    const clean = String(text || '').trim().slice(0, 200);
+    const clean = String(text || '').trim().slice(0, 240);
     if (!clean || !this.channel) return;
-    this.send('chat', { memberId: this.memberId, name: this.memberName, text: clean, ts: Date.now() });
+    this.send('chat', {
+      id: `${this.memberId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      memberId: this.memberId,
+      name: this.memberName,
+      text: clean,
+      ts: Date.now(),
+      isHost: this.isHost,
+    });
   }
 
-  /** Guest → host: ask for a fresh state snapshot addressed to us. */
+  /** Anyone in the room can send a live emoji reaction burst. */
+  public sendReaction(emoji: string) {
+    if (!this.channel || !emoji) return;
+    this.send('reaction', {
+      id: `rx-${this.memberId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      emoji,
+      memberId: this.memberId,
+      name: this.memberName,
+      ts: Date.now(),
+    });
+  }
+
+  /** Guest -> Host: request transport action in Open DJ mode. */
+  public requestRemoteControl(action: RemoteControlAction, data?: { positionMs?: number; trackId?: string }) {
+    if (!this.channel || this.isHost) return;
+    this.send('remote_control', {
+      action,
+      ...data,
+      memberId: this.memberId,
+      name: this.memberName,
+    });
+  }
+
+  /** Guest -> Host: queue or play-next a track when Collaborative Queue is enabled. */
+  public sendQueueAdd(track: MusicTrack, playNext = false) {
+    if (!this.channel) return;
+    this.send('queue_add', {
+      track,
+      playNext,
+      memberId: this.memberId,
+      name: this.memberName,
+    });
+  }
+
+  /** Guest -> Host: remove track from queue (if permitted). */
+  public sendQueueRemove(index: number, trackId: string) {
+    if (!this.channel) return;
+    this.send('queue_remove', {
+      index,
+      trackId,
+      memberId: this.memberId,
+      name: this.memberName,
+    });
+  }
+
+  /** Guest -> Host: cast democratic vote to skip the current track. */
+  public sendVoteSkip(trackId: string) {
+    if (!this.channel || !trackId) return;
+    this.send('vote_skip', {
+      trackId,
+      memberId: this.memberId,
+      name: this.memberName,
+    });
+  }
+
+  /** Guest -> host: ask for a fresh state snapshot addressed to us. */
   public requestStateSync() {
     if (!this.channel || this.isHost) return;
     this.send('state_request', { memberId: this.memberId });
   }
 
-  /** Guest → host promotion after the host leaves. Re-tracks presence and
-   *  notifies listeners so the app layer starts publishing state again. */
-  private promoteToHost() {
+  /** Guest -> host promotion after host leaves or transfers crown. */
+  private promoteToHost(newEpoch?: number) {
     if (this.isHost || !this.channel) return;
     this.isHost = true;
-    this.clockOffsetMs = 0; // new clock domain — guests re-sync via ping-pong
+    this.hostEpoch = Math.max(Date.now(), newEpoch || 0);
+    this.hostSeq = 0;
+    this.clockOffsetMs = 0;
+    this.hasSyncedClock = true;
+    this.lastRttMs = 0;
+    if (this.syncInterval) {
+      clearInterval(this.syncInterval);
+      this.syncInterval = null;
+    }
+    this.clearBurstTimers();
     try {
       void this.channel.track({
         id: this.memberId,
         name: this.memberName,
         isHost: true,
         joinedAt: this.myJoinedAt,
+        status: this.myStatus,
       });
     } catch {}
-    this.emit('promoted', {});
+    this.emit('telemetry', { rttMs: 0, clockOffsetMs: 0 });
+    this.emit('promoted', { memberId: this.memberId });
   }
 
   // ---------------------------------------------------------------- internals
 
   private openChannel(code: string): RealtimeChannel {
     this.subscribed = false;
+    this.connectOutcome = 'pending';
     const channelName = `lt-party-${code}`;
     const channel = supabase!.channel(channelName, {
       config: {
@@ -251,22 +626,31 @@ export class ListenTogetherClient {
     channel
       .on('presence', { event: 'sync' }, () => {
         const state = channel.presenceState<PartyMember>();
-        const members: PartyMember[] = [];
+        const byId = new Map<string, PartyMember>();
         for (const presences of Object.values(state)) {
           for (const p of presences as any[]) {
-            if (p?.name) members.push({ id: p.id || p.name, name: p.name, isHost: !!p.isHost, joinedAt: p.joinedAt });
+            if (p?.name) {
+              const id = p.id || p.name;
+              byId.set(id, {
+                id,
+                name: p.name,
+                isHost: !!p.isHost,
+                joinedAt: p.joinedAt,
+                status: p.status,
+              });
+            }
           }
         }
-        members.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+        const members = Array.from(byId.values()).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+        this.knownMembers = members;
         this.emit('members', { members });
 
-        // Host migration: if nobody carries the host flag, the earliest-joined
-        // member promotes themselves — deterministic, so exactly one client wins.
-        if (!this.isHost && members.length > 0 && !members.some(m => m.isHost)) {
+        // Host migration: earliest-joined member auto-promotes when host disappears
+        if (!this.isHost && members.length > 0 && !members.some((m) => m.isHost)) {
           if (members[0].id === this.memberId) this.promoteToHost();
         }
 
-        // Host: when someone new shows up, send them the current snapshot
+        // Host: push snapshot to new guests
         if (this.isHost && members.length > 1) {
           this.emit('member_joined', { members });
         }
@@ -277,17 +661,32 @@ export class ListenTogetherClient {
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
           this.subscribed = true;
+          this.connectOutcome = 'subscribed';
+          this.reconnectAttempts = 0;
           try {
             await channel.track({
               id: this.memberId,
               name: this.memberName,
               isHost: this.isHost,
-              joinedAt: Date.now(),
+              joinedAt: this.myJoinedAt,
+              status: this.myStatus,
             });
           } catch {}
-          this.startClockSync();
+          if (!this.isHost) {
+            this.startClockSync();
+            // Request state on connect/reconnect
+            if (this.partyCode) this.requestStateSync();
+          }
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          this.emit('error', { message: 'Lost connection to the party room.' });
+          this.subscribed = false;
+          if (this.connectOutcome === 'pending') {
+            this.connectOutcome = 'failed';
+          }
+          if (!this.intentionalLeave && this.partyCode) {
+            this.scheduleReconnect();
+          } else if (!this.intentionalLeave && this.partyCode) {
+            this.emit('error', { message: 'Lost connection to the party room.' });
+          }
         }
       });
 
@@ -295,17 +694,42 @@ export class ListenTogetherClient {
     return channel;
   }
 
+  private scheduleReconnect() {
+    if (this.reconnectTimer || this.intentionalLeave || !this.partyCode) return;
+    if (this.reconnectAttempts >= 4) {
+      this.emit('error', { message: 'Connection lost. Tap Sync or rejoin the room.' });
+      return;
+    }
+    const delayMs = Math.min(8000, 1000 * Math.pow(2, this.reconnectAttempts));
+    this.reconnectAttempts += 1;
+    this.emit('connecting', { role: this.isHost ? 'host' : 'guest', reconnecting: true });
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.intentionalLeave || !this.partyCode || !supabase) return;
+      const code = this.partyCode;
+      if (this.channel) {
+        try {
+          supabase.removeChannel(this.channel);
+        } catch {}
+        this.channel = null;
+      }
+      this.openChannel(code);
+    }, delayMs);
+  }
+
   private waitForSubscribe(channel: RealtimeChannel): Promise<boolean> {
     return new Promise((resolve) => {
-      const timeout = setTimeout(() => resolve(this.subscribed), 8000);
+      const timeout = setTimeout(() => {
+        clearInterval(check);
+        resolve(this.subscribed);
+      }, 5000);
       const check = setInterval(() => {
-        if (this.subscribed) {
+        if (this.subscribed || this.connectOutcome === 'failed') {
           clearTimeout(timeout);
           clearInterval(check);
-          resolve(true);
+          resolve(this.subscribed);
         }
-      }, 100);
-      // If subscribe errored, subscribed stays false and we time out
+      }, 60);
       void channel;
     });
   }
@@ -323,61 +747,174 @@ export class ListenTogetherClient {
     const addressedToMe = !raw.to || raw.to === this.memberId;
 
     switch (kind) {
-      case 'state':
-        if (addressedToMe) this.emit('state', raw as RemotePlaybackState & { kind: string });
+      case 'state': {
+        if (!addressedToMe) break;
+        if (!shouldAcceptSequencedPacket(raw.epoch, raw.seq, this.lastAppliedEpoch, this.lastAppliedSeq)) {
+          break;
+        }
+        this.lastAppliedEpoch = typeof raw.epoch === 'number' ? raw.epoch : this.lastAppliedEpoch;
+        this.lastAppliedSeq = typeof raw.seq === 'number' ? raw.seq : this.lastAppliedSeq;
+        if (raw.settings) {
+          this.roomSettings = { ...DEFAULT_ROOM_SETTINGS, ...raw.settings };
+          this.emit('room_settings', { settings: this.currentSettings });
+        }
+        this.emit('state', raw as RemotePlaybackState & { kind: string });
         break;
-      case 'control':
-        if (addressedToMe) this.emit('control', raw as RemoteControl & { kind: string });
+      }
+      case 'control': {
+        if (!addressedToMe) break;
+        if (!shouldAcceptSequencedPacket(raw.epoch, raw.seq, this.lastAppliedEpoch, this.lastAppliedSeq)) {
+          break;
+        }
+        this.lastAppliedEpoch = typeof raw.epoch === 'number' ? raw.epoch : this.lastAppliedEpoch;
+        this.lastAppliedSeq = typeof raw.seq === 'number' ? raw.seq : this.lastAppliedSeq;
+        this.emit('control', raw as RemoteControl & { kind: string });
         break;
-      case 'hello':
-        // A guest arrived — if we're the host, the MusicModule layer responds
-        // with a state snapshot addressed to them (via 'member_joined' above
-        // and this explicit hello for immediacy).
-        this.emit('member_joined', { hello: raw });
+      }
+      case 'hello': {
+        if (this.isHost && raw.memberId) {
+          if (this.roomSettings.isLocked && !this.knownMembers.some((m) => m.id === raw.memberId)) {
+            this.send('room_locked', { to: raw.memberId });
+            break;
+          }
+          this.emit('member_joined', { hello: raw });
+        }
         break;
+      }
+      case 'room_locked': {
+        if (raw.to === this.memberId) {
+          this.emit('room_locked', { message: 'This room is currently locked by the host.' });
+          this.leaveParty(true);
+        }
+        break;
+      }
+      case 'kick_member': {
+        if (raw.to === this.memberId) {
+          this.emit('kicked', { reason: raw.reason || 'You were removed from the party.' });
+          this.leaveParty(true);
+        }
+        break;
+      }
+      case 'transfer_host': {
+        if (raw.to === this.memberId) {
+          this.promoteToHost(raw.newEpoch);
+        }
+        break;
+      }
+      case 'room_settings': {
+        if (raw.settings) {
+          this.roomSettings = { ...DEFAULT_ROOM_SETTINGS, ...raw.settings };
+          this.emit('room_settings', {
+            settings: this.currentSettings,
+            updatedBy: raw.updatedBy,
+          });
+        }
+        break;
+      }
       case 'sync_request': {
-        // Guests ask for the host clock; only the host answers
         if (this.isHost && raw.ping) {
           const ping = raw.ping as SyncPing;
-          this.send('sync_response', { to: raw.memberId, t0: ping.t0, t1: Date.now() } satisfies SyncPong);
+          this.send('sync_response', {
+            to: raw.memberId,
+            t0: ping.t0,
+            t1: Date.now(),
+            pingId: ping.pingId,
+          } satisfies SyncPong);
         }
         break;
       }
       case 'sync_response': {
         if (raw.to === this.memberId && typeof raw.t0 === 'number' && typeof raw.t1 === 'number') {
-          const rtt = Date.now() - raw.t0;
-          // offset such that localNow + offset ≈ hostNow(t1 midpoint)
-          const offset = raw.t1 - (raw.t0 + rtt / 2);
-          // Only accept sane offsets (< 1 day skew)
-          if (Math.abs(offset) < 86_400_000) this.clockOffsetMs = offset;
+          const now = Date.now();
+          const rttMs = Math.max(0, now - raw.t0);
+          const offsetMs = raw.t1 - (raw.t0 + rttMs / 2);
+          this.clockSamples = [
+            ...this.clockSamples.slice(-7),
+            { rttMs, offsetMs, receivedAt: now },
+          ];
+          const picked = pickBestClockSample(this.clockSamples, this.clockOffsetMs, this.hasSyncedClock);
+          if (picked) {
+            this.clockOffsetMs = picked.offsetMs;
+            this.lastRttMs = picked.bestRttMs;
+            this.hasSyncedClock = true;
+            this.emit('telemetry', { rttMs: this.lastRttMs, clockOffsetMs: this.clockOffsetMs });
+          }
         }
         break;
       }
-      case 'host_left':
-        // Party continues — presence sync will promote the earliest member.
+      case 'host_left': {
         if (!this.isHost) this.emit('host_left', {});
         break;
-      case 'chat':
+      }
+      case 'chat': {
         this.emit('chat', raw);
         break;
-      case 'state_request':
-        // A guest wants a fresh snapshot — host layer responds addressed to them
+      }
+      case 'reaction': {
+        this.emit('reaction', raw);
+        break;
+      }
+      case 'remote_control': {
+        if (this.isHost && this.roomSettings.controlMode === 'everyone') {
+          this.emit('remote_control', raw);
+        }
+        break;
+      }
+      case 'queue_add': {
+        if (this.isHost && this.roomSettings.allowGuestQueue && raw.track) {
+          this.emit('queue_add', raw);
+        }
+        break;
+      }
+      case 'queue_remove': {
+        if (
+          this.isHost &&
+          (this.roomSettings.controlMode === 'everyone' || this.roomSettings.allowGuestQueue)
+        ) {
+          this.emit('queue_remove', raw);
+        }
+        break;
+      }
+      case 'vote_skip': {
+        if (this.isHost && raw.trackId && raw.memberId) {
+          this.emit('vote_skip', raw);
+        }
+        break;
+      }
+      case 'state_request': {
         this.emit('state_request', raw);
         break;
+      }
     }
   }
 
-  /** Periodic clock re-sync for guests (cheap ping-pong every 30s). */
+  /** Run a rapid N-ping burst so guests converge on the lowest-jitter offset in <1s. */
+  public runClockSyncBurst(count = 4) {
+    if (!this.channel || this.isHost) return;
+    this.clearBurstTimers();
+    for (let i = 0; i < count; i++) {
+      const t = setTimeout(() => {
+        if (!this.channel || this.isHost) return;
+        this.send('sync_request', {
+          memberId: this.memberId,
+          ping: { t0: Date.now(), pingId: ++this.pingSeq } satisfies SyncPing,
+        });
+      }, i * 200);
+      this.burstTimers.push(t);
+    }
+  }
+
+  /** Periodic clock re-sync for guests (burst on join, steady 15s check thereafter). */
   private startClockSync() {
     if (this.syncInterval) clearInterval(this.syncInterval);
-    const tick = () => {
+    this.runClockSyncBurst(4);
+    this.syncInterval = setInterval(() => {
       if (!this.channel || this.isHost) return;
-      if (Date.now() - this.lastSyncAt < 5000) return;
-      this.lastSyncAt = Date.now();
-      this.send('sync_request', { memberId: this.memberId, ping: { t0: Date.now() } satisfies SyncPing });
-    };
-    tick();
-    this.syncInterval = setInterval(tick, 30_000);
+      this.send('sync_request', {
+        memberId: this.memberId,
+        ping: { t0: Date.now(), pingId: ++this.pingSeq } satisfies SyncPing,
+      });
+    }, 15_000);
   }
 
   public subscribe(listener: PartyEventListener): () => void {
@@ -387,7 +924,9 @@ export class ListenTogetherClient {
 
   private emit(type: PartyEventType, payload: any) {
     this.listeners.forEach((fn) => {
-      try { fn(type, payload); } catch {}
+      try {
+        fn(type, payload);
+      } catch {}
     });
   }
 }

@@ -10,8 +10,9 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
  * Requires the `app_cache` table (see supabase/schema.sql).
  */
 
-const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || '';
-const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
+const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
+const SUPABASE_URL = metaEnv.VITE_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = metaEnv.VITE_SUPABASE_ANON_KEY || '';
 
 export const isAppCacheConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
