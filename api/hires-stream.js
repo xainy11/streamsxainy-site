@@ -87,6 +87,10 @@ const PROXY_ALLOWED_SUFFIXES = [
   'joox.com',
   'migu.cn',
   'audius.co',
+  'deplexo.com',
+  'qq.com',
+  'kuwo.cn',
+  'qianqian.com',
 ];
 
 function isProxyableHost(rawUrl) {

@@ -261,12 +261,18 @@ export async function resolve(id, quality) {
             }
         }
         const urls = await instances();
-        const pool = await Promise.allSettled(urls.slice(0, 6).map((base) => tryFetch(`${base}/track/?id=${encodeURIComponent(trackId)}&quality=${upstreamQuality}`, 8000)));
+        const pool = await Promise.allSettled(
+            urls.slice(0, 6).map(async (base) => ({
+                base,
+                value: await tryFetch(`${base}/track/?id=${encodeURIComponent(trackId)}&quality=${upstreamQuality}`, 8000),
+            }))
+        );
         const fallbacks = [];
         for (const r of pool) {
-            if (r.status !== 'fulfilled' || !r.value)
+            if (r.status !== 'fulfilled' || !r.value?.value)
                 continue;
-            const body = r.value?.data || r.value;
+            const { base, value } = r.value;
+            const body = value?.data || value;
             if (!body?.manifest)
                 continue;
             if (body.assetPresentation === 'PREVIEW')

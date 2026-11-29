@@ -797,14 +797,17 @@ export const MusicModule: React.FC = () => {
           }
         }
 
-        // 2. HI-RES: real FLAC from multi-source lossless resolver (Monochrome/Netease/Archive)
-        //    Only attempted first when the user picked "lossless" quality — adds latency, so opt-in.
+        // 2. HI-RES: real FLAC / 320kbps from multi-source lossless resolver (Monochrome/Netease/Meting/Archive)
+        //    Runs first on 'lossless', and also on 'high' when no desktop extension is installed
+        //    so phones get scraper quality instead of dropping to 128kbps YouTube.
         const qualityPref = useMusicPlayerStore.getState().audioQuality;
+        const hasExt = extensionBridge.getStatus().available;
         if (!failedTiers.has('hires')
-            && qualityPref === 'lossless'
+            && (qualityPref === 'lossless' || (qualityPref === 'high' && !hasExt))
             && currentTrack.title && currentTrack.artist && !currentTrack.isLive) {
+          const hiresTier = qualityPref === 'lossless' ? 'lossless' : 'high';
           try {
-            const hires = await tryHiresStream(currentTrack.title, currentTrack.artist, currentTrack.duration, 'lossless');
+            const hires = await tryHiresStream(currentTrack.title, currentTrack.artist, currentTrack.duration, hiresTier);
             if (hires?.url && engineRef.current && !isCancelled) {
               await engineRef.current.loadStream(hires.url, false, currentTrack.id);
               if (!isCancelled) {

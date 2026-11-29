@@ -159,7 +159,7 @@ export async function tryHiresStream(
       // Monochrome/Tidal and Chinese CDN upstreams often omit CORS headers (or omit them on redirects),
       // and the Web Audio graph requires CORS-clean media or playback goes silent.
       const needsProxy =
-        /monochrome\.st|qqdl\.site|tidal\.com|kinoplus\.online|126\.net|music\.163\.com|kugou\.com|joox\.com|migu\.cn/i.test(stream.url) ||
+        /monochrome\.st|qqdl\.site|tidal\.com|kinoplus\.online|126\.net|music\.163\.com|kugou\.com|joox\.com|migu\.cn|deplexo\.com|qq\.com|kuwo\.cn|qianqian\.com/i.test(stream.url) ||
         stream.provider === 'Monochrome' ||
         stream.provider === 'Netease' ||
         stream.provider === 'Kugou' ||
