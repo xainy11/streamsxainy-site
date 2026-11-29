@@ -17,6 +17,7 @@
  */
 
 import { searchAll, resolveStream } from '../server/hires/router.js';
+import { isQobuzConfigured } from '../server/hires/providers/qobuz.js';
 
 const json = (res, status, body, extraHeaders = {}) => {
   const headers = {
@@ -69,13 +70,21 @@ async function health() {
   ]);
   return {
     ok: checks.some((c) => c.reachable),
-    audioSources: ['Monochrome', 'Netease', 'Internet Archive'],
+    audioSources: [
+      ...(isQobuzConfigured() ? ['Qobuz'] : []),
+      'Monochrome',
+      'Netease',
+      'Internet Archive',
+    ],
+    qobuzConfigured: isQobuzConfigured(),
     providers: checks,
   };
 }
 
 // Hosts we are willing to proxy audio from — prevents open-proxy abuse.
 const PROXY_ALLOWED_SUFFIXES = [
+  'akamaized.net',
+  'qobuz.com',
   'monochrome.st',
   'qqdl.site',
   'tidal.com',
@@ -119,12 +128,21 @@ function clampRangeHeader(rawRange) {
   return `bytes=${start}-${start + MAX_PROXY_CHUNK_BYTES - 1}`;
 }
 
+function sanitizeAttachmentFilename(rawName) {
+  const clean = String(rawName || 'track.flac')
+    .replace(/[\r\n"/\\<>:|?*]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 140);
+  return clean || 'track.flac';
+}
+
 /**
- * Stream-proxy for upstream audio URLs that lack CORS headers.
- * Clamps open-ended Range requests to 2 MB chunks so long lossless tracks stream
- * smoothly without hitting serverless payload/duration timeouts mid-song.
+ * Stream-proxy for upstream audio URLs that lack CORS headers or direct file downloads.
+ * Clamps open-ended Range requests to 2 MB chunks during streaming playback so long
+ * lossless tracks stream smoothly without hitting serverless duration timeouts mid-song.
  */
-async function proxyStream(req, res, targetUrl) {
+async function proxyStream(req, res, targetUrl, { download = false, filename = '' } = {}) {
   if (!isProxyableHost(targetUrl)) {
     return json(res, 403, { error: 'host not allowed' });
   }
@@ -133,7 +151,7 @@ async function proxyStream(req, res, targetUrl) {
     Accept: '*/*',
     'Accept-Encoding': 'identity',
   };
-  const clampedRange = clampRangeHeader(req.headers.range);
+  const clampedRange = download ? null : clampRangeHeader(req.headers.range);
   if (clampedRange) headers.Range = clampedRange;
 
   const ac = new AbortController();
@@ -159,10 +177,15 @@ async function proxyStream(req, res, targetUrl) {
   const outHeaders = {
     'Content-Type': upstream.headers.get('content-type') || 'application/octet-stream',
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
+    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, Content-Disposition',
     'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes',
     'Cache-Control': 'no-store',
   };
+  if (download) {
+    const safeName = sanitizeAttachmentFilename(filename);
+    const asciiName = safeName.replace(/[^\x20-\x7e]/g, '_') || 'track.flac';
+    outHeaders['Content-Disposition'] = `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`;
+  }
   for (const h of ['content-length', 'content-range']) {
     const v = upstream.headers.get(h);
     if (v) outHeaders[h === 'content-length' ? 'Content-Length' : 'Content-Range'] = v;
@@ -222,7 +245,10 @@ export default async function handler(req, res) {
 
   const proxyTarget = url.searchParams.get('proxy');
   if (proxyTarget) {
-    return proxyStream(req, res, proxyTarget);
+    return proxyStream(req, res, proxyTarget, {
+      download: url.searchParams.get('download') === '1',
+      filename: url.searchParams.get('filename') || '',
+    });
   }
 
   if (url.searchParams.get('health') === '1') {

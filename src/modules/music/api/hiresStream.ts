@@ -156,10 +156,11 @@ export async function tryHiresStream(
   for (const { t } of scored.slice(0, 4)) {
     const stream = await resolveHiresStream(t.id, quality);
     if (stream?.url) {
-      // Monochrome/Tidal and Chinese CDN upstreams often omit CORS headers (or omit them on redirects),
+      // Monochrome/Tidal, Qobuz, and Chinese CDN upstreams often omit CORS headers (or omit them on redirects),
       // and the Web Audio graph requires CORS-clean media or playback goes silent.
       const needsProxy =
-        /monochrome\.st|qqdl\.site|tidal\.com|kinoplus\.online|126\.net|music\.163\.com|kugou\.com|joox\.com|migu\.cn|deplexo\.com|qq\.com|kuwo\.cn|qianqian\.com/i.test(stream.url) ||
+        /akamaized\.net|qobuz\.com|monochrome\.st|qqdl\.site|tidal\.com|kinoplus\.online|126\.net|music\.163\.com|kugou\.com|joox\.com|migu\.cn|deplexo\.com|qq\.com|kuwo\.cn|qianqian\.com/i.test(stream.url) ||
+        stream.provider === 'Qobuz' ||
         stream.provider === 'Monochrome' ||
         stream.provider === 'Netease' ||
         stream.provider === 'Kugou' ||
@@ -194,3 +195,54 @@ function norm(value: string): string {
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
+
+export function buildHiresDownloadFilename(
+  title: string,
+  artist: string,
+  meta?: Pick<HiresStream, 'codec' | 'container' | 'format'>
+): string {
+  const cleanPart = (v: string) =>
+    String(v || '')
+      .replace(/[\r\n"/\\<>:|?*]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const base = [cleanPart(artist), cleanPart(title)].filter(Boolean).join(' - ') || 'track';
+  const rawExt = String(meta?.container || meta?.format || meta?.codec || 'flac').toLowerCase();
+  const ext = rawExt === 'mpeg' ? 'mp3' : rawExt.replace(/[^a-z0-9]/g, '') || 'flac';
+  return `${base.slice(0, 120)}.${ext}`;
+}
+
+export function extractRawUpstreamUrl(maybeProxiedUrl: string): string {
+  try {
+    const parsed = new URL(maybeProxiedUrl, 'http://localhost');
+    if (parsed.pathname.endsWith('/api/hires-stream') && parsed.searchParams.has('proxy')) {
+      return parsed.searchParams.get('proxy') || maybeProxiedUrl;
+    }
+  } catch {}
+  return maybeProxiedUrl;
+}
+
+export function buildHiresDownloadUrl(maybeProxiedUrl: string, filename: string): string {
+  const upstream = extractRawUpstreamUrl(maybeProxiedUrl);
+  return `${BASE}?proxy=${encodeURIComponent(upstream)}&download=1&filename=${encodeURIComponent(filename)}`;
+}
+
+export async function resolveHiresDownload(track: {
+  title: string;
+  artist: string;
+  duration?: number;
+}): Promise<{ downloadUrl: string; filename: string; quality?: string; provider?: string } | null> {
+  if (!track?.title || !track?.artist) return null;
+  const resolved =
+    (await tryHiresStream(track.title, track.artist, track.duration, 'lossless')) ||
+    (await tryHiresStream(track.title, track.artist, track.duration, 'high'));
+  if (!resolved?.url) return null;
+  const filename = buildHiresDownloadFilename(track.title, track.artist, resolved.meta);
+  return {
+    downloadUrl: buildHiresDownloadUrl(resolved.url, filename),
+    filename,
+    quality: resolved.meta.quality,
+    provider: resolved.meta.provider,
+  };
+}
+

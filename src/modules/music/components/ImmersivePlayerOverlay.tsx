@@ -4,13 +4,14 @@ import {
   Shuffle, Repeat, Repeat1, Volume1, Volume2, VolumeX, MessageSquareQuote, ListMusic, Gauge,
   Star, MoreHorizontal, Maximize2, Minimize2, Trash2, Disc, Moon, Check,
   ChevronDown, ChevronRight, Headphones, Plus, ListPlus, User, Compass, Share2, Users,
-  Infinity as InfinityIcon
+  Infinity as InfinityIcon, Download
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { useListenTogetherStore } from '../store/useListenTogetherStore';
 import { listenTogetherClient } from '../api/listenTogether';
 import { fetchLyrics } from '../api/lyrics';
+import { resolveHiresDownload } from '../api/hiresStream';
 import { resolveArtistId, resolveAlbumId } from '../api/innertube';
 import { resolveSoundCloudArtistId, findSoundCloudPlaylistForTrack } from '../api/soundcloud';
 import { SteeredClock } from '../player/SteeredClock';
@@ -223,6 +224,7 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
   const [showSleepMenu, setShowSleepMenu] = useState(false);
   const [desktopMoreOpen, setDesktopMoreOpen] = useState(false);
   const [desktopCopied, setDesktopCopied] = useState(false);
+  const [downloadState, setDownloadState] = useState<'idle' | 'loading' | 'done' | 'unavailable'>('idle');
   const [isScrubbingDesktop, setIsScrubbingDesktop] = useState(false);
   const [isVolumeDraggingDesktop, setIsVolumeDraggingDesktop] = useState(false);
   const [ambient, setAmbient] = useState<AmbientColors | null>(null);
@@ -254,7 +256,37 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
     setSteeredTime(0);
     setDesktopMoreOpen(false);
     setDesktopCopied(false);
+    setDownloadState('idle');
   }, [currentTrack?.id]);
+
+  const handleDownloadTrack = async () => {
+    if (!currentTrack || currentTrack.isLive || downloadState === 'loading') return;
+    setDownloadState('loading');
+    try {
+      const res = await resolveHiresDownload({
+        title: currentTrack.title,
+        artist: currentTrack.artist,
+        duration: currentTrack.duration,
+      });
+      if (!res) {
+        setDownloadState('unavailable');
+        window.setTimeout(() => setDownloadState('idle'), 2200);
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = res.downloadUrl;
+      a.download = res.filename;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setDownloadState('done');
+      window.setTimeout(() => setDownloadState('idle'), 2200);
+    } catch {
+      setDownloadState('unavailable');
+      window.setTimeout(() => setDownloadState('idle'), 2200);
+    }
+  };
 
   // Extract dominant artwork colors for the ambient background
   useEffect(() => {
@@ -882,6 +914,29 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                           {mobileCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4 text-white/70" />}
                           <span>{mobileCopied ? 'Link Copied' : 'Share Track'}</span>
                         </button>
+                        {!isLiveTrack && (
+                          <button
+                            type="button"
+                            onClick={handleDownloadTrack}
+                            disabled={downloadState === 'loading'}
+                            className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-white/90 cursor-pointer disabled:opacity-60"
+                          >
+                            {downloadState === 'done'
+                              ? <Check className="w-4 h-4 text-emerald-400" />
+                              : downloadState === 'loading'
+                                ? <Disc className="w-4 h-4 text-white/70 animate-spin" />
+                                : <Download className="w-4 h-4 text-white/70" />}
+                            <span>
+                              {downloadState === 'loading'
+                                ? 'Finding Hi-Res…'
+                                : downloadState === 'done'
+                                  ? 'Download Started'
+                                  : downloadState === 'unavailable'
+                                    ? 'Hi-Res Unavailable'
+                                    : 'Download Hi-Res'}
+                            </span>
+                          </button>
+                        )}
                       </div>
                     </>
                   )}
@@ -1602,6 +1657,30 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                             : <Share2 className="w-3.5 h-3.5 text-white/65" />}
                           <span>{desktopCopied ? 'Link Copied' : 'Share Track'}</span>
                         </button>
+
+                        {!isLiveTrack && (
+                          <button
+                            type="button"
+                            onClick={handleDownloadTrack}
+                            disabled={downloadState === 'loading'}
+                            className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-white/90 cursor-pointer disabled:opacity-60"
+                          >
+                            {downloadState === 'done'
+                              ? <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              : downloadState === 'loading'
+                                ? <Disc className="w-3.5 h-3.5 text-white/65 animate-spin" />
+                                : <Download className="w-3.5 h-3.5 text-white/65" />}
+                            <span>
+                              {downloadState === 'loading'
+                                ? 'Finding Hi-Res…'
+                                : downloadState === 'done'
+                                  ? 'Download Started'
+                                  : downloadState === 'unavailable'
+                                    ? 'Hi-Res Unavailable'
+                                    : 'Download Hi-Res'}
+                            </span>
+                          </button>
+                        )}
 
                         <button
                           type="button"
