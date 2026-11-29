@@ -145,6 +145,78 @@ export function pickBestClockSample(
   };
 }
 
+export const HOST_PROMOTION_GRACE_MS = 6000;
+export const HOST_LEFT_PROMOTION_DELAY_MS = 1200;
+
+/**
+ * Strips bulky/non-portable local fields so Supabase broadcast payloads stay tiny
+ * and reliable on mobile networks.
+ */
+export function compactTrackForParty(track: MusicTrack): MusicTrack {
+  return {
+    id: track.id,
+    title: track.title,
+    artist: track.artist,
+    ...(track.artistId ? { artistId: track.artistId } : {}),
+    album: track.album || '',
+    ...(track.albumId ? { albumId: track.albumId } : {}),
+    artwork: track.artwork,
+    duration: track.duration || 0,
+    ...(track.youtubeId ? { youtubeId: track.youtubeId } : {}),
+    ...(track.source ? { source: track.source } : {}),
+    ...(track.soundcloudUrl ? { soundcloudUrl: track.soundcloudUrl } : {}),
+    ...(track.soundcloudPlaylistId ? { soundcloudPlaylistId: track.soundcloudPlaylistId } : {}),
+    ...(track.isLive ? { isLive: true } : {}),
+    ...(track.isLive && track.audioUrl ? { audioUrl: track.audioUrl } : {}),
+    ...(track.year ? { year: track.year } : {}),
+    ...(track.isExplicit ? { isExplicit: true } : {}),
+  };
+}
+
+export function compactQueueForParty(
+  queue: MusicTrack[],
+  queueIndex: number,
+  maxItems = 35
+): { queue: MusicTrack[]; queueIndex: number } {
+  if (!Array.isArray(queue) || queue.length === 0) {
+    return { queue: [], queueIndex: 0 };
+  }
+  const safeIndex = Math.max(0, Math.min(queue.length - 1, queueIndex));
+  const start = Math.max(0, safeIndex - 1);
+  const sliced = queue.slice(start, start + maxItems).map(compactTrackForParty);
+  return { queue: sliced, queueIndex: safeIndex - start };
+}
+
+export function shouldAutoPromoteGuest(members: PartyMember[], myMemberId: string): boolean {
+  if (!myMemberId || !Array.isArray(members) || members.length === 0) return false;
+  if (members.some((m) => m.isHost)) return false;
+  return members[0].id === myMemberId;
+}
+
+export function decideGuestControlAction(
+  currentStatus: 'idle' | 'loading' | 'playing' | 'paused' | 'error',
+  action: 'play' | 'pause' | 'seek'
+): 'defer' | 'play' | 'pause' | 'seek' | 'reload' {
+  if (currentStatus === 'loading') return 'defer';
+  if (action === 'pause') return 'pause';
+  if (action === 'seek') return 'seek';
+  if (currentStatus === 'error' || currentStatus === 'idle') return 'reload';
+  return 'play';
+}
+
+export function decideGuestStateSyncAction(
+  currentStatus: 'idle' | 'loading' | 'playing' | 'paused' | 'error',
+  sameTrack: boolean,
+  remoteIsPlaying: boolean
+): 'load_track' | 'defer' | 'reload' | 'pause' | 'reconcile' {
+  if (!sameTrack) return 'load_track';
+  if (currentStatus === 'loading') return 'defer';
+  if (currentStatus === 'error' || currentStatus === 'idle') {
+    return remoteIsPlaying ? 'reload' : 'pause';
+  }
+  return 'reconcile';
+}
+
 /**
  * Determines if an incoming sequenced packet is newer than the last applied packet
  * for a given host epoch. Prevents stale heartbeats or out-of-order packets from
@@ -204,6 +276,9 @@ export class ListenTogetherClient {
   // Governance & presence state
   private roomSettings: PartyRoomSettings = { ...DEFAULT_ROOM_SETTINGS };
   private knownMembers: PartyMember[] = [];
+  private seenMemberIds: Set<string> = new Set();
+  private hostMissingTimer: ReturnType<typeof setTimeout> | null = null;
+  private hostExplicitlyLeft = false;
   private subscribed = false;
   private connectOutcome: 'pending' | 'subscribed' | 'failed' = 'pending';
   private reconnectAttempts = 0;
@@ -378,6 +453,8 @@ export class ListenTogetherClient {
     this.partyCode = null;
     this.isHost = false;
     this.knownMembers = [];
+    this.seenMemberIds.clear();
+    this.hostExplicitlyLeft = false;
     this.clockSamples = [];
     this.hasSyncedClock = false;
     this.lastRttMs = null;
@@ -387,7 +464,15 @@ export class ListenTogetherClient {
     if (code && !silent) this.emit('bye', { code });
   }
 
+  private clearHostMissingTimer() {
+    if (this.hostMissingTimer) {
+      clearTimeout(this.hostMissingTimer);
+      this.hostMissingTimer = null;
+    }
+  }
+
   private teardownChannel() {
+    this.clearHostMissingTimer();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -645,14 +730,66 @@ export class ListenTogetherClient {
         this.knownMembers = members;
         this.emit('members', { members });
 
-        // Host migration: earliest-joined member auto-promotes when host disappears
-        if (!this.isHost && members.length > 0 && !members.some((m) => m.isHost)) {
-          if (members[0].id === this.memberId) this.promoteToHost();
+        // Resolve rare dual-host split-brain: earliest-joined host wins cleanly
+        if (this.isHost) {
+          const olderHost = members.find(
+            (m) => m.isHost && m.id !== this.memberId && (m.joinedAt || 0) < this.myJoinedAt
+          );
+          if (olderHost) {
+            this.isHost = false;
+            this.hasSyncedClock = false;
+            this.clockSamples = [];
+            try {
+              void channel.track({
+                id: this.memberId,
+                name: this.memberName,
+                isHost: false,
+                joinedAt: this.myJoinedAt,
+                status: this.myStatus,
+              });
+            } catch {}
+            this.startClockSync();
+            this.emit('welcome', {
+              code: this.partyCode,
+              role: 'guest',
+              memberId: this.memberId,
+              settings: this.currentSettings,
+            });
+            this.requestStateSync();
+            return;
+          }
         }
 
-        // Host: push snapshot to new guests
-        if (this.isHost && members.length > 1) {
-          this.emit('member_joined', { members });
+        // Host migration: wait for grace period so brief mobile/desktop reconnects
+        // never cause split-brain host hijacking.
+        if (members.some((m) => m.isHost)) {
+          this.hostExplicitlyLeft = false;
+          this.clearHostMissingTimer();
+        } else if (!this.isHost && shouldAutoPromoteGuest(members, this.memberId)) {
+          if (!this.hostMissingTimer) {
+            const delay = this.hostExplicitlyLeft
+              ? HOST_LEFT_PROMOTION_DELAY_MS
+              : HOST_PROMOTION_GRACE_MS;
+            this.hostMissingTimer = setTimeout(() => {
+              this.hostMissingTimer = null;
+              if (!this.channel || !this.subscribed || this.isHost) return;
+              if (shouldAutoPromoteGuest(this.knownMembers, this.memberId)) {
+                this.promoteToHost();
+              }
+            }, delay);
+          }
+        } else {
+          this.clearHostMissingTimer();
+        }
+
+        // Only emit member_joined for genuinely unseen listener IDs (prevents
+        // flooding 35-track state snapshots on routine playing/buffering updates).
+        const newlyJoined = members.filter(
+          (m) => m.id !== this.memberId && !this.seenMemberIds.has(m.id)
+        );
+        for (const m of members) this.seenMemberIds.add(m.id);
+        if (this.isHost && newlyJoined.length > 0) {
+          this.emit('member_joined', { members, newMembers: newlyJoined });
         }
       })
       .on('broadcast', { event: 'party' }, ({ payload }: { payload: any }) => {
@@ -843,7 +980,20 @@ export class ListenTogetherClient {
         break;
       }
       case 'host_left': {
-        if (!this.isHost) this.emit('host_left', {});
+        if (!this.isHost) {
+          this.hostExplicitlyLeft = true;
+          this.emit('host_left', {});
+          if (shouldAutoPromoteGuest(this.knownMembers, this.memberId)) {
+            this.clearHostMissingTimer();
+            this.hostMissingTimer = setTimeout(() => {
+              this.hostMissingTimer = null;
+              if (!this.channel || !this.subscribed || this.isHost) return;
+              if (shouldAutoPromoteGuest(this.knownMembers, this.memberId)) {
+                this.promoteToHost();
+              }
+            }, HOST_LEFT_PROMOTION_DELAY_MS);
+          }
+        }
         break;
       }
       case 'chat': {

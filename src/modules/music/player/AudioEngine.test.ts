@@ -171,4 +171,94 @@ test('unlockForAutoplay primes idle HTMLAudioElement with silent pulse and clear
   engine.destroy();
 });
 
+test('constructor strips crossorigin and does not hijack audio via WebAudio createMediaElementSource', async () => {
+  const { MusicAudioEngine } = await import('./AudioEngine');
+  let createSourceCalled = false;
+  g.AudioContext = class {
+    state = 'running';
+    destination = {};
+    createMediaElementSource() {
+      createSourceCalled = true;
+      return { connect() {} };
+    }
+    resume() { return Promise.resolve(); }
+  };
 
+  let removedAttr = '';
+  const nativeAudio: any = {
+    ...audio,
+    crossOrigin: 'anonymous',
+    removeAttribute(attr: string) {
+      removedAttr = attr;
+      if (attr.toLowerCase() === 'crossorigin') this.crossOrigin = null;
+    },
+  };
+  const engine = new MusicAudioEngine(nativeAudio);
+  assert.equal(removedAttr, 'crossorigin');
+  assert.equal(createSourceCalled, false);
+  await engine.resumeAudioContext();
+  assert.equal(createSourceCalled, false);
+
+  engine.destroy();
+  g.AudioContext = undefined;
+});
+
+test('deferred HTML5 seek applies cleanly once loadedmetadata fires on mobile browsers', async () => {
+  const { MusicAudioEngine } = await import('./AudioEngine');
+  const listeners: Record<string, Function[]> = {};
+  const progressiveAudio: any = {
+    ...audio,
+    src: 'https://cdn.example.com/song.mp3',
+    currentSrc: 'https://cdn.example.com/song.mp3',
+    readyState: 0,
+    duration: NaN,
+    currentTime: 0,
+    getAttribute(attr: string) { return attr === 'src' ? this.src : null; },
+    addEventListener(ev: string, fn: Function) { (listeners[ev] ||= []).push(fn); },
+    removeEventListener() {},
+  };
+
+  let reportedSeekTime = -1;
+  const engine = new MusicAudioEngine(progressiveAudio, {
+    onTimeUpdate(t) { reportedSeekTime = t; },
+  });
+
+  // Seek while metadata is still loading (readyState === 0)
+  engine.seek(42);
+  assert.equal(progressiveAudio.currentTime, 0, 'cannot apply currentTime while readyState === 0');
+
+  // Metadata arrives
+  progressiveAudio.readyState = 1;
+  progressiveAudio.duration = 210;
+  for (const fn of listeners.loadedmetadata || []) fn();
+
+  assert.equal(progressiveAudio.currentTime, 42, 'deferred seek is flushed when metadata loads');
+  assert.equal(reportedSeekTime, 42, 'timeupdate callback receives flushed timestamp');
+  engine.destroy();
+});
+
+test('play() skips invoking native HTMLAudioElement.play when src is empty or holding unlock pulse', async () => {
+  const { MusicAudioEngine, SILENT_UNLOCK_DATA_URI } = await import('./AudioEngine');
+  let playInvoked = 0;
+  const idleAudio: any = {
+    ...audio,
+    src: '',
+    currentSrc: '',
+    getAttribute(attr: string) { return attr === 'src' ? this.src : null; },
+    async play() { playInvoked += 1; },
+  };
+  const engine = new MusicAudioEngine(idleAudio);
+  await engine.play();
+  assert.equal(playInvoked, 0, 'does not invoke native play on empty src');
+
+  idleAudio.src = SILENT_UNLOCK_DATA_URI;
+  idleAudio.currentSrc = SILENT_UNLOCK_DATA_URI;
+  await engine.play();
+  assert.equal(playInvoked, 0, 'does not invoke native play on silent unlock data URI');
+
+  idleAudio.src = 'https://cdn.example.com/real.mp3';
+  idleAudio.currentSrc = 'https://cdn.example.com/real.mp3';
+  await engine.play();
+  assert.equal(playInvoked, 1, 'invokes native play when a real audio src is loaded');
+  engine.destroy();
+});

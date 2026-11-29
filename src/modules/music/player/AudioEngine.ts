@@ -145,48 +145,34 @@ export class MusicAudioEngine {
   private promotedTrackId: string | null = null;
   private mixTimer: ReturnType<typeof setInterval> | null = null;
 
+  private pendingHtmlSeek: number | null = null;
+
   constructor(audioElement: HTMLAudioElement, callbacks?: AudioEngineCallbacks) {
     this.audioElement = audioElement;
-    this.audioElement.crossOrigin = 'anonymous';
+    // Remove forced anonymous CORS attribute for progressive HTML5 playback so
+    // redirected streams without ACAO headers never silently mute on mobile.
+    try { this.audioElement.removeAttribute?.('crossorigin'); } catch {}
     this.callbacks = callbacks || null;
     this._steeredClockA = new SteeredClock(this.audioElement);
     this.ytReadyPromise = new Promise<boolean>(resolve => { this.resolveYtReady = resolve; });
 
-    this.initAudioContext();
-    this.attachPrimaryEndedListener();
+    this.attachPrimaryLifecycleListeners();
     this.initShaka();
     this.setupMediaSessionHandlers();
     this.initYouTubePlayer();
   }
 
-  private initAudioContext() {
+  private flushPendingHtmlSeek(el: HTMLAudioElement) {
+    if (this.pendingHtmlSeek === null || !this.isActiveElement(el)) return;
+    if ((el.readyState ?? 0) < 1) return;
+    const target = this.pendingHtmlSeek;
+    this.pendingHtmlSeek = null;
     try {
-      if ((this.audioElement as any).__sourceNode) {
-        this.sourceNode = (this.audioElement as any).__sourceNode;
-        this.audioContext = (this.audioElement as any).__audioContext;
-      } else {
-        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-        if (AudioCtx) {
-          this.audioContext = new AudioCtx();
-          this.sourceNode = this.audioContext.createMediaElementSource(this.audioElement);
-          this.sourceNode.connect(this.audioContext.destination);
-          (this.audioElement as any).__sourceNode = this.sourceNode;
-          (this.audioElement as any).__audioContext = this.audioContext;
-        }
-      }
-      if (this.audioContext && !(this.audioContext as any).__stateWatchBound) {
-        (this.audioContext as any).__stateWatchBound = true;
-        this.audioContext.addEventListener?.('statechange', () => {
-          const ctx = this.audioContext;
-          if (!ctx) return;
-          if ((ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') && !this.intentionalPause && this.activeMode === 'html5' && !this.activeEl.paused) {
-            ctx.resume().catch(() => {});
-          }
-        });
-      }
-    } catch (err) {
-      console.warn('Web Audio Context initialization deferred or already attached:', err);
-    }
+      const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : undefined;
+      const clamped = dur ? Math.min(target, Math.max(0, dur - 0.25)) : target;
+      el.currentTime = clamped;
+      this.callbacks?.onTimeUpdate?.(clamped, dur);
+    } catch {}
   }
 
 
@@ -213,7 +199,6 @@ export class MusicAudioEngine {
   private ensureNextChannel(): HTMLAudioElement {
     if (this.nextAudio) return this.nextAudio;
     const el = document.createElement('audio');
-    el.crossOrigin = 'anonymous';
     el.preload = 'auto';
     // Events on the secondary channel only surface while it is ACTIVE —
     // the primary element's events are handled by the host component.
@@ -222,9 +207,15 @@ export class MusicAudioEngine {
         this.callbacks?.onTimeUpdate?.(el.currentTime, el.duration || 0);
       }
     };
+    const onMeta = () => {
+      this.flushPendingHtmlSeek(el);
+      onTime();
+    };
     el.addEventListener('timeupdate', onTime);
-    el.addEventListener('loadedmetadata', onTime);
+    el.addEventListener('loadedmetadata', onMeta);
+    el.addEventListener('canplay', () => this.flushPendingHtmlSeek(el));
     el.addEventListener('playing', () => {
+      this.flushPendingHtmlSeek(el);
       if (this.activeSlot === 'b') this.callbacks?.onStatusChange?.('playing');
     });
     el.addEventListener('pause', () => {
@@ -239,9 +230,17 @@ export class MusicAudioEngine {
     return el;
   }
 
-  // 'ended' on the PRIMARY element — attached here so crossfade promotion runs
-  // before the host component's own 'ended' listener advances the queue.
-  private attachPrimaryEndedListener() {
+  // Lifecycle listeners on the PRIMARY element — attached here so crossfade promotion
+  // and deferred seeks before loadedmetadata run reliably on both desktop & mobile.
+  private attachPrimaryLifecycleListeners() {
+    this.audioElement.addEventListener('loadedmetadata', () => {
+      if (isSilentUnlockSrc(this.audioElement.currentSrc || this.audioElement.src)) return;
+      this.flushPendingHtmlSeek(this.audioElement);
+    });
+    this.audioElement.addEventListener('canplay', () => {
+      if (isSilentUnlockSrc(this.audioElement.currentSrc || this.audioElement.src)) return;
+      this.flushPendingHtmlSeek(this.audioElement);
+    });
     this.audioElement.addEventListener('ended', () => {
       if (isSilentUnlockSrc(this.audioElement.currentSrc || this.audioElement.src)) return;
       this.handleSlotEnded('a');
@@ -579,6 +578,7 @@ export class MusicAudioEngine {
   public async playYouTube(videoId: string): Promise<YouTubeStartResult> {
     this.activeMode = 'youtube';
     this.intentionalPause = false;
+    this.pendingHtmlSeek = null;
     const token = ++this.loadToken;
     this.settleStart('superseded'); // release a previous waiter
 
@@ -672,6 +672,7 @@ export class MusicAudioEngine {
     this.settleStart('superseded');
     this.activeMode = 'html5';
     this.intentionalPause = false;
+    this.pendingHtmlSeek = null;
     this.stopYouTubeTimer();
     // A fresh load replaces whatever was queued for crossfade.
     this.pendingNext = null;
@@ -707,6 +708,7 @@ export class MusicAudioEngine {
           if (token !== this.loadToken) return;
           await player.load(streamUrl);
           if (token !== this.loadToken) return;
+          this.flushPendingHtmlSeek(el);
           await el.play();
           this.applyVolume();
           return;
@@ -744,6 +746,7 @@ export class MusicAudioEngine {
     }
     if (token === this.loadToken) {
       this.applyVolume();
+      this.flushPendingHtmlSeek(el);
     }
   }
 
@@ -755,11 +758,16 @@ export class MusicAudioEngine {
         return Promise.resolve();
       } catch {}
     }
+    const el = this.activeEl;
+    const activeSrc = el.currentSrc || el.getAttribute?.('src') || el.src || '';
+    if (!activeSrc || isSilentUnlockSrc(activeSrc)) {
+      return Promise.resolve();
+    }
     void this.resumeAudioContext();
     if (this.crossfadeLive && this.nextAudio && this.nextAudio.paused) {
       this.nextAudio.play().catch(() => {});
     }
-    return this.activeEl.play().catch((err: any) => {
+    return el.play().catch((err: any) => {
       if (err?.name === 'NotAllowedError') {
         this.callbacks?.onStatusChange?.('paused');
         this.callbacks?.onAutoplayBlocked?.();
@@ -804,7 +812,7 @@ export class MusicAudioEngine {
   }
 
   public seek(seconds: number): void {
-    const target = Math.max(0, seconds);
+    const target = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
     if (this.fadeGain < 1 || this.fadingDirection === 'out') {
       this.startFadeIn(250);
     }
@@ -816,7 +824,18 @@ export class MusicAudioEngine {
         return;
       } catch {}
     }
-    this.activeEl.currentTime = target;
+    const el = this.activeEl;
+    if ((el.readyState ?? 0) < 1) {
+      this.pendingHtmlSeek = target;
+      return;
+    }
+    this.pendingHtmlSeek = null;
+    try {
+      const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : undefined;
+      el.currentTime = dur ? Math.min(target, Math.max(0, dur - 0.25)) : target;
+    } catch {
+      this.pendingHtmlSeek = target;
+    }
   }
 
   /** Pushes user volume * fadeGain * crossfade mix to each channel */

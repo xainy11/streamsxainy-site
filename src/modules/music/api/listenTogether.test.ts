@@ -17,6 +17,11 @@ import {
   shouldAcceptSequencedPacket,
   computePlayheadPositionMs,
   isValidPartyCode,
+  compactTrackForParty,
+  compactQueueForParty,
+  shouldAutoPromoteGuest,
+  decideGuestControlAction,
+  decideGuestStateSyncAction,
 } from './listenTogether';
 
 test('pickBestClockSample selects lowest-RTT sample and rejects outliers', () => {
@@ -66,3 +71,74 @@ test('isValidPartyCode validates 6-char room codes', () => {
   assert.equal(isValidPartyCode('AB12'), false);
   assert.equal(isValidPartyCode('AB-123'), false);
 });
+
+test('compactTrackForParty & compactQueueForParty clamp large queues and strip ephemeral non-live URLs', () => {
+  const nonLive = {
+    id: 't1',
+    title: 'Song',
+    artist: 'Artist',
+    album: 'Album',
+    artwork: 'art.jpg',
+    duration: 180,
+    audioUrl: 'https://signed-local-blob.example.com/123',
+    youtubeId: 'yt123',
+  };
+  const liveStation = {
+    id: 'radio-1',
+    title: 'Station',
+    artist: 'Live',
+    album: '',
+    artwork: '',
+    duration: 0,
+    isLive: true,
+    audioUrl: 'https://stream.radio.example.com/live.aac',
+  };
+
+  const compactedNonLive = compactTrackForParty(nonLive);
+  assert.equal(compactedNonLive.audioUrl, undefined);
+  assert.equal(compactedNonLive.youtubeId, 'yt123');
+  assert.equal(compactTrackForParty(liveStation).audioUrl, liveStation.audioUrl);
+
+  const bigQueue = Array.from({ length: 60 }, (_, idx) => ({
+    ...nonLive,
+    id: `t-${idx}`,
+    title: `Song ${idx}`,
+  }));
+  const windowSlice = compactQueueForParty(bigQueue, 25, 10);
+  assert.equal(windowSlice.queue.length, 10);
+  assert.equal(windowSlice.queue[windowSlice.queueIndex]?.id, 't-25');
+});
+
+test('shouldAutoPromoteGuest waits when host exists and promotes only earliest joined member', () => {
+  const m1 = { id: 'm1', name: 'A', isHost: false, joinedAt: 100 };
+  const m2 = { id: 'm2', name: 'B', isHost: false, joinedAt: 200 };
+  const host = { id: 'h1', name: 'Host', isHost: true, joinedAt: 50 };
+
+  assert.equal(shouldAutoPromoteGuest([host, m1, m2], 'm1'), false);
+  assert.equal(shouldAutoPromoteGuest([m1, m2], 'm1'), true);
+  assert.equal(shouldAutoPromoteGuest([m1, m2], 'm2'), false);
+  assert.equal(shouldAutoPromoteGuest([], 'm1'), false);
+});
+
+test('decideGuestControlAction defers mid-load controls and reloads errored tracks on play', () => {
+  assert.equal(decideGuestControlAction('loading', 'play'), 'defer');
+  assert.equal(decideGuestControlAction('loading', 'pause'), 'defer');
+  assert.equal(decideGuestControlAction('loading', 'seek'), 'defer');
+  assert.equal(decideGuestControlAction('error', 'play'), 'reload');
+  assert.equal(decideGuestControlAction('error', 'pause'), 'pause');
+  assert.equal(decideGuestControlAction('playing', 'pause'), 'pause');
+  assert.equal(decideGuestControlAction('paused', 'play'), 'play');
+  assert.equal(decideGuestControlAction('playing', 'seek'), 'seek');
+});
+
+test('decideGuestStateSyncAction distinguishes load, defer, reload, pause, and reconcile', () => {
+  assert.equal(decideGuestStateSyncAction('playing', false, true), 'load_track');
+  assert.equal(decideGuestStateSyncAction('idle', false, false), 'load_track');
+  assert.equal(decideGuestStateSyncAction('loading', true, true), 'defer');
+  assert.equal(decideGuestStateSyncAction('loading', true, false), 'defer');
+  assert.equal(decideGuestStateSyncAction('error', true, true), 'reload');
+  assert.equal(decideGuestStateSyncAction('error', true, false), 'pause');
+  assert.equal(decideGuestStateSyncAction('playing', true, true), 'reconcile');
+  assert.equal(decideGuestStateSyncAction('paused', true, true), 'reconcile');
+});
+

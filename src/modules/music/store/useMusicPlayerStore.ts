@@ -203,6 +203,8 @@ export interface MusicPlayerState {
   addToQueue: (track: MusicTrack, playNext?: boolean) => void;
   /** Appends tracks not already queued; returns how many were added */
   appendToQueue: (tracks: MusicTrack[]) => number;
+  /** Updates queue & queueIndex cleanly for Listen Together guests without restarting playback */
+  syncPartyQueue: (queue: MusicTrack[], queueIndex: number) => void;
   setAutoplayRadio: (on: boolean) => void;
   setSleepTimer: (mode: 'off' | 'time' | 'trackEnd', minutes?: number) => void;
   setCrossfade: (on: boolean) => void;
@@ -479,6 +481,20 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
     set({ queue: next });
     saveSession(currentTrack, next, queueIndex);
     return fresh.length;
+  },
+
+  syncPartyQueue: (incomingQueue, incomingIndex) => {
+    if (!Array.isArray(incomingQueue) || incomingQueue.length === 0) return;
+    const state = get();
+    const clampedIdx = Math.max(0, Math.min(incomingQueue.length - 1, incomingIndex));
+    const fixedQueue = incomingQueue.map(fixTrackArt);
+    const sameIds =
+      state.queue.length === fixedQueue.length &&
+      state.queueIndex === clampedIdx &&
+      state.queue.every((t, i) => t.id === fixedQueue[i].id);
+    if (sameIds) return;
+    set({ queue: fixedQueue, queueIndex: clampedIdx });
+    saveSession(state.currentTrack, fixedQueue, clampedIdx);
   },
 
   setAutoplayRadio: (on) => {

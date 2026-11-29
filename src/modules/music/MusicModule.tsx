@@ -20,7 +20,13 @@ import { getResilientAudioFallback } from './api/fallbackAudio';
 import { getAudiusAudioStream, invalidateAudiusStreamCache } from './api/audiusStream';
 import { resolveSoundCloudStream, prefetchSoundCloudStream, invalidateSoundCloudStream } from './api/soundcloud';
 import { ARTWORK_PLACEHOLDER } from './api/ytmParse';
-import { listenTogetherClient } from './api/listenTogether';
+import {
+  listenTogetherClient,
+  compactTrackForParty,
+  compactQueueForParty,
+  decideGuestControlAction,
+  decideGuestStateSyncAction,
+} from './api/listenTogether';
 import { useListenTogetherStore } from './store/useListenTogetherStore';
 import { LivePartyHud } from './components/LivePartyHud';
 
@@ -186,9 +192,22 @@ export const MusicModule: React.FC = () => {
     const health = playbackHealthRef.current;
     if (health.recoveryCount >= 2 || isRecoveringRef.current) return false;
 
-    const curPos = typeof overridePositionSec === 'number'
+    let curPos = typeof overridePositionSec === 'number'
       ? overridePositionSec
       : (engineRef.current?.getCurrentTime() ?? st.currentTime);
+
+    // Party guests resume straight to the live host playhead instead of stale pre-stall time
+    if (
+      listenTogetherClient.currentPartyCode &&
+      !listenTogetherClient.isCurrentHost &&
+      lastRemoteRef.current?.trackId === track.id
+    ) {
+      curPos = listenTogetherClient.computePlayheadMs(
+        lastRemoteRef.current.positionMs,
+        lastRemoteRef.current.anchorMs,
+        lastRemoteRef.current.isPlaying
+      ) / 1000;
+    }
 
     health.recoveryCount += 1;
     health.nudgedForCurrentStall = false;
@@ -240,6 +259,7 @@ export const MusicModule: React.FC = () => {
 
   /** Next song; if the queue is exhausted, first pull in similar songs so music keeps going. */
   const advance = async () => {
+    if (listenTogetherClient.currentPartyCode && !listenTogetherClient.isCurrentHost) return;
     const st = useMusicPlayerStore.getState();
     if (st.queueIndex >= st.queue.length - 1 && st.repeatMode !== 'all' && !st.shuffle) {
       await extendQueueWithRadio(st.currentTrack);
@@ -274,6 +294,13 @@ export const MusicModule: React.FC = () => {
       if (recoverCurrentTrackPlayback('premature-end', stoppedAt)) {
         return;
       }
+    }
+
+    // Guests in a Listen Together party never advance ahead of the host or run local repeat/radio loops.
+    if (listenTogetherClient.currentPartyCode && !listenTogetherClient.isCurrentHost) {
+      st.pause();
+      listenTogetherClient.requestStateSync();
+      return;
     }
 
     if (st.sleepTimerMode === 'trackEnd') {
@@ -578,6 +605,7 @@ export const MusicModule: React.FC = () => {
    * radio extension are all excluded.
    */
   const armCrossfadeChannel = () => {
+    if (listenTogetherClient.currentPartyCode && !listenTogetherClient.isCurrentHost) return;
     const engine = engineRef.current;
     const st = useMusicPlayerStore.getState();
     if (!engine || !st.crossfade || st.shuffle) return;
@@ -679,11 +707,40 @@ export const MusicModule: React.FC = () => {
           }).catch(() => {});
         }
 
-        // Common post-playback setup helper
-        const afterStart = (tier: StreamSourceTier) => {
+        // Apply host play/pause/seek state cleanly on party guests without a spurious play->pause flash
+        const finishLoadedPlayback = (tier: StreamSourceTier, skipSetPlaying = false) => {
           playbackHealthRef.current.activeTier = tier;
           playbackHealthRef.current.lastProgressAt = Date.now();
           applyRecoverySeekIfNeeded();
+
+          const isGuest = !!listenTogetherClient.currentPartyCode && !listenTogetherClient.isCurrentHost;
+          const pending = pendingRemoteRef.current;
+          if (isGuest && pending && pending.trackId === currentTrack.id) {
+            pendingRemoteRef.current = null;
+            const posSec = listenTogetherClient.computePlayheadMs(
+              pending.positionMs,
+              pending.anchorMs,
+              pending.isPlaying
+            ) / 1000;
+            if (posSec > 0.5) {
+              lastGuestSyncSeekAtRef.current = Date.now();
+              engineRef.current?.seek(posSec);
+              useMusicPlayerStore.getState().seek(posSec);
+            }
+            if (!pending.isPlaying) {
+              engineRef.current?.pause();
+              setPlaybackStatus('paused');
+            } else if (!skipSetPlaying) {
+              setPlaybackStatus('playing');
+            }
+          } else if (!skipSetPlaying) {
+            setPlaybackStatus('playing');
+          }
+
+          if (currentTrack.youtubeId) {
+            resolvedYtIdRef.current = { trackId: currentTrack.id, youtubeId: currentTrack.youtubeId };
+          }
+
           engineRef.current?.syncMediaSession(currentTrack, togglePlayPause, togglePlayPause, nextTrack, prevTrack);
           extensionBridge.updateDiscordRpc({
             title: currentTrack.title,
@@ -705,8 +762,7 @@ export const MusicModule: React.FC = () => {
             await engineRef.current.loadStream(currentTrack.audioUrl, false, currentTrack.id);
             if (!isCancelled) {
               useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'Live stream', isLossless: false });
-              setPlaybackStatus('playing');
-              afterStart('fallback');
+              finishLoadedPlayback('fallback');
             }
           }
           return;
@@ -724,8 +780,7 @@ export const MusicModule: React.FC = () => {
                   label: `SoundCloud${sc.isHls ? ' · HLS' : ''}`,
                   isLossless: false,
                 });
-                setPlaybackStatus('playing');
-                afterStart('soundcloud');
+                finishLoadedPlayback('soundcloud');
               }
               return;
             }
@@ -762,8 +817,7 @@ export const MusicModule: React.FC = () => {
                   label: `${flacLabel}${m.provider ? ` · ${m.provider}` : ''}`,
                   isLossless: isFlac,
                 });
-                setPlaybackStatus('playing');
-                afterStart('hires');
+                finishLoadedPlayback('hires');
                 return;
               }
             }
@@ -790,8 +844,7 @@ export const MusicModule: React.FC = () => {
               await engineRef.current.loadStream(streamUrl, isDash, currentTrack.id);
               if (!isCancelled) {
                 useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'YouTube', isLossless: false });
-                setPlaybackStatus('playing');
-                afterStart('innertube');
+                finishLoadedPlayback('innertube');
                 return;
               }
             } catch (directErr) {
@@ -818,8 +871,7 @@ export const MusicModule: React.FC = () => {
                   label: `${m.quality || 'High'}${m.provider ? ` · ${m.provider}` : ''}`,
                   isLossless: false,
                 });
-                setPlaybackStatus('playing');
-                afterStart('hires');
+                finishLoadedPlayback('hires');
                 return;
               }
             }
@@ -835,7 +887,7 @@ export const MusicModule: React.FC = () => {
           if (isCancelled || result === 'superseded') return true;
           if (result === 'playing') {
             useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'YouTube', isLossless: false });
-            afterStart('youtube');
+            finishLoadedPlayback('youtube');
             return true;
           }
           if (result === 'blocked') {
@@ -843,7 +895,7 @@ export const MusicModule: React.FC = () => {
             if (listenTogetherClient.currentPartyCode) {
               useListenTogetherStore.getState().setAutoplayBlocked(true);
             }
-            afterStart('youtube');
+            finishLoadedPlayback('youtube', true);
             return true;
           }
           console.warn(`YouTube would not play ${id}; trying another source`);
@@ -882,8 +934,7 @@ export const MusicModule: React.FC = () => {
               await engineRef.current.loadStream(audiusStream, false, currentTrack.id);
               if (!isCancelled) {
                 useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'Audius', isLossless: false });
-                setPlaybackStatus('playing');
-                afterStart('audius');
+                finishLoadedPlayback('audius');
                 return;
               }
             }
@@ -905,8 +956,7 @@ export const MusicModule: React.FC = () => {
           await engineRef.current.loadStream(fallbackStream, false, currentTrack.id);
           if (!isCancelled) {
             useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'Apple Preview (30s)', isLossless: false });
-            setPlaybackStatus('playing');
-            afterStart('fallback');
+            finishLoadedPlayback('fallback');
           }
           return;
         }
@@ -1047,7 +1097,11 @@ export const MusicModule: React.FC = () => {
 
   // 6. Listen Together — authoritative host sync, smooth micro-rate drift steering, & collaborative DJ actions
   const pendingRemoteRef = useRef<{ trackId: string; positionMs: number; anchorMs: number; isPlaying: boolean } | null>(null);
+  const intendedPlayingRef = useRef(false);
   const lastSeekBroadcastRef = useRef(0);
+  const trailingSeekTimerRef = useRef<number | null>(null);
+  const lastGuestSyncSeekAtRef = useRef(0);
+  const lastGuestRetryAtRef = useRef(0);
   /** Last remote playhead the guest was told about — drives drift correction. */
   const lastRemoteRef = useRef<{ trackId: string; positionMs: number; anchorMs: number; isPlaying: boolean } | null>(null);
   const voteSkipRef = useRef<{ trackId: string; voters: Set<string> }>({ trackId: '', voters: new Set() });
@@ -1062,7 +1116,6 @@ export const MusicModule: React.FC = () => {
 
     try {
       if (cur && (!htmlAudioReady || st.playbackStatus === 'error')) {
-        // Reload track cleanly inside the unlocked user gesture (skips blocked YT iframe if it stalled)
         if (engine?.activeMode === 'youtube') {
           playbackHealthRef.current.failedTiers.add('youtube');
         }
@@ -1085,26 +1138,44 @@ export const MusicModule: React.FC = () => {
       const st = useMusicPlayerStore.getState();
       const lt = useListenTogetherStore.getState();
       if (!st.currentTrack) return;
-      const start = Math.max(0, st.queueIndex - 2);
       const extraYtId = resolvedYtIdRef.current?.trackId === st.currentTrack.id
         ? resolvedYtIdRef.current.youtubeId
         : undefined;
-      const sharedTrack = (!st.currentTrack.youtubeId && extraYtId)
-        ? { ...st.currentTrack, youtubeId: extraYtId }
-        : st.currentTrack;
+      const sharedTrack = compactTrackForParty(
+        (!st.currentTrack.youtubeId && extraYtId)
+          ? { ...st.currentTrack, youtubeId: extraYtId }
+          : st.currentTrack
+      );
+      const compactQ = compactQueueForParty(st.queue, st.queueIndex, 35);
       const voters = voteSkipRef.current.trackId === st.currentTrack.id
         ? Array.from(voteSkipRef.current.voters)
         : [];
+      const hostIsPlaying =
+        st.playbackStatus === 'playing' ||
+        (st.playbackStatus === 'loading' && intendedPlayingRef.current);
       client.publishState({
         to,
         track: sharedTrack,
-        queue: st.queue.slice(start, start + 50),
-        queueIndex: st.queueIndex - start,
+        queue: compactQ.queue,
+        queueIndex: compactQ.queueIndex,
         positionMs: Math.round((engineRef.current?.getCurrentTime() ?? st.currentTime) * 1000),
-        isPlaying: st.playbackStatus === 'playing',
+        isPlaying: hostIsPlaying,
         voteSkip: { trackId: st.currentTrack.id, voterIds: voters },
         queuedByMap: lt.queuedByMap,
       });
+    };
+
+    const seekGuestLocally = (posSec: number) => {
+      lastGuestSyncSeekAtRef.current = Date.now();
+      const engine = engineRef.current;
+      if (engine) {
+        const dur = engine.getDuration();
+        const clamped = dur && Number.isFinite(dur) && dur > 1
+          ? Math.max(0, Math.min(dur - 0.5, posSec))
+          : Math.max(0, posSec);
+        engine.seek(clamped);
+        useMusicPlayerStore.getState().seek(clamped);
+      }
     };
 
     // --- Guest & collaborative host handlers ---
@@ -1115,81 +1186,131 @@ export const MusicModule: React.FC = () => {
       if (type === 'state' && payload?.track) {
         const sameTrack = st.currentTrack?.id === payload.track.id;
         const posSec = client.computePlayheadMs(payload.positionMs, payload.anchorMs, payload.isPlaying) / 1000;
-        if (!sameTrack) {
-          st.playTrack(
-            payload.track,
-            Array.isArray(payload.queue) && payload.queue.length ? payload.queue : undefined
-          );
-          if (!payload.isPlaying) {
-            // Will pause cleanly when loaded via pendingRemoteRef
-          }
-        } else if (st.playbackStatus === 'playing' || st.playbackStatus === 'paused') {
-          // Enforce play/pause parity on state snapshots so late/missed controls self-heal
-          if (payload.isPlaying && st.playbackStatus !== 'playing') {
-            handleSeek(posSec);
-            st.play();
-          } else if (!payload.isPlaying && st.playbackStatus === 'playing') {
-            handleSeek(posSec);
-            st.pause();
-          } else {
-            const actual = engineRef.current?.getCurrentTime?.() ?? st.currentTime;
-            if (Math.abs(posSec - actual) > 1.8) handleSeek(posSec);
-          }
-        }
+        const syncDecision = decideGuestStateSyncAction(st.playbackStatus, sameTrack, !!payload.isPlaying);
+
         pendingRemoteRef.current = {
           trackId: payload.track.id,
           positionMs: payload.positionMs,
           anchorMs: payload.anchorMs,
-          isPlaying: payload.isPlaying,
+          isPlaying: !!payload.isPlaying,
         };
         lastRemoteRef.current = pendingRemoteRef.current;
-      } else if (type === 'control' && payload?.action) {
-        if (payload.action === 'pause') {
-          engineRef.current?.setPlaybackRate(st.playbackRate);
-          if (typeof payload.positionMs === 'number' && payload.anchorMs) {
-            const posSec = client.computePlayheadMs(payload.positionMs, payload.anchorMs, false) / 1000;
-            handleSeek(posSec);
+
+        if (syncDecision === 'load_track') {
+          lastGuestSyncSeekAtRef.current = Date.now();
+          st.playTrack(
+            payload.track,
+            Array.isArray(payload.queue) && payload.queue.length ? payload.queue : undefined
+          );
+        } else {
+          if (Array.isArray(payload.queue) && payload.queue.length > 0) {
+            st.syncPartyQueue(
+              payload.queue,
+              typeof payload.queueIndex === 'number' ? payload.queueIndex : 0
+            );
           }
-          st.pause();
-        } else if (payload.action === 'play') {
-          if (st.currentTrack) {
-            const posSec = typeof payload.positionMs === 'number' && payload.anchorMs
-              ? client.computePlayheadMs(payload.positionMs, payload.anchorMs, true) / 1000
-              : st.currentTime;
-            if (Math.abs(posSec - (engineRef.current?.getCurrentTime?.() ?? st.currentTime)) > 0.6) {
-              handleSeek(posSec);
+
+          if (syncDecision === 'reload') {
+            if (Date.now() - lastGuestRetryAtRef.current > 6000) {
+              lastGuestRetryAtRef.current = Date.now();
+              lastGuestSyncSeekAtRef.current = Date.now();
+              playbackHealthRef.current.recoveryCount = 0;
+              isRecoveringRef.current = false;
+              st.playTrack(
+                payload.track,
+                Array.isArray(payload.queue) && payload.queue.length ? payload.queue : st.queue
+              );
             }
-            pendingRemoteRef.current = {
-              trackId: st.currentTrack.id,
-              positionMs: payload.positionMs ?? st.currentTime * 1000,
-              anchorMs: payload.anchorMs ?? Date.now(),
-              isPlaying: true,
-            };
-            if (st.playbackStatus !== 'playing') st.play();
+          } else if (syncDecision === 'pause') {
+            st.pause();
+          } else if (syncDecision === 'reconcile') {
+            if (payload.isPlaying && st.playbackStatus !== 'playing') {
+              seekGuestLocally(posSec);
+              st.play();
+            } else if (!payload.isPlaying && st.playbackStatus === 'playing') {
+              seekGuestLocally(posSec);
+              st.pause();
+            } else if (Date.now() - lastGuestSyncSeekAtRef.current > 3000) {
+              const actual = engineRef.current?.getCurrentTime?.() ?? st.currentTime;
+              if (Math.abs(posSec - actual) > 1.8) {
+                seekGuestLocally(posSec);
+              }
+            }
           }
-        } else if (payload.action === 'seek' && typeof payload.positionMs === 'number') {
-          handleSeek(payload.positionMs / 1000);
         }
+      } else if (type === 'control' && payload?.action) {
+        const decision = decideGuestControlAction(st.playbackStatus, payload.action);
+
         if (payload.action === 'play' || payload.action === 'pause') {
-          lastRemoteRef.current = {
+          const nextRemote = {
             trackId: st.currentTrack?.id || '',
-            positionMs: payload.positionMs ?? st.currentTime * 1000,
+            positionMs: payload.positionMs ?? Math.round(st.currentTime * 1000),
             anchorMs: payload.anchorMs ?? Date.now(),
             isPlaying: payload.action === 'play',
           };
-        } else if (payload.action === 'seek') {
-          lastRemoteRef.current = {
+          lastRemoteRef.current = nextRemote;
+          if (st.playbackStatus === 'loading') {
+            pendingRemoteRef.current = nextRemote;
+          }
+        } else if (payload.action === 'seek' && typeof payload.positionMs === 'number') {
+          const nextRemote = {
             trackId: st.currentTrack?.id || '',
-            positionMs: payload.positionMs ?? st.currentTime * 1000,
+            positionMs: payload.positionMs,
             anchorMs: payload.anchorMs ?? Date.now(),
-            isPlaying: st.playbackStatus === 'playing',
+            isPlaying: lastRemoteRef.current?.isPlaying ?? (st.playbackStatus === 'playing'),
           };
+          lastRemoteRef.current = nextRemote;
+          if (st.playbackStatus === 'loading') {
+            pendingRemoteRef.current = nextRemote;
+          }
+        }
+
+        if (decision === 'defer') return;
+
+        if (decision === 'pause') {
+          engineRef.current?.setPlaybackRate(st.playbackRate);
+          if (typeof payload.positionMs === 'number' && payload.anchorMs) {
+            const posSec = client.computePlayheadMs(payload.positionMs, payload.anchorMs, false) / 1000;
+            seekGuestLocally(posSec);
+          }
+          st.pause();
+        } else if (decision === 'reload') {
+          if (st.currentTrack && Date.now() - lastGuestRetryAtRef.current > 6000) {
+            lastGuestRetryAtRef.current = Date.now();
+            lastGuestSyncSeekAtRef.current = Date.now();
+            pendingRemoteRef.current = {
+              trackId: st.currentTrack.id,
+              positionMs: payload.positionMs ?? Math.round(st.currentTime * 1000),
+              anchorMs: payload.anchorMs ?? Date.now(),
+              isPlaying: true,
+            };
+            playbackHealthRef.current.recoveryCount = 0;
+            isRecoveringRef.current = false;
+            st.playTrack(st.currentTrack, st.queue.length ? st.queue : [st.currentTrack]);
+          }
+        } else if (decision === 'play' && st.currentTrack) {
+          const posSec = typeof payload.positionMs === 'number' && payload.anchorMs
+            ? client.computePlayheadMs(payload.positionMs, payload.anchorMs, true) / 1000
+            : st.currentTime;
+          if (Math.abs(posSec - (engineRef.current?.getCurrentTime?.() ?? st.currentTime)) > 0.6) {
+            seekGuestLocally(posSec);
+          }
+          pendingRemoteRef.current = {
+            trackId: st.currentTrack.id,
+            positionMs: payload.positionMs ?? Math.round(st.currentTime * 1000),
+            anchorMs: payload.anchorMs ?? Date.now(),
+            isPlaying: true,
+          };
+          if (st.playbackStatus !== 'playing') st.play();
+        } else if (decision === 'seek' && typeof payload.positionMs === 'number') {
+          seekGuestLocally(payload.positionMs / 1000);
         }
       } else if (type === 'state_request' && client.isCurrentHost && payload?.memberId) {
         publishCurrentState(payload.memberId);
-      } else if (type === 'member_joined' && payload?.hello && client.isCurrentHost) {
-        publishCurrentState(payload.hello.memberId);
+      } else if (type === 'member_joined' && client.isCurrentHost) {
+        publishCurrentState(payload?.hello?.memberId);
       } else if (type === 'promoted' && client.isCurrentHost) {
+        intendedPlayingRef.current = st.playbackStatus === 'playing';
         engineRef.current?.setPlaybackRate(st.playbackRate);
         publishCurrentState();
       } else if (type === 'bye' || type === 'kicked') {
@@ -1198,11 +1319,17 @@ export const MusicModule: React.FC = () => {
         pendingRemoteRef.current = null;
       } else if (type === 'remote_control' && client.isCurrentHost) {
         // Host executes validated guest actions in Open DJ mode
-        if (payload.action === 'play') st.play();
-        else if (payload.action === 'pause') st.pause();
-        else if (payload.action === 'next') void advance();
-        else if (payload.action === 'prev') st.prevTrack();
-        else if (payload.action === 'seek' && typeof payload.positionMs === 'number') {
+        if (payload.action === 'play') {
+          intendedPlayingRef.current = true;
+          st.play();
+        } else if (payload.action === 'pause') {
+          intendedPlayingRef.current = false;
+          st.pause();
+        } else if (payload.action === 'next') {
+          void advance();
+        } else if (payload.action === 'prev') {
+          st.prevTrack();
+        } else if (payload.action === 'seek' && typeof payload.positionMs === 'number') {
           handleSeek(payload.positionMs / 1000);
         } else if (payload.action === 'jump' && payload.trackId) {
           const target = st.queue.find((t) => t.id === payload.trackId);
@@ -1251,6 +1378,14 @@ export const MusicModule: React.FC = () => {
 
     // --- Host side: mirror local playback into broadcasts ---
     const unsubStore = useMusicPlayerStore.subscribe((state, prev) => {
+      if (state.trackPlayNonce !== prev.trackPlayNonce && state.currentTrack) {
+        intendedPlayingRef.current = true;
+      } else if (state.playbackStatus === 'playing') {
+        intendedPlayingRef.current = true;
+      } else if (state.playbackStatus === 'paused' || state.playbackStatus === 'idle') {
+        intendedPlayingRef.current = false;
+      }
+
       if (!client.isCurrentHost || !client.currentPartyCode) return;
 
       // Reset vote skip when track changes
@@ -1259,20 +1394,23 @@ export const MusicModule: React.FC = () => {
         useListenTogetherStore.getState().setVoteSkipState(state.currentTrack?.id || null, []);
       }
 
-      // New track → full state snapshot
+      // New track → full state snapshot (intendedPlayingRef is already true so guest loads straight to Play)
       if (state.trackPlayNonce !== prev.trackPlayNonce && state.currentTrack) {
         publishCurrentState();
         return;
       }
 
-      // Play/pause transitions → transport control with live position
+      // Play/pause transitions → transport control with live host anchor
       if (state.playbackStatus !== prev.playbackStatus) {
         if (state.playbackStatus === 'playing' && prev.playbackStatus !== 'playing') {
           client.publishControl({
             action: 'play',
             positionMs: Math.round((engineRef.current?.getCurrentTime() ?? state.currentTime) * 1000),
           });
-        } else if (state.playbackStatus === 'paused' && prev.playbackStatus === 'playing') {
+        } else if (
+          state.playbackStatus === 'paused' &&
+          (prev.playbackStatus === 'playing' || prev.playbackStatus === 'loading')
+        ) {
           client.publishControl({
             action: 'pause',
             positionMs: Math.round((engineRef.current?.getCurrentTime() ?? state.currentTime) * 1000),
@@ -1282,53 +1420,63 @@ export const MusicModule: React.FC = () => {
       }
 
       // Queue edits → re-publish snapshot so guests' queue views stay fresh
-      if (state.queue !== prev.queue && state.currentTrack) {
+      if ((state.queue !== prev.queue || state.queueIndex !== prev.queueIndex) && state.currentTrack) {
         publishCurrentState();
         return;
       }
 
-      // Seek jumps (>1.2s in one tick can't be a timeupdate) → seek control, debounced
+      // prevTrack() restarting current track at 0s
       if (
         state.currentTrack &&
-        Math.abs(state.currentTime - prev.currentTime) > 1.2 &&
-        Date.now() - lastSeekBroadcastRef.current > 400
+        state.trackPlayNonce === prev.trackPlayNonce &&
+        state.currentTime === 0 &&
+        prev.currentTime > 3 &&
+        Date.now() - lastSeekBroadcastRef.current > 250
       ) {
         lastSeekBroadcastRef.current = Date.now();
-        client.publishControl({ action: 'seek', positionMs: Math.round(state.currentTime * 1000) });
+        client.publishControl({ action: 'seek', positionMs: 0 });
       }
     });
 
     // Smooth Guest Drift Steering (every 2.5s):
-    // - < 180ms: aligned, restore normal 1.0x speed
+    // - skip while loading/buffering or immediately after a sync seek to prevent mobile seek loops
+    // - < 180ms: aligned, restore normal speed
     // - 180ms–1.8s (HTML5): micro-nudge playbackRate (±3.5%) so catch-up is click-free
-    // - > 1.8s: hard seek immediately
+    // - > 1.8s: hard seek cleanly within known duration
     const driftTimer = window.setInterval(() => {
       const remote = lastRemoteRef.current;
       const st = useMusicPlayerStore.getState();
       if (!remote || client.isCurrentHost || !client.currentPartyCode) return;
       if (!st.currentTrack || st.currentTrack.id !== remote.trackId) return;
+      if (st.playbackStatus === 'loading' || st.playbackStatus === 'error') return;
+
+      const engine = engineRef.current;
+      const health = engine?.getPlaybackHealth();
+      if (health && health.mode === 'html5' && health.readyState < 2) return;
 
       const expected = client.computePlayheadMs(remote.positionMs, remote.anchorMs, remote.isPlaying) / 1000;
-      const actual = engineRef.current?.getCurrentTime?.() ?? st.currentTime;
+      const actual = engine?.getCurrentTime?.() ?? st.currentTime;
       const driftSec = expected - actual;
       const absDrift = Math.abs(driftSec);
 
       useListenTogetherStore.getState().setDriftMs(Math.round(driftSec * 1000));
 
       if (!remote.isPlaying) {
-        engineRef.current?.setPlaybackRate(st.playbackRate);
-        if (absDrift > 0.8) handleSeek(expected);
+        engine?.setPlaybackRate(st.playbackRate);
+        if (absDrift > 0.8 && Date.now() - lastGuestSyncSeekAtRef.current > 3500) {
+          seekGuestLocally(expected);
+        }
         return;
       }
 
       if (absDrift < 0.18) {
-        engineRef.current?.setPlaybackRate(st.playbackRate);
-      } else if (absDrift <= 1.8 && engineRef.current?.activeMode === 'html5') {
+        engine?.setPlaybackRate(st.playbackRate);
+      } else if (absDrift <= 1.8 && engine?.activeMode === 'html5') {
         const nudge = driftSec > 0 ? 0.035 : -0.035;
-        engineRef.current.setPlaybackRate(Math.max(0.94, Math.min(1.06, st.playbackRate + nudge)));
-      } else {
-        engineRef.current?.setPlaybackRate(st.playbackRate);
-        handleSeek(expected);
+        engine.setPlaybackRate(Math.max(0.94, Math.min(1.06, st.playbackRate + nudge)));
+      } else if (Date.now() - lastGuestSyncSeekAtRef.current > 3500) {
+        engine?.setPlaybackRate(st.playbackRate);
+        seekGuestLocally(expected);
         lastRemoteRef.current = {
           ...remote,
           positionMs: Math.round(expected * 1000),
@@ -1345,6 +1493,10 @@ export const MusicModule: React.FC = () => {
     return () => {
       window.clearInterval(driftTimer);
       window.clearInterval(heartbeat);
+      if (trailingSeekTimerRef.current) {
+        window.clearTimeout(trailingSeekTimerRef.current);
+        trailingSeekTimerRef.current = null;
+      }
       unsubEvents();
       unsubStore();
       client.leaveParty();
@@ -1410,6 +1562,7 @@ export const MusicModule: React.FC = () => {
     pendingRemoteRef.current = null;
     const posSec = listenTogetherClient.computePlayheadMs(p.positionMs, p.anchorMs, p.isPlaying) / 1000;
     if (posSec > 0.5) {
+      lastGuestSyncSeekAtRef.current = Date.now();
       engineRef.current?.seek(posSec);
       st.seek(posSec);
     }
@@ -1438,9 +1591,30 @@ export const MusicModule: React.FC = () => {
   }, [playbackRate]);
 
   const handleSeek = (seconds: number) => {
+    const safeSec = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
     if (engineRef.current) {
-      engineRef.current.seek(seconds);
-      useMusicPlayerStore.getState().seek(seconds);
+      engineRef.current.seek(safeSec);
+      useMusicPlayerStore.getState().seek(safeSec);
+    }
+    if (listenTogetherClient.isCurrentHost && listenTogetherClient.currentPartyCode) {
+      const now = Date.now();
+      const positionMs = Math.round(safeSec * 1000);
+      if (trailingSeekTimerRef.current) {
+        window.clearTimeout(trailingSeekTimerRef.current);
+        trailingSeekTimerRef.current = null;
+      }
+      if (now - lastSeekBroadcastRef.current >= 160) {
+        lastSeekBroadcastRef.current = now;
+        listenTogetherClient.publishControl({ action: 'seek', positionMs });
+      } else {
+        trailingSeekTimerRef.current = window.setTimeout(() => {
+          trailingSeekTimerRef.current = null;
+          lastSeekBroadcastRef.current = Date.now();
+          if (listenTogetherClient.isCurrentHost && listenTogetherClient.currentPartyCode) {
+            listenTogetherClient.publishControl({ action: 'seek', positionMs });
+          }
+        }, 180);
+      }
     }
   };
 
@@ -1464,22 +1638,58 @@ export const MusicModule: React.FC = () => {
         return;
       }
 
+      const ltState = useListenTogetherStore.getState();
+      const partyCode = listenTogetherClient.currentPartyCode;
+      const isPartyHost = listenTogetherClient.isCurrentHost;
+      const isGuestRestricted = !!partyCode && !isPartyHost && ltState.roomSettings.controlMode === 'host';
+      const isOpenDjGuest = !!partyCode && !isPartyHost && ltState.roomSettings.controlMode === 'everyone';
+
       switch (e.code) {
         case 'Space':
           // Let focused buttons/links handle Space natively
           if ((target as HTMLElement | null)?.closest('button, a, [role="button"]')) return;
           e.preventDefault();
-          togglePlayPause();
+          if (partyCode && !isPartyHost && (ltState.autoplayBlocked || useMusicPlayerStore.getState().playbackStatus === 'error')) {
+            void handleUnlockPartyAudio();
+          } else if (isGuestRestricted) {
+            return;
+          } else if (isOpenDjGuest) {
+            listenTogetherClient.requestRemoteControl(
+              useMusicPlayerStore.getState().playbackStatus === 'playing' ? 'pause' : 'play'
+            );
+          } else {
+            togglePlayPause();
+          }
           break;
         case 'ArrowLeft':
           e.preventDefault();
-          if (e.shiftKey) useMusicPlayerStore.getState().prevTrack();
-          else handleSeek(Math.max(0, useMusicPlayerStore.getState().currentTime - 5));
+          if (isGuestRestricted) break;
+          if (e.shiftKey) {
+            if (isOpenDjGuest) listenTogetherClient.requestRemoteControl('prev');
+            else useMusicPlayerStore.getState().prevTrack();
+          } else {
+            const targetSec = Math.max(0, useMusicPlayerStore.getState().currentTime - 5);
+            if (isOpenDjGuest) {
+              listenTogetherClient.requestRemoteControl('seek', { positionMs: Math.round(targetSec * 1000) });
+            } else {
+              handleSeek(targetSec);
+            }
+          }
           break;
         case 'ArrowRight':
           e.preventDefault();
-          if (e.shiftKey) void advance();
-          else handleSeek(useMusicPlayerStore.getState().currentTime + 5);
+          if (isGuestRestricted) break;
+          if (e.shiftKey) {
+            if (isOpenDjGuest) listenTogetherClient.requestRemoteControl('next');
+            else void advance();
+          } else {
+            const targetSec = useMusicPlayerStore.getState().currentTime + 5;
+            if (isOpenDjGuest) {
+              listenTogetherClient.requestRemoteControl('seek', { positionMs: Math.round(targetSec * 1000) });
+            } else {
+              handleSeek(targetSec);
+            }
+          }
           break;
         case 'KeyM':
           e.preventDefault();
@@ -1512,10 +1722,9 @@ export const MusicModule: React.FC = () => {
       style={{ fontFamily: 'var(--bitchord-font)' }}
     >
       
-      {/* Hidden Web Audio Media Element */}
+      {/* Hidden HTML5 Media Element */}
       <audio 
         ref={audioRef} 
-        crossOrigin="anonymous" 
         preload="auto" 
         className="hidden" 
       />
@@ -1665,6 +1874,7 @@ export const MusicModule: React.FC = () => {
         <ImmersivePlayerOverlay
           steeredClock={engineRef.current?.steeredClock}
           onSeek={handleSeek}
+          onUnlockAudio={handleUnlockPartyAudio}
         />
       )}
 
