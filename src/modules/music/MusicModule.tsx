@@ -1641,6 +1641,12 @@ export const MusicModule: React.FC = () => {
         return;
       }
 
+      // When the fullscreen player overlay is open, let it own keyboard shortcuts
+      // (prevents double Space toggle & double +/-5s seek).
+      if (useMusicPlayerStore.getState().showLyrics) {
+        return;
+      }
+
       const ltState = useListenTogetherStore.getState();
       const partyCode = listenTogetherClient.currentPartyCode;
       const isPartyHost = listenTogetherClient.isCurrentHost;

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   X, Play, Pause, SkipBack, SkipForward,
-  Shuffle, Repeat, Volume1, Volume2, VolumeX, MessageSquareQuote, ListMusic, Gauge,
+  Shuffle, Repeat, Repeat1, Volume1, Volume2, VolumeX, MessageSquareQuote, ListMusic, Gauge,
   Star, MoreHorizontal, Maximize2, Minimize2, Trash2, Disc, Moon, Check,
-  ChevronDown, ChevronRight, Headphones, Plus, User, Compass, Share2, Users
+  ChevronDown, ChevronRight, Headphones, Plus, ListPlus, User, Compass, Share2, Users,
+  Infinity as InfinityIcon
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
@@ -14,6 +15,14 @@ import { resolveArtistId, resolveAlbumId } from '../api/innertube';
 import { resolveSoundCloudArtistId, findSoundCloudPlaylistForTrack } from '../api/soundcloud';
 import { SteeredClock } from '../player/SteeredClock';
 import { getArtworkColors, AmbientColors } from '../utils/artworkColors';
+import {
+  computeEffectiveLyricTime,
+  findActiveLyricIndex,
+  isLetterboxedYtArtwork,
+  clampSliderRatio,
+  formatTrackTime,
+  formatRemainingTrackTime,
+} from '../utils/immersivePlayerHelpers';
 
 interface ImmersivePlayerOverlayProps {
   steeredClock?: SteeredClock;
@@ -65,6 +74,8 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
   const sleepTimerEndsAt = useMusicPlayerStore(state => state.sleepTimerEndsAt);
   const sleepTimerMinutes = useMusicPlayerStore(state => state.sleepTimerMinutes);
   const setSleepTimer = useMusicPlayerStore(state => state.setSleepTimer);
+  const autoplayRadio = useMusicPlayerStore(state => state.autoplayRadio);
+  const setAutoplayRadio = useMusicPlayerStore(state => state.setAutoplayRadio);
 
   const partyCode = useListenTogetherStore(state => state.activeCode);
   const isPartyHost = useListenTogetherStore(state => state.isHost);
@@ -208,22 +219,42 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
   const isLoadingLyrics = useMusicPlayerStore(state => state.isLoadingLyrics);
   const setIsLoadingLyrics = useMusicPlayerStore(state => state.setIsLoadingLyrics);
 
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(() => Boolean(typeof document !== 'undefined' && document.fullscreenElement));
   const [showSleepMenu, setShowSleepMenu] = useState(false);
+  const [desktopMoreOpen, setDesktopMoreOpen] = useState(false);
+  const [desktopCopied, setDesktopCopied] = useState(false);
+  const [isScrubbingDesktop, setIsScrubbingDesktop] = useState(false);
+  const [isVolumeDraggingDesktop, setIsVolumeDraggingDesktop] = useState(false);
   const [ambient, setAmbient] = useState<AmbientColors | null>(null);
   const [mobileView, setMobileView] = useState<'player' | 'lyrics' | 'queue'>('player');
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [mobileAudioSheetOpen, setMobileAudioSheetOpen] = useState(false);
   const [mobileCopied, setMobileCopied] = useState(false);
 
-  // Always land on the full artwork Now Playing view when opened on mobile
+  // Sync browser fullscreen state (e.g., when user presses Esc to exit native fullscreen)
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  // Reset transient menus when overlay opens/closes or track switches
   useEffect(() => {
     if (showLyrics) {
       setMobileView('player');
       setMobileMoreOpen(false);
       setMobileAudioSheetOpen(false);
+    } else {
+      setShowSleepMenu(false);
+      setDesktopMoreOpen(false);
     }
   }, [showLyrics]);
+
+  useEffect(() => {
+    setSteeredTime(0);
+    setDesktopMoreOpen(false);
+    setDesktopCopied(false);
+  }, [currentTrack?.id]);
 
   // Extract dominant artwork colors for the ambient background
   useEffect(() => {
@@ -251,11 +282,11 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
   const mobileLyricsRef = useRef<HTMLDivElement | null>(null);
   const mobileActiveLineRef = useRef<HTMLDivElement | null>(null);
 
-  // Steered audio clock for sub-frame lyric sync
+  // Steered audio clock for sub-frame lyric sync (throttled to avoid unnecessary React renders)
   useEffect(() => {
     if (!steeredClock) return;
     const unsub = steeredClock.subscribe((time) => {
-      setSteeredTime(time);
+      setSteeredTime(prev => (Math.abs(prev - time) < 0.04 ? prev : time));
     });
     return unsub;
   }, [steeredClock]);
@@ -283,84 +314,127 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
     };
   }, [currentTrack?.id]);
 
-  // Effective playback time
-  const effectiveTime = steeredTime > 0 ? steeredTime : currentTime;
+  // Effective playback time (rejects stale steeredTime from prior track or engine switch)
+  const effectiveTime = computeEffectiveLyricTime(steeredTime, currentTime);
 
   // Active line calculation
-  const activeLineIdx = activeLyrics?.synced && activeLyrics.synced.length > 0
-    ? activeLyrics.synced.findIndex((line, i) => {
-        const nextTime = activeLyrics.synced![i + 1]?.time ?? Infinity;
-        return effectiveTime >= line.time && effectiveTime < nextTime;
-      })
-    : -1;
+  const activeLineIdx = findActiveLyricIndex(activeLyrics?.synced, effectiveTime);
 
-  // Auto-scroll active lyric into center only when the active line actually changes
+  // Auto-scroll active lyric into center when opening overlay, switching tabs, or advancing lines
   useEffect(() => {
-    if (activeLineIdx < 0) return;
-    if (immersiveTab === 'lyrics' && activeLineRef.current && lyricsContainerRef.current) {
-      activeLineRef.current.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-    }
-    if (mobileView === 'lyrics' && mobileActiveLineRef.current && mobileLyricsRef.current) {
-      mobileActiveLineRef.current.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-    }
-  }, [activeLineIdx, immersiveTab, mobileView]);
+    if (!showLyrics || activeLineIdx < 0) return;
+    const raf = window.requestAnimationFrame(() => {
+      if (immersiveTab === 'lyrics' && activeLineRef.current && lyricsContainerRef.current) {
+        activeLineRef.current.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }
+      if (mobileView === 'lyrics' && mobileActiveLineRef.current && mobileLyricsRef.current) {
+        mobileActiveLineRef.current.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [showLyrics, currentTrack?.id, activeLineIdx, immersiveTab, mobileView]);
 
   const handleClose = () => {
+    setShowSleepMenu(false);
+    setDesktopMoreOpen(false);
     setShowLyrics(false);
   };
 
   const toggleNativeFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => {});
-      setIsFullscreen(true);
     } else {
       document.exitFullscreen().catch(() => {});
-      setIsFullscreen(false);
     }
   };
 
   const isOpen = showLyrics;
 
-  // Keyboard shortcuts: Space/K play-pause, ←/→ seek ±5s, ↑/↓ volume, Esc close, F fullscreen
+  // Keyboard shortcuts: Space/K play-pause, ←/→ seek ±5s (Shift+←/→ prev/next), ↑/↓ volume, M mute, L lyrics, Q queue, F fullscreen, Esc close
   useEffect(() => {
     if (!isOpen || !currentTrack) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
       switch (e.key) {
         case ' ':
         case 'k':
         case 'K':
           e.preventDefault();
+          e.stopImmediatePropagation();
           handleTransportPlayPause();
           break;
         case 'ArrowLeft':
           e.preventDefault();
-          emitPartySeek(Math.max(0, effectiveTime - 5));
+          e.stopImmediatePropagation();
+          if (e.shiftKey) {
+            handleTransportPrev();
+          } else if (!currentTrack.isLive) {
+            emitPartySeek(Math.max(0, effectiveTime - 5));
+          }
           break;
         case 'ArrowRight':
           e.preventDefault();
-          emitPartySeek(Math.min(duration || Infinity, effectiveTime + 5));
+          e.stopImmediatePropagation();
+          if (e.shiftKey) {
+            handleTransportNext();
+          } else if (!currentTrack.isLive) {
+            emitPartySeek(Math.min(duration || currentTrack.duration || Infinity, effectiveTime + 5));
+          }
           break;
         case 'ArrowUp':
           e.preventDefault();
+          e.stopImmediatePropagation();
           setVolume(Math.min(1, volume + 0.05));
           break;
         case 'ArrowDown':
           e.preventDefault();
+          e.stopImmediatePropagation();
           setVolume(Math.max(0, volume - 0.05));
           break;
+        case 'm':
+        case 'M':
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          toggleMute();
+          break;
+        case 'l':
+        case 'L':
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          setImmersiveTab(immersiveTab === 'lyrics' ? 'none' : 'lyrics');
+          break;
+        case 'q':
+        case 'Q':
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          setImmersiveTab(immersiveTab === 'queue' ? 'none' : 'queue');
+          break;
         case 'Escape':
-          handleClose();
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (desktopMoreOpen) {
+            setDesktopMoreOpen(false);
+            (document.activeElement as HTMLElement | null)?.blur?.();
+          } else if (showSleepMenu) {
+            setShowSleepMenu(false);
+            (document.activeElement as HTMLElement | null)?.blur?.();
+          } else {
+            handleClose();
+          }
           break;
         case 'f':
         case 'F':
+          e.preventDefault();
+          e.stopImmediatePropagation();
           toggleNativeFullscreen();
           break;
       }
@@ -368,7 +442,7 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, currentTrack?.id, effectiveTime, duration, volume]);
+  }, [isOpen, currentTrack?.id, currentTrack?.isLive, currentTrack?.duration, effectiveTime, duration, volume, immersiveTab, desktopMoreOpen, showSleepMenu]);
 
   if (!isOpen || !currentTrack) return null;
 
@@ -381,30 +455,21 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
     return 'Off';
   })();
 
-  const formatTime = (secs: number) => {
-    if (isNaN(secs) || secs <= 0) return '0:00';
-    const m = Math.floor(secs / 60);
-    const s = Math.floor(secs % 60);
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
-  };
-
-  const formatRemainingTime = (secs: number) => {
-    if (isNaN(secs) || secs <= 0) return '-0:00';
-    const m = Math.floor(secs / 60);
-    const s = Math.floor(secs % 60);
-    return `-${m}:${s < 10 ? '0' : ''}${s}`;
-  };
-
-  const handleScrubberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = parseFloat(e.target.value);
-    emitPartySeek(val);
-  };
+  const formatTime = formatTrackTime;
+  const formatRemainingTime = formatRemainingTrackTime;
 
   const isLiked = likedTrackIds.includes(currentTrack.id);
   const isPlaying = playbackStatus === 'playing';
+  const isLiveTrack = Boolean(currentTrack.isLive);
   const effectiveDuration = duration > 0 ? duration : (currentTrack.duration || 0);
   const remainingTime = Math.max(0, effectiveDuration - currentTime);
-  const progressPercent = effectiveDuration > 0 ? Math.min(100, Math.max(0, (currentTime / effectiveDuration) * 100)) : 0;
+  const progressPercent = isLiveTrack
+    ? 100
+    : effectiveDuration > 0
+      ? Math.min(100, Math.max(0, (currentTime / effectiveDuration) * 100))
+      : 0;
+  const displayVolumePercent = isMuted ? 0 : Math.round(Math.max(0, Math.min(1, volume)) * 100);
+  const letterboxedArt = isLetterboxedYtArtwork(currentTrack.artwork);
 
   const currentLyricPreview = (() => {
     if (activeLineIdx >= 0 && activeLyrics?.synced?.[activeLineIdx]?.text) {
@@ -421,6 +486,12 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
   })();
 
   const upNextTracks = queue.slice(queueIndex + 1);
+  const upNextDurationSeconds = upNextTracks.reduce((sum, t) => sum + (Number.isFinite(t.duration) ? t.duration : 0), 0);
+  const upNextDurationLabel = upNextDurationSeconds > 0
+    ? upNextDurationSeconds >= 3600
+      ? `${Math.floor(upNextDurationSeconds / 3600)}h ${Math.floor((upNextDurationSeconds % 3600) / 60)}m`
+      : `${Math.max(1, Math.round(upNextDurationSeconds / 60))}m`
+    : '';
 
   const codecLineText = activeStreamInfo?.label
     || (audioQuality === 'lossless' ? 'FLAC · Lossless' : audioQuality === 'high' ? 'High Quality' : 'Standard Audio');
@@ -434,14 +505,14 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
         : 'Audio';
 
   const seekFromPointer = (clientX: number, el: HTMLElement) => {
-    if (!effectiveDuration || effectiveDuration <= 0 || isGuestRestricted) return;
+    if (isLiveTrack || !effectiveDuration || effectiveDuration <= 0 || isGuestRestricted) return;
     const rect = el.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const ratio = clampSliderRatio(clientX, rect.left, rect.width);
     emitPartySeek(ratio * effectiveDuration);
   };
 
   const handleMobileScrubberPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!effectiveDuration || effectiveDuration <= 0 || isGuestRestricted) return;
+    if (isLiveTrack || !effectiveDuration || effectiveDuration <= 0 || isGuestRestricted) return;
     e.preventDefault();
     seekFromPointer(e.clientX, e.currentTarget);
     const el = e.currentTarget;
@@ -454,9 +525,25 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
     window.addEventListener('pointerup', onUp);
   };
 
+  const handleDesktopScrubberPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isLiveTrack || !effectiveDuration || effectiveDuration <= 0 || isGuestRestricted) return;
+    e.preventDefault();
+    setIsScrubbingDesktop(true);
+    seekFromPointer(e.clientX, e.currentTarget);
+    const el = e.currentTarget;
+    const onMove = (ev: PointerEvent) => seekFromPointer(ev.clientX, el);
+    const onUp = () => {
+      setIsScrubbingDesktop(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
   const volumeFromPointer = (clientX: number, el: HTMLElement) => {
     const rect = el.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const ratio = clampSliderRatio(clientX, rect.left, rect.width);
     setVolume(ratio);
   };
 
@@ -478,6 +565,36 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+  };
+
+  const handleDesktopVolumePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsVolumeDraggingDesktop(true);
+    volumeFromPointer(e.clientX, e.currentTarget);
+    const el = e.currentTarget;
+    const onMove = (ev: PointerEvent) => volumeFromPointer(ev.clientX, el);
+    const onUp = () => {
+      setIsVolumeDraggingDesktop(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const handleDesktopShare = () => {
+    try {
+      navigator.clipboard.writeText(
+        window.location.origin + `/music?track=${encodeURIComponent(currentTrack.id)}`
+      );
+      setDesktopCopied(true);
+      window.setTimeout(() => {
+        setDesktopCopied(false);
+        setDesktopMoreOpen(false);
+      }, 900);
+    } catch {
+      setDesktopMoreOpen(false);
+    }
   };
 
   const handleMobileShare = () => {
@@ -629,13 +746,17 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                     : '0 24px 60px rgba(0,0,0,0.85)',
                 }}
               >
-                <img
-                  key={currentTrack.id}
-                  src={currentTrack.artwork}
-                  alt={currentTrack.title}
-                  className="w-full h-full object-cover"
+                <div
+                  className="w-full h-full"
                   style={{ animation: isPlaying ? 'artBreathe 7s ease-in-out infinite' : undefined }}
-                />
+                >
+                  <img
+                    key={currentTrack.id}
+                    src={currentTrack.artwork}
+                    alt={currentTrack.title}
+                    className={`w-full h-full object-cover ${letterboxedArt ? 'scale-[1.36]' : ''}`}
+                  />
+                </div>
               </div>
 
               <p className="text-[11px] text-white/55 text-center mt-2.5 truncate max-w-full px-2">
@@ -1195,47 +1316,88 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
       </div>
 
       {/* ========================================================================= */}
-      {/* DESKTOP (>= lg): TOP-LEFT CLOSE BUTTON + 2-COLUMN SPLIT VIEW              */}
+      {/* DESKTOP (>= lg): TOP CHROME + 2-COLUMN / FOCUS VIEW + BOTTOM FOOTER       */}
       {/* ========================================================================= */}
       <button
         type="button"
         onClick={handleClose}
-        className="hidden lg:flex absolute top-6 left-6 z-40 p-2 text-white/50 hover:text-white transition-colors cursor-pointer group"
-        title="Close fullscreen player"
+        className="hidden lg:flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 absolute top-5 left-6 z-40 text-white/65 hover:text-white transition-all cursor-pointer group"
+        title="Close fullscreen player (Esc)"
+        aria-label="Close fullscreen player"
       >
-        <X className="w-5 h-5 group-hover:scale-110 transition-transform" />
+        <X className="w-4 h-4 group-hover:scale-110 transition-transform" />
       </button>
 
-      <main className="hidden lg:grid relative z-20 flex-1 grid-cols-12 gap-14 px-20 pt-12 pb-12 min-h-0 overflow-hidden max-w-[1600px] mx-auto w-full">
-        
+      {/* Desktop Top-Right Listen Together HUD */}
+      <div className="hidden lg:flex items-center gap-2 absolute top-5 right-6 z-40">
+        {canGuestSyncPlay && autoplayBlocked && onUnlockAudio && (
+          <button
+            type="button"
+            onClick={onUnlockAudio}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-black text-xs font-semibold shadow-lg hover:bg-white/90 active:scale-95 transition-all cursor-pointer"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Sync Audio</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => openPartyModal()}
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border backdrop-blur-xl transition-all cursor-pointer ${
+            partyCode
+              ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200 hover:bg-emerald-500/25'
+              : 'bg-white/[0.06] border-white/10 text-white/65 hover:text-white hover:bg-white/[0.12]'
+          }`}
+          title={partyCode ? `Listen Together room ${partyCode}` : 'Start or join Listen Together'}
+        >
+          <span className={`w-1.5 h-1.5 rounded-full ${partyCode ? 'bg-emerald-400 animate-pulse' : 'bg-white/40'}`} />
+          <Users className="w-3.5 h-3.5" />
+          <span>{partyCode ? `Party · ${partyCode}` : 'Listen Together'}</span>
+        </button>
+      </div>
+
+      <main className="hidden lg:grid relative z-20 flex-1 grid-cols-12 items-center gap-8 xl:gap-14 px-10 xl:px-20 pt-14 pb-16 min-h-0 overflow-hidden max-w-[1600px] mx-auto w-full">
+
         {/* LEFT COLUMN: PLAYER HERO & CONTROLS STACK */}
-        <div className={`${immersiveTab === 'none' ? 'col-span-12' : 'col-span-5'} flex flex-col justify-center items-start w-full h-full max-w-[400px] mx-auto min-h-0`}>
-          
-          {/* Album Artwork with smooth rounded corners & subtle shadow */}
-          <div 
-            className="relative aspect-square w-full max-w-[320px] rounded-3xl overflow-hidden shrink-0 transition-shadow duration-700"
+        <div
+          className={`${
+            immersiveTab === 'none'
+              ? 'col-span-12 justify-self-center'
+              : 'col-span-5 justify-self-center'
+          } flex flex-col justify-center items-start min-h-0 max-w-full`}
+          style={{
+            width: immersiveTab === 'none' ? 'clamp(310px, 43vh, 410px)' : 'clamp(288px, 39vh, 360px)',
+          }}
+        >
+
+          {/* Album Artwork with unified width & 4:3 YouTube bar crop */}
+          <div
+            className="relative aspect-square w-full rounded-3xl overflow-hidden shrink-0 transition-shadow duration-700 ring-1 ring-white/10"
             style={{
               boxShadow: ambient
                 ? `0 24px 80px rgba(0,0,0,0.85), 0 0 90px ${ambient[0]}33`
                 : '0 24px 60px rgba(0,0,0,0.85)',
-              border: '1px solid rgba(255,255,255,0.06)',
               background: '#121316',
             }}
           >
-            <img 
-              key={currentTrack.id}
-              src={currentTrack.artwork} 
-              alt={currentTrack.title} 
-              className="w-full h-full object-cover animate-fade-in"
+            <div
+              className="w-full h-full"
               style={{ animation: isPlaying ? 'artBreathe 7s ease-in-out infinite' : undefined }}
-            />
+            >
+              <img
+                key={currentTrack.id}
+                src={currentTrack.artwork}
+                alt={currentTrack.title}
+                className={`w-full h-full object-cover animate-fade-in ${letterboxedArt ? 'scale-[1.36]' : ''}`}
+              />
+            </div>
           </div>
 
-          {/* Player controls & metadata stack */}
-          <div className="w-full mt-6 space-y-4">
-            
-            {/* Title Row with Explicit Badge + Star + More */}
-            <div className="flex items-center justify-between gap-3">
+          {/* Player controls & metadata stack (flush left/right with artwork) */}
+          <div className="w-full mt-5 space-y-3.5">
+
+            {/* Title Row with Explicit Badge + Star + Sleep Timer + More Popover */}
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0 flex-1">
                 <h1 className="text-white font-bold text-[19px] tracking-tight truncate">
                   {currentTrack.title}
@@ -1248,26 +1410,33 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
               </div>
 
               {/* Action Buttons: Star + Sleep Timer + More */}
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => toggleLike(currentTrack.id)}
                   className={`p-1.5 transition-colors cursor-pointer rounded-full hover:bg-white/10 ${
                     isLiked ? 'text-white' : 'text-white/50 hover:text-white'
                   }`}
-                  title={isLiked ? 'Favorite' : 'Add to Favorites'}
+                  title={isLiked ? 'Remove from Favorites' : 'Add to Favorites'}
+                  aria-label={isLiked ? 'Remove from Favorites' : 'Add to Favorites'}
                 >
                   <Star className={`w-4 h-4 ${isLiked ? 'fill-white text-white' : ''}`} />
                 </button>
+
                 {/* Sleep Timer */}
                 <div className="relative">
                   <button
                     type="button"
-                    onClick={() => setShowSleepMenu(prev => !prev)}
+                    onClick={() => {
+                      setDesktopMoreOpen(false);
+                      setShowSleepMenu(prev => !prev);
+                    }}
                     className={`p-1.5 transition-colors cursor-pointer rounded-full hover:bg-white/10 ${
                       sleepTimerMode !== 'off' ? 'text-white' : 'text-white/50 hover:text-white'
                     }`}
                     title={`Sleep Timer: ${sleepTimerLabel}`}
+                    aria-label={`Sleep Timer: ${sleepTimerLabel}`}
+                    aria-expanded={showSleepMenu}
                   >
                     <Moon className="w-4 h-4" />
                   </button>
@@ -1275,7 +1444,7 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                   {showSleepMenu && (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setShowSleepMenu(false)} />
-                      <div className="absolute right-0 top-full mt-2 w-48 bg-[#1e1e20]/95 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-2xl p-1.5 z-50 text-xs animate-in fade-in slide-in-from-top-1 duration-150">
+                      <div className="absolute right-0 bottom-full mb-2 w-48 bg-[#1c1c1e]/95 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-2xl p-1.5 z-50 text-xs animate-in fade-in slide-in-from-bottom-1 duration-150">
                         <div className="px-2.5 py-1.5 flex items-center justify-between text-white/50">
                           <span className="font-semibold uppercase tracking-wider text-[10px]">Sleep Timer</span>
                           <span>{sleepTimerLabel}</span>
@@ -1315,35 +1484,166 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setImmersiveTab(immersiveTab === 'lyrics' ? 'queue' : 'lyrics')}
-                  className="p-1.5 text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-colors cursor-pointer"
-                  title="More Options"
-                >
-                  <MoreHorizontal className="w-4 h-4" />
-                </button>
+                {/* Desktop More Options Popover */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSleepMenu(false);
+                      setDesktopMoreOpen(prev => !prev);
+                    }}
+                    className={`p-1.5 rounded-full transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/35 ${
+                      desktopMoreOpen ? 'text-white bg-white/15' : 'text-white/50 hover:text-white hover:bg-white/10'
+                    }`}
+                    title="More options"
+                    aria-label="More playback options"
+                    aria-expanded={desktopMoreOpen}
+                  >
+                    <MoreHorizontal className="w-4 h-4" />
+                  </button>
+
+                  {desktopMoreOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setDesktopMoreOpen(false)} />
+                      <div className="absolute right-0 bottom-full mb-2 w-60 bg-[#1c1c1e]/95 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-2xl p-1.5 z-50 text-xs animate-in fade-in slide-in-from-bottom-1 duration-150">
+                        {canEditQueue && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (partyCode && !isPartyHost) {
+                                  listenTogetherClient.sendQueueAdd(currentTrack, true);
+                                } else {
+                                  addToQueue(currentTrack, true);
+                                }
+                                setDesktopMoreOpen(false);
+                              }}
+                              className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-white/90 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5 text-white/65" />
+                              <span>Play Next</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (partyCode && !isPartyHost) {
+                                  listenTogetherClient.sendQueueAdd(currentTrack, false);
+                                } else {
+                                  addToQueue(currentTrack, false);
+                                }
+                                setDesktopMoreOpen(false);
+                              }}
+                              className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-white/90 cursor-pointer"
+                            >
+                              <ListPlus className="w-3.5 h-3.5 text-white/65" />
+                              <span>Add to Queue</span>
+                            </button>
+                            <div className="my-1 border-t border-white/10" />
+                          </>
+                        )}
+
+                        <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white/45">
+                          Audio Quality
+                        </div>
+                        <div className="grid grid-cols-3 gap-1 px-1.5 pb-1.5">
+                          {([
+                            { id: 'auto' as const, label: 'Auto' },
+                            { id: 'high' as const, label: 'High' },
+                            { id: 'lossless' as const, label: 'Lossless' },
+                          ]).map(q => (
+                            <button
+                              key={q.id}
+                              type="button"
+                              onClick={() => setAudioQuality(q.id)}
+                              className={`py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                                audioQuality === q.id
+                                  ? 'bg-white text-black font-semibold'
+                                  : 'bg-white/[0.06] text-white/70 hover:bg-white/[0.12] hover:text-white'
+                              }`}
+                            >
+                              {q.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="my-1 border-t border-white/10" />
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDesktopMoreOpen(false);
+                            openArtist();
+                          }}
+                          className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-white/90 cursor-pointer"
+                        >
+                          <User className="w-3.5 h-3.5 text-white/65" />
+                          <span>Go to Artist</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDesktopMoreOpen(false);
+                            openAlbum();
+                          }}
+                          className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-white/90 cursor-pointer"
+                        >
+                          <Compass className="w-3.5 h-3.5 text-white/65" />
+                          <span>Go to Album</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleDesktopShare}
+                          className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-white/90 cursor-pointer"
+                        >
+                          {desktopCopied
+                            ? <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            : <Share2 className="w-3.5 h-3.5 text-white/65" />}
+                          <span>{desktopCopied ? 'Link Copied' : 'Share Track'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDesktopMoreOpen(false);
+                            openPartyModal();
+                          }}
+                          className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center justify-between text-white/90 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Users className="w-3.5 h-3.5 text-white/65" />
+                            <span>Listen Together</span>
+                          </span>
+                          {partyCode && (
+                            <span className="text-[10px] font-mono text-emerald-300">{partyCode}</span>
+                          )}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Subtitle: Artist · Album — each navigates to its own page */}
-            <div className="flex items-center justify-center gap-1.5 text-[13px] sm:text-sm text-[#8e8e93] font-normal truncate -mt-2">
+            {/* Subtitle: Artist · Album — flush-left aligned with title & artwork */}
+            <div className="flex items-center justify-start gap-1.5 text-[14px] text-[#a1a1aa] font-normal min-w-0 -mt-2">
               <button
                 type="button"
                 onClick={openArtist}
                 title="Go to artist"
-                className="hover:text-white hover:underline transition-colors cursor-pointer truncate"
+                className="hover:text-white hover:underline transition-colors cursor-pointer truncate min-w-0 text-left"
               >
                 {resolvingNav === 'artist' ? 'Opening…' : currentTrack.artist}
               </button>
               {currentTrack.album && (
                 <>
-                  <span className="text-[#55555f]">·</span>
+                  <span className="text-[#55555f] shrink-0">·</span>
                   <button
                     type="button"
                     onClick={openAlbum}
                     title="Go to album"
-                    className="hover:text-white hover:underline transition-colors cursor-pointer truncate"
+                    className="hover:text-white hover:underline transition-colors cursor-pointer truncate min-w-0 text-left"
                   >
                     {resolvingNav === 'album' ? 'Opening…' : currentTrack.album}
                   </button>
@@ -1358,48 +1658,91 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                 || (audioQuality === 'lossless' ? 'Lossless' : audioQuality === 'high' ? 'High quality' : null);
               if (!label) return null;
               return (
-                <p className="text-[11px] font-medium text-white/55 tracking-wide -mt-1 truncate">
-                  {label}
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-white/55 tracking-wide -mt-1 truncate max-w-full">
+                  <svg viewBox="0 0 22 14" className="w-3.5 h-2.5 shrink-0 text-white/65" fill="none" aria-hidden="true">
+                    <path
+                      d="M2 8.5C4.5 3.5 6.5 3.5 9 8.5C11.5 13.5 13.5 13.5 16 8.5C17.5 5.5 19 4.5 20.5 6"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <span className="truncate">{label}</span>
                 </p>
               );
             })()}
 
-            {/* Scrubber Timeline */}
-            <div className="w-full pt-1">
-              <div className="relative group w-full flex items-center">
-                <input
-                  type="range"
-                  min={0}
-                  max={duration || 100}
-                  step={0.5}
-                  value={currentTime}
-                  disabled={isGuestRestricted}
-                  onChange={handleScrubberChange}
-                  className={`w-full h-1 bg-white/20 rounded-full appearance-none outline-none accent-white transition-all ${
-                    isGuestRestricted ? 'opacity-60 cursor-default' : 'cursor-pointer hover:h-1.5'
-                  }`}
-                />
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-[#8e8e93] font-mono mt-1.5 select-none">
-                <span>{formatTime(currentTime)}</span>
-                <span>{formatRemainingTime(remainingTime)}</span>
-              </div>
+            {/* Custom Pointer-Scrubbable Timeline */}
+            <div className="w-full pt-0.5">
+              {isLiveTrack ? (
+                <>
+                  <div className="w-full h-[5px] bg-red-500/35 rounded-full overflow-hidden">
+                    <div className="h-full w-full bg-red-500 rounded-full" />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-mono mt-1.5 select-none">
+                    <span className="inline-flex items-center gap-1.5 text-red-400 font-semibold uppercase tracking-wider">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
+                      Live
+                    </span>
+                    <span className="text-white/40">Streaming</span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div
+                    onPointerDown={handleDesktopScrubberPointerDown}
+                    role="slider"
+                    aria-label="Seek playback"
+                    aria-valuemin={0}
+                    aria-valuemax={Math.round(effectiveDuration || 100)}
+                    aria-valuenow={Math.round(currentTime)}
+                    tabIndex={isGuestRestricted ? -1 : 0}
+                    className={`relative w-full py-2 -my-2 group touch-none ${
+                      isGuestRestricted ? 'opacity-60 cursor-default' : 'cursor-pointer'
+                    }`}
+                  >
+                    <div
+                      className={`relative w-full bg-white/20 rounded-full transition-all duration-150 ${
+                        isScrubbingDesktop ? 'h-[7px]' : 'h-[5px] group-hover:h-[7px]'
+                      }`}
+                    >
+                      <div
+                        className="h-full bg-white/95 rounded-full transition-[width] duration-75"
+                        style={{ width: `${progressPercent}%` }}
+                      />
+                      {!isGuestRestricted && (
+                        <div
+                          className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white shadow-md transition-opacity duration-150 pointer-events-none ${
+                            isScrubbingDesktop ? 'opacity-100 scale-110' : 'opacity-0 group-hover:opacity-100'
+                          }`}
+                          style={{ left: `${progressPercent}%` }}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-[#8e8e93] font-mono tabular-nums mt-1.5 select-none">
+                    <span>{formatTime(currentTime)}</span>
+                    <span>{formatRemainingTime(remainingTime)}</span>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Apple Music Minimalist Transport Controls */}
-            <div className="w-full flex items-center justify-between px-2 pt-1 select-none">
+            <div className="w-full flex items-center justify-between pt-0.5 select-none">
               <button
                 type="button"
                 onClick={toggleShuffle}
                 disabled={!!partyCode && !isPartyHost}
-                className={`p-2 transition-colors ${
+                className={`p-2 rounded-full transition-colors ${
                   partyCode && !isPartyHost
                     ? 'text-white/20 cursor-not-allowed'
-                    : shuffle ? 'text-white cursor-pointer' : 'text-white/40 hover:text-white cursor-pointer'
+                    : shuffle ? 'text-white bg-white/10 cursor-pointer' : 'text-white/45 hover:text-white cursor-pointer'
                 }`}
-                title={partyCode && !isPartyHost ? 'Host manages shuffle' : 'Shuffle'}
+                title={partyCode && !isPartyHost ? 'Host manages shuffle' : `Shuffle: ${shuffle ? 'On' : 'Off'}`}
+                aria-label="Shuffle"
               >
-                <Shuffle className="w-3.5 h-3.5" />
+                <Shuffle className="w-4 h-4" />
               </button>
 
               <button
@@ -1411,7 +1754,8 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                     ? 'text-white/25 cursor-not-allowed'
                     : 'text-white hover:opacity-80 active:scale-95 cursor-pointer'
                 }`}
-                title={isGuestRestricted ? 'Host controls playback' : 'Previous Track'}
+                title={isGuestRestricted ? 'Host controls playback' : 'Previous Track (Shift+←)'}
+                aria-label="Previous Track"
               >
                 <SkipBack className="w-5 h-5 fill-current" />
               </button>
@@ -1420,7 +1764,7 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                 type="button"
                 onClick={handleTransportPlayPause}
                 disabled={isGuestRestricted && !canGuestSyncPlay}
-                className={`p-2 transition-transform ${
+                className={`p-2.5 transition-transform ${
                   isGuestRestricted && !canGuestSyncPlay
                     ? 'text-white/35 cursor-not-allowed'
                     : 'text-white hover:scale-105 active:scale-95 cursor-pointer'
@@ -1430,8 +1774,9 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                     ? 'Click to sync audio'
                     : isGuestRestricted
                       ? 'Host controls playback'
-                      : isPlaying ? 'Pause' : 'Play'
+                      : isPlaying ? 'Pause (Space)' : 'Play (Space)'
                 }
+                aria-label={isPlaying ? 'Pause' : 'Play'}
               >
                 {isPlaying ? (
                   <Pause className="w-7 h-7 fill-current" />
@@ -1449,7 +1794,8 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                     ? 'text-white/25 cursor-not-allowed'
                     : 'text-white hover:opacity-80 active:scale-95 cursor-pointer'
                 }`}
-                title={isGuestRestricted ? 'Host controls playback' : 'Next Track'}
+                title={isGuestRestricted ? 'Host controls playback' : 'Next Track (Shift+→)'}
+                aria-label="Next Track"
               >
                 <SkipForward className="w-5 h-5 fill-current" />
               </button>
@@ -1458,16 +1804,18 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                 type="button"
                 onClick={cycleRepeat}
                 disabled={!!partyCode && !isPartyHost}
-                className={`p-2 transition-colors relative ${
+                className={`p-2 rounded-full transition-colors ${
                   partyCode && !isPartyHost
                     ? 'text-white/20 cursor-not-allowed'
-                    : repeatMode !== 'off' ? 'text-white cursor-pointer' : 'text-white/40 hover:text-white cursor-pointer'
+                    : repeatMode !== 'off' ? 'text-white bg-white/10 cursor-pointer' : 'text-white/45 hover:text-white cursor-pointer'
                 }`}
                 title={partyCode && !isPartyHost ? 'Host manages repeat' : `Repeat: ${repeatMode}`}
+                aria-label={`Repeat: ${repeatMode}`}
               >
-                <Repeat className="w-3.5 h-3.5" />
-                {repeatMode === 'one' && (
-                  <span className="absolute top-1 right-1 text-[9px] font-bold">1</span>
+                {repeatMode === 'one' ? (
+                  <Repeat1 className="w-4 h-4" />
+                ) : (
+                  <Repeat className="w-4 h-4" />
                 )}
               </button>
 
@@ -1478,37 +1826,71 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                 className={`px-1.5 py-1 rounded-md text-[11px] font-bold font-mono transition-colors ${
                   partyCode && !isPartyHost
                     ? 'text-white/20 cursor-not-allowed'
-                    : playbackRate !== 1 ? 'text-white bg-white/10 cursor-pointer' : 'text-white/40 hover:text-white cursor-pointer'
+                    : playbackRate !== 1 ? 'text-white bg-white/15 cursor-pointer' : 'text-white/45 hover:text-white cursor-pointer'
                 }`}
                 title={partyCode && !isPartyHost ? 'Locked during Listen Together' : 'Playback speed'}
+                aria-label={`Playback speed ${speedLabel}`}
               >
                 {speedLabel}
               </button>
             </div>
 
-            {/* Volume Slider Bar */}
-            <div className="flex w-full items-center gap-2.5 pt-1">
+            {/* Custom Pointer-Scrubbable Volume Bar */}
+            <div
+              className="flex w-full items-center gap-2.5 pt-0.5"
+              onWheel={(e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.04 : -0.04;
+                setVolume(Math.max(0, Math.min(1, volume + delta)));
+              }}
+            >
               <button
                 type="button"
                 onClick={toggleMute}
-                className="p-1 text-white/50 hover:text-white transition-colors cursor-pointer"
-                title={isMuted ? 'Unmute' : 'Mute'}
+                className="p-1 text-white/50 hover:text-white transition-colors cursor-pointer shrink-0"
+                title={isMuted ? 'Unmute (M)' : 'Mute (M)'}
+                aria-label={isMuted ? 'Unmute' : 'Mute'}
               >
                 {isMuted || volume === 0 ? (
-                  <VolumeX className="w-3.5 h-3.5 text-white/50" />
+                  <VolumeX className="w-4 h-4 text-white/50" />
+                ) : volume < 0.5 ? (
+                  <Volume1 className="w-4 h-4" />
                 ) : (
-                  <Volume2 className="w-3.5 h-3.5" />
+                  <Volume2 className="w-4 h-4" />
                 )}
               </button>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={isMuted ? 0 : volume}
-                onChange={(e) => setVolume(parseFloat(e.target.value))}
-                className="w-full h-1 bg-white/20 rounded-full appearance-none cursor-pointer outline-none accent-white"
-              />
+
+              <div
+                onPointerDown={handleDesktopVolumePointerDown}
+                role="slider"
+                aria-label="Volume"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={displayVolumePercent}
+                tabIndex={0}
+                className="relative flex-1 py-2 -my-2 cursor-pointer group touch-none"
+              >
+                <div
+                  className={`relative w-full bg-white/20 rounded-full transition-all duration-150 ${
+                    isVolumeDraggingDesktop ? 'h-[6px]' : 'h-[4px] group-hover:h-[6px]'
+                  }`}
+                >
+                  <div
+                    className="h-full bg-white/90 rounded-full transition-[width] duration-75"
+                    style={{ width: `${displayVolumePercent}%` }}
+                  />
+                  <div
+                    className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white shadow transition-opacity duration-150 pointer-events-none ${
+                      isVolumeDraggingDesktop ? 'opacity-100 scale-110' : 'opacity-0 group-hover:opacity-100'
+                    }`}
+                    style={{ left: `${displayVolumePercent}%` }}
+                  />
+                </div>
+              </div>
+
+              <span className="text-[10px] font-mono tabular-nums text-white/40 w-7 text-right shrink-0 select-none">
+                {displayVolumePercent}%
+              </span>
             </div>
 
           </div>
@@ -1518,14 +1900,14 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
         {/* RIGHT COLUMN: CRISP SYNCHRONIZED LYRICS OR UP-NEXT QUEUE */}
         <div className={immersiveTab === 'none'
           ? 'hidden'
-          : 'col-span-7 flex flex-col h-full min-h-0 overflow-hidden pl-12 pt-0'
+          : 'col-span-7 flex flex-col h-full min-h-0 overflow-hidden pl-4 xl:pl-12 pt-0'
         }>
-          
+
           {/* VIEW A: LYRICS */}
           {immersiveTab === 'lyrics' && (
-            <div 
+            <div
               ref={lyricsContainerRef}
-              className="flex-1 overflow-y-auto overscroll-contain pr-4 am-scrollbar py-24 select-none"
+              className="flex-1 overflow-y-auto overscroll-contain pr-4 am-scrollbar py-20 select-none"
               style={{ maskImage: 'linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)' }}
             >
               {isLoadingLyrics ? (
@@ -1534,7 +1916,7 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                   <p className="text-sm font-medium">Loading synchronized lyrics...</p>
                 </div>
               ) : activeLyrics?.synced && activeLyrics.synced.length > 0 ? (
-                <div className="space-y-10 py-20">
+                <div className="space-y-8 xl:space-y-10 py-16">
                   {activeLyrics.synced.map((line, idx) => {
                     const isActive = idx === activeLineIdx;
 
@@ -1543,12 +1925,13 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                         key={`${line.time}-${idx}`}
                         ref={isActive ? activeLineRef : null}
                         onClick={() => emitPartySeek(line.time)}
-                        className={`transition-all duration-300 rounded-xl px-2 py-1.5 leading-snug tracking-tight select-none ${
-                          canControlPlayback ? 'cursor-pointer' : 'cursor-default'
+                        title={canControlPlayback ? 'Jump to this line' : undefined}
+                        className={`transition-all duration-300 rounded-xl px-3 py-1.5 leading-snug tracking-tight select-none ${
+                          canControlPlayback ? 'cursor-pointer hover:bg-white/[0.04]' : 'cursor-default'
                         } ${
                           isActive
-                            ? 'text-white font-extrabold text-[44px] scale-[1.01] origin-left blur-none'
-                            : 'text-white/20 hover:text-white/60 font-bold text-[34px] blur-[0.4px]'
+                            ? 'text-white font-extrabold text-[34px] xl:text-[44px] scale-[1.01] origin-left'
+                            : 'text-white/28 hover:text-white/75 font-bold text-[28px] xl:text-[34px]'
                         }`}
                       >
                         {line.text}
@@ -1557,7 +1940,7 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                   })}
                 </div>
               ) : activeLyrics?.plain ? (
-                <div className="whitespace-pre-line text-3xl font-bold leading-relaxed text-white/80 py-12 px-2">
+                <div className="whitespace-pre-line text-2xl xl:text-3xl font-bold leading-relaxed text-white/80 py-10 px-2">
                   {activeLyrics.plain}
                 </div>
               ) : (
@@ -1574,20 +1957,47 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
 
           {/* VIEW B: UP NEXT QUEUE */}
           {immersiveTab === 'queue' && (
-            <div className="flex-1 flex flex-col h-full overflow-hidden max-w-xl mx-auto w-full py-6">
-              <div className="flex items-center justify-between pb-4 border-b border-white/10 shrink-0">
-                <h3 className="text-2xl font-bold text-white tracking-tight">
-                  Up next
-                </h3>
-                {upNextTracks.length > 0 && (!partyCode || isPartyHost) && (
-                  <button
-                    type="button"
-                    onClick={clearQueue}
-                    className="text-sm font-semibold text-[#ff453a] hover:text-[#ff6961] transition-colors cursor-pointer"
-                  >
-                    Clear
-                  </button>
-                )}
+            <div className="flex-1 flex flex-col h-full overflow-hidden max-w-xl mx-auto w-full py-4">
+              <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/10 shrink-0">
+                <div className="min-w-0">
+                  <h3 className="text-2xl font-bold text-white tracking-tight">
+                    Up next
+                  </h3>
+                  <p className="text-xs text-[#8e8e93] mt-0.5 truncate">
+                    {upNextTracks.length > 0
+                      ? `${upNextTracks.length} ${upNextTracks.length === 1 ? 'song' : 'songs'}${upNextDurationLabel ? ` · ${upNextDurationLabel}` : ''}`
+                      : autoplayRadio ? 'Autoplay radio active' : 'Queue finished after this song'}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {(!partyCode || isPartyHost) && (
+                    <button
+                      type="button"
+                      onClick={() => setAutoplayRadio(!autoplayRadio)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                        autoplayRadio
+                          ? 'bg-white/15 border-white/25 text-white'
+                          : 'bg-white/[0.04] border-white/10 text-white/50 hover:text-white'
+                      }`}
+                      title="Autoplay similar songs when queue ends"
+                      aria-pressed={autoplayRadio}
+                    >
+                      <InfinityIcon className="w-3.5 h-3.5" />
+                      <span>Autoplay</span>
+                    </button>
+                  )}
+
+                  {upNextTracks.length > 0 && (!partyCode || isPartyHost) && (
+                    <button
+                      type="button"
+                      onClick={clearQueue}
+                      className="px-2.5 py-1.5 rounded-full text-xs font-semibold text-[#ff453a] hover:text-[#ff6961] hover:bg-[#ff453a]/10 transition-colors cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="flex-1 overflow-y-auto overscroll-contain am-scrollbar py-3 space-y-1">
@@ -1607,15 +2017,15 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                             playTrack(track, queue);
                           }
                         }}
-                        className={`group flex items-center justify-between p-2.5 rounded-xl hover:bg-white/5 transition-colors select-none ${
+                        className={`group flex items-center justify-between p-2.5 rounded-xl hover:bg-white/[0.07] transition-colors select-none ${
                           canControlPlayback ? 'cursor-pointer' : 'cursor-default'
                         }`}
                       >
                         <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                          <img 
-                            src={track.artwork} 
-                            alt="" 
-                            className="w-11 h-11 rounded-[8px] object-cover bg-[#1a1a1a] shrink-0" 
+                          <img
+                            src={track.artwork}
+                            alt=""
+                            className="w-11 h-11 rounded-[8px] object-cover bg-[#1a1a1a] shrink-0 ring-1 ring-white/10"
                           />
 
                           <div className="min-w-0 flex-1 text-left">
@@ -1629,8 +2039,8 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-4 shrink-0 pl-3">
-                          <span className="text-xs font-mono text-[#8e8e93]">
+                        <div className="flex items-center gap-3 shrink-0 pl-3">
+                          <span className="text-xs font-mono tabular-nums text-[#8e8e93]">
                             {formatTime(track.duration)}
                           </span>
                           {canEditQueue && (
@@ -1644,8 +2054,9 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                                   removeFromQueue(actualQueueIndex);
                                 }
                               }}
-                              className="p-1.5 -m-1 text-white/50 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                              className="p-1.5 -m-1 text-white/40 hover:text-white opacity-40 group-hover:opacity-100 transition-opacity cursor-pointer"
                               title="Remove from queue"
+                              aria-label={`Remove ${track.title} from queue`}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -1659,7 +2070,9 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                     <ListMusic className="w-10 h-10 mx-auto text-white/20" />
                     <p className="text-base font-semibold text-white">Queue is Empty</p>
                     <p className="text-xs text-[#8e8e93]">
-                      Add songs to play next from any album or playlist.
+                      {autoplayRadio
+                        ? 'Similar songs will play automatically when this track ends.'
+                        : 'Add songs to play next from any album or playlist.'}
                     </p>
                   </div>
                 )}
@@ -1672,16 +2085,17 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
       </main>
 
       {/* DESKTOP BOTTOM-RIGHT CONTROLS: Lyrics bubble icon, Queue toggle, Fullscreen */}
-      <footer className="hidden lg:flex absolute bottom-6 right-6 z-40 items-center justify-center gap-2 shrink-0">
+      <footer className="hidden lg:flex absolute bottom-5 right-6 z-40 items-center justify-center gap-1.5 shrink-0">
         <button
           type="button"
           onClick={() => setImmersiveTab(immersiveTab === 'lyrics' ? 'none' : 'lyrics')}
           className={`p-2.5 rounded-xl transition-all cursor-pointer ${
             immersiveTab === 'lyrics'
               ? 'text-white bg-white/15'
-              : 'text-white/40 hover:text-white hover:bg-white/5'
+              : 'text-white/45 hover:text-white hover:bg-white/[0.07]'
           }`}
-          title="Lyrics — tap again to focus player"
+          title="Lyrics (L) — click again for Focus Mode"
+          aria-label="Toggle Lyrics"
         >
           <MessageSquareQuote className="w-5 h-5" />
         </button>
@@ -1692,9 +2106,10 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
           className={`p-2.5 rounded-xl transition-all cursor-pointer ${
             immersiveTab === 'queue'
               ? 'text-white bg-white/15'
-              : 'text-white/40 hover:text-white hover:bg-white/5'
+              : 'text-white/45 hover:text-white hover:bg-white/[0.07]'
           }`}
-          title="Up Next — tap again to focus player"
+          title="Up Next (Q) — click again for Focus Mode"
+          aria-label="Toggle Up Next queue"
         >
           <ListMusic className="w-5 h-5" />
         </button>
@@ -1702,8 +2117,9 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
         <button
           type="button"
           onClick={toggleNativeFullscreen}
-          className="p-2.5 rounded-xl text-white/40 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
-          title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+          className="p-2.5 rounded-xl text-white/45 hover:text-white hover:bg-white/[0.07] transition-colors cursor-pointer"
+          title={isFullscreen ? 'Exit Fullscreen (F)' : 'Enter Fullscreen (F)'}
+          aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
         >
           {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
         </button>
