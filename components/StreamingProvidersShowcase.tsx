@@ -189,7 +189,7 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                 className={`w-14 h-14 rounded-2xl flex items-center justify-center p-2.5 transition-all duration-200 ${
                   isSelected
                     ? 'bg-zinc-900 scale-105'
-                    : 'border border-[var(--border-subtle)] hover:border-white/30 bg-[var(--bg-card)] opacity-75 hover:opacity-100 hover:-translate-y-0.5'
+                    : 'border border-[var(--border-subtle)] hover:border-white/30 bg-zinc-950/90 opacity-80 hover:opacity-100 hover:-translate-y-0.5'
                 }`}
                 style={isSelected ? {
                   border: `2px solid ${prov.brandColor}`,
@@ -199,6 +199,7 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                 <img
                   src={`https://image.tmdb.org/t/p/original${prov.logoPath}`}
                   alt={prov.name}
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-contain rounded-lg pointer-events-none"
                   loading="lazy"
                 />
@@ -346,6 +347,7 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                       <img
                         src={backdropUrl}
                         alt={title}
+                        referrerPolicy="no-referrer"
                         className="w-full h-full object-cover object-center group-hover/card:scale-105 transition-transform duration-500"
                         loading="lazy"
                       />
@@ -358,7 +360,7 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                     <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15 pointer-events-none" />
 
                     {rating && (
-                      <div className="absolute top-2.5 right-2.5 bg-black/70 backdrop-blur-md px-2 py-0.5 rounded-md text-[11px] font-semibold text-amber-400 flex items-center gap-1 font-mono tabular-nums border border-white/10">
+                      <div className="absolute top-2.5 right-2.5 bg-black/75 backdrop-blur-md px-2 py-0.5 rounded-md text-[11px] font-semibold text-amber-400 flex items-center gap-1 font-mono tabular-nums border border-white/10">
                         <Star className="w-3 h-3 fill-amber-400" />
                         <span>{rating}</span>
                       </div>
@@ -385,15 +387,6 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">{year}</span>
-                        </>
-                      )}
-                      {rating && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-1 text-amber-400 font-medium font-mono tabular-nums">
-                            <Star className="w-3 h-3 fill-amber-400" />
-                            <span>{rating}</span>
-                          </span>
                         </>
                       )}
                     </div>

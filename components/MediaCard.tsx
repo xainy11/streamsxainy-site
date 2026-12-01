@@ -111,6 +111,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
           alt={title}
           width={185}
           height={278}
+          referrerPolicy="no-referrer"
           className={`w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06] ${
             isImageLoaded ? 'opacity-100' : 'opacity-0'
           }`}
@@ -143,7 +144,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
             className={`absolute top-2 left-2 p-1.5 rounded-xl backdrop-blur-xl border border-white/15 transition-opacity duration-150 ${
               inWatchlist
                 ? 'bg-[rgb(var(--primary-color))] text-white opacity-100'
-                : 'bg-black/55 text-white/85 hover:text-white hover:bg-black/80 opacity-0 group-hover:opacity-100'
+                : 'bg-black/60 text-white/90 hover:text-white hover:bg-black/85 opacity-85 sm:opacity-0 sm:group-hover:opacity-100'
             }`}
           >
             {inWatchlist ? <Check className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
@@ -152,7 +153,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
 
         {/* Rating Readout */}
         {typeof item.vote_average === 'number' && item.vote_average > 0 && (
-          <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-md px-1.5 py-0.5 rounded text-[11px] font-medium text-amber-400 flex items-center gap-1 font-mono tabular-nums z-10">
+          <div className="absolute top-2 right-2 bg-black/75 backdrop-blur-md px-1.5 py-0.5 rounded-md text-[11px] font-medium text-amber-400 flex items-center gap-1 font-mono tabular-nums z-10 border border-white/10">
             <Star className="w-3 h-3 fill-amber-400" />
             <span>{item.vote_average.toFixed(1)}</span>
           </div>

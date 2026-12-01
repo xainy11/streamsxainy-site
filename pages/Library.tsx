@@ -108,7 +108,7 @@ export const Library: React.FC<LibraryProps> = ({ onSelect }) => {
         </div>
 
         {/* Tab Controls Bar */}
-        <div className="flex items-center gap-1 bg-[var(--bg-card)] p-1.5 rounded-xl border border-[var(--border-subtle)] shadow-lg overflow-x-auto max-w-full">
+        <div className="flex items-center gap-1 apple-glass-pill p-1.5 rounded-xl overflow-x-auto max-w-full tabular-nums">
           <button 
             onClick={() => setActiveTab('all')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${

@@ -186,18 +186,18 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
       {query && (
         <div className="mb-8 border-b border-[var(--border-subtle)] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-main)] flex items-center gap-2">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text-main)] flex items-center gap-2 tracking-tight">
               <span>Results for</span>
               <span className="text-[rgb(var(--primary-color))] truncate max-w-sm sm:max-w-md">"{query}"</span>
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1 tabular-nums">
               Found {combinedAll.length} titles across movies, series, and AniList anime.
             </p>
           </div>
 
           {/* Filter Tabs */}
           {combinedAll.length > 0 && (
-            <div className="flex items-center gap-1.5 bg-[var(--bg-card)] p-1 rounded-xl border border-[var(--border-subtle)] text-xs font-semibold self-start sm:self-auto overflow-x-auto">
+            <div className="flex items-center gap-1.5 apple-glass-pill p-1 rounded-xl text-xs font-semibold self-start sm:self-auto overflow-x-auto tabular-nums">
               <button
                 onClick={() => setActiveTab('all')}
                 className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
@@ -339,9 +339,9 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
           <div className="w-16 h-16 rounded-2xl bg-[rgba(var(--primary-color),0.14)] border border-[rgba(var(--primary-color),0.3)] text-[rgb(var(--primary-color))] flex items-center justify-center mb-4">
             <SearchIcon className="w-8 h-8" />
           </div>
-          <h2 className="text-xl font-bold text-[var(--text-main)] mb-2">Search the Infinite Library</h2>
+          <h2 className="font-display text-xl font-bold text-[var(--text-main)] mb-2">Search the Catalog</h2>
           <p className="text-sm text-[var(--text-muted)] max-w-sm">
-            Search across movies, television series, and high-accuracy AniList anime database.
+            Search across movies, television series, anime, and Xainy Music tracks.
           </p>
         </div>
       )}

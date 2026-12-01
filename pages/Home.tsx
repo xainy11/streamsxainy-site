@@ -1,35 +1,48 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { 
-  getTrending, 
+import {
+  getTrending,
   getTrendingWeek,
-  getPopularMovies, 
-  getPopularTV, 
-  getTopRatedMovies, 
+  getPopularMovies,
+  getPopularTV,
+  getTopRatedMovies,
   getTopRatedTV,
   getNowPlayingMovies,
   getUpcomingMovies,
-  getVideos
+  getVideos,
 } from '../services/tmdb';
-import { 
-  getProgress, 
-  removeFromWatchlist, 
-  addToWatchlist, 
-  isInWatchlist, 
+import {
+  getProgress,
+  removeFromWatchlist,
+  addToWatchlist,
+  isInWatchlist,
   saveProgress,
-  removeFromProgress 
+  removeFromProgress,
 } from '../services/storage';
+import {
+  resolveMediaImageUrl,
+  formatPlaybackClock,
+  computeWatchProgressPercent,
+  formatHeroMetadataParts,
+  curateHeroSlides,
+} from '../services/homeHelpers';
 import { TMDBResult, MediaType, ContinueWatchingItem } from '../types';
 import { MediaCard } from '../components/MediaCard';
 import { StreamingProvidersShowcase } from '../components/StreamingProvidersShowcase';
-import { TMDB_BACKDROP_W1280, TMDB_BACKDROP_W780, TMDB_BACKDROP_W300, TMDB_POSTER_BASE, BACKDROP_FALLBACK_SVG } from '../constants';
-import { 
-  Play, Info, Star, ChevronLeft, ChevronRight, 
-  Plus, Check, Youtube, X, Film, Tv, 
+import {
+  TMDB_BACKDROP_W1280,
+  TMDB_BACKDROP_W780,
+  TMDB_BACKDROP_W300,
+  BACKDROP_FALLBACK_SVG,
+} from '../constants';
+import {
+  Play, Info, Star, ChevronLeft, ChevronRight,
+  Plus, Check, Youtube, X, Film, Tv,
   CheckCircle2, ArrowRight, Pause, Flame, Rocket,
   Clapperboard, Smile, Ghost, ShieldAlert, Globe,
-  LayoutGrid, TrendingUp, Award, Ticket, Clock, Trophy
+  LayoutGrid, Award, Ticket, Trophy, Radio,
+  Sparkles, Music2,
 } from 'lucide-react';
 import { RowSkeleton, Skeleton } from '../components/Skeleton';
 import { Reveal } from '../components/Reveal';
@@ -65,34 +78,60 @@ const TMDB_GENRE_MAP: Record<number, string> = {
   10765: 'Sci-Fi & Fantasy',
   10766: 'Soap',
   10767: 'Talk',
-  10768: 'War & Politics'
+  10768: 'War & Politics',
 };
 
 const POPULAR_GENRE_HUBS = [
-  { id: 28, name: 'Action', sub: 'High stakes', icon: Flame, gradient: 'from-orange-600/85 via-red-600/80 to-rose-900/90', glow: 'group-hover:shadow-orange-500/25' },
-  { id: 878, name: 'Sci-Fi & Fantasy', sub: 'New worlds', icon: Rocket, gradient: 'from-cyan-500/80 via-blue-600/85 to-indigo-900/90', glow: 'group-hover:shadow-cyan-500/25' },
-  { id: 18, name: 'Drama', sub: 'Character driven', icon: Clapperboard, gradient: 'from-amber-500/80 via-amber-700/85 to-stone-900/95', glow: 'group-hover:shadow-amber-500/25' },
-  { id: 35, name: 'Comedy', sub: 'Feel-good hits', icon: Smile, gradient: 'from-yellow-500/80 via-orange-500/80 to-rose-900/90', glow: 'group-hover:shadow-yellow-500/25' },
-  { id: 27, name: 'Horror', sub: 'Late-night chills', icon: Ghost, gradient: 'from-rose-700/85 via-red-900/90 to-zinc-950', glow: 'group-hover:shadow-red-600/30' },
-  { id: 53, name: 'Crime & Thriller', sub: 'Edge of seat', icon: ShieldAlert, gradient: 'from-emerald-500/80 via-teal-700/85 to-slate-900/95', glow: 'group-hover:shadow-emerald-500/25' },
-  { id: 16, name: 'Animation', sub: 'Worlds in motion', icon: Film, gradient: 'from-violet-500/85 via-purple-700/85 to-indigo-950', glow: 'group-hover:shadow-violet-500/25' },
-  { id: 99, name: 'Documentary', sub: 'True stories', icon: Globe, gradient: 'from-sky-500/80 via-blue-700/85 to-slate-900/95', glow: 'group-hover:shadow-sky-500/25' },
+  { id: 28, name: 'Action', sub: 'High-octane Cinema', icon: Flame, iconClass: 'text-orange-400 bg-orange-500/12 border-orange-500/25' },
+  { id: 878, name: 'Sci-Fi & Fantasy', sub: 'Worlds Beyond', icon: Rocket, iconClass: 'text-sky-400 bg-sky-500/12 border-sky-500/25' },
+  { id: 18, name: 'Drama', sub: 'Character Studies', icon: Clapperboard, iconClass: 'text-amber-400 bg-amber-500/12 border-amber-500/25' },
+  { id: 35, name: 'Comedy', sub: 'Feel-Good Picks', icon: Smile, iconClass: 'text-yellow-400 bg-yellow-500/12 border-yellow-500/25' },
+  { id: 27, name: 'Horror', sub: 'Midnight Chills', icon: Ghost, iconClass: 'text-rose-400 bg-rose-500/12 border-rose-500/25' },
+  { id: 53, name: 'Crime & Thriller', sub: 'Edge of Seat', icon: ShieldAlert, iconClass: 'text-emerald-400 bg-emerald-500/12 border-emerald-500/25' },
+  { id: 16, name: 'Animation', sub: 'Worlds in Motion', icon: Film, iconClass: 'text-purple-400 bg-purple-500/15 border-purple-500/30' },
+  { id: 99, name: 'Documentary', sub: 'True Stories', icon: Globe, iconClass: 'text-blue-400 bg-blue-500/12 border-blue-500/25' },
 ];
 
-// Interactive Horizontal Row with Desktop Left/Right Chevron Controls & Optional View All Link
-const InteractiveRow = React.memo(({ 
-  title, 
-  items, 
-  icon: Icon,
+const PLATFORM_PILLARS = [
+  {
+    path: '/sports',
+    title: 'Live Sports',
+    subtitle: 'Match fixtures, real-time scores & multi-view',
+    icon: Trophy,
+  },
+  {
+    path: '/livetv',
+    title: 'Live TV',
+    subtitle: 'Broadcast channels & program guide',
+    icon: Radio,
+  },
+  {
+    path: '/anime',
+    title: 'Anime',
+    subtitle: 'Seasonal simulcasts & studio collections',
+    icon: Sparkles,
+  },
+  {
+    path: '/music',
+    title: 'Xainy Music',
+    subtitle: 'Hi-res playback, lyrics & Listen Together',
+    icon: Music2,
+  },
+];
+
+// Interactive Horizontal Row with Desktop Left/Right Chevron Controls & Clean Header
+const InteractiveRow = React.memo(({
+  title,
+  eyebrow,
+  items,
   viewAllLink,
-  onSelect 
-}: { 
-  title: string; 
-  items: TMDBResult[]; 
-  icon?: React.ElementType; 
-  badge?: string;
+  onSelect,
+}: {
+  title: string;
+  eyebrow?: string;
+  items: TMDBResult[];
   viewAllLink?: string;
-  onSelect: (item: TMDBResult) => void; 
+  onSelect: (item: TMDBResult) => void;
 }) => {
   const navigate = useNavigate();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -112,7 +151,7 @@ const InteractiveRow = React.memo(({
       const offset = scrollRef.current.clientWidth * 0.75;
       scrollRef.current.scrollBy({
         left: direction === 'left' ? -offset : offset,
-        behavior: 'smooth'
+        behavior: 'smooth',
       });
     }
   };
@@ -121,23 +160,22 @@ const InteractiveRow = React.memo(({
 
   return (
     <Reveal className="mb-12 relative group/row cv-row">
-      <div className="flex items-center justify-between mb-4 px-4 sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <span className="w-1 h-5 rounded-full bg-[rgb(var(--primary-color))] shrink-0" />
-          {Icon && (
-            <div className="w-8 h-8 rounded-lg bg-[rgba(var(--primary-color),0.14)] border border-[rgba(var(--primary-color),0.3)] flex items-center justify-center text-[rgb(var(--primary-color))] shrink-0">
-              <Icon className="w-4 h-4" />
-            </div>
+      <div className="flex items-end justify-between mb-4 px-4 sm:px-6">
+        <div className="min-w-0">
+          {eyebrow && (
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block mb-0.5">
+              {eyebrow}
+            </span>
           )}
           <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
             {title}
           </h2>
         </div>
 
-        {/* Right Controls: View All + Desktop Arrow Controls */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
           {viewAllLink && (
             <button
+              type="button"
               onClick={() => navigate(viewAllLink)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
             >
@@ -148,6 +186,7 @@ const InteractiveRow = React.memo(({
 
           <div className="hidden sm:flex items-center gap-1.5 opacity-0 group-hover/row:opacity-100 transition-opacity">
             <button
+              type="button"
               onClick={() => scroll('left')}
               disabled={!canScrollLeft}
               aria-label="Scroll left"
@@ -156,6 +195,7 @@ const InteractiveRow = React.memo(({
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={() => scroll('right')}
               disabled={!canScrollRight}
               aria-label="Scroll right"
@@ -167,14 +207,13 @@ const InteractiveRow = React.memo(({
         </div>
       </div>
 
-      {/* Row Scroll Container */}
       <div
         ref={scrollRef}
         onScroll={checkScroll}
         className="flex overflow-x-auto overflow-y-hidden overscroll-x-contain space-x-4 px-4 sm:px-6 pb-4 custom-scrollbar scroll-smooth snap-x snap-proximity"
       >
-        {items.map(item => (
-          <div key={item.id} className="snap-start shrink-0">
+        {items.map((item) => (
+          <div key={`${item.media_type || 'media'}-${item.id}`} className="snap-start shrink-0">
             <MediaCard item={item} onClick={onSelect} />
           </div>
         ))}
@@ -184,20 +223,39 @@ const InteractiveRow = React.memo(({
   );
 });
 
-// Editorial Top 10 Showcase with clean photography and crisp tabular index below frame
-const Top10Showcase = React.memo(({ 
-  allTop, 
-  moviesTop, 
-  seriesTop, 
-  onSelect 
-}: { 
-  allTop: TMDBResult[]; 
-  moviesTop: TMDBResult[]; 
-  seriesTop: TMDBResult[]; 
-  onSelect: (item: TMDBResult) => void; 
+// Clean single-contour geometric vector numerals (0–9 on 140px grid) — zero overlapping font seams
+const RANK_DIGIT_PATHS: Record<string, string> = {
+  '0': 'M 49 6 C 78 6 91 26 91 70 C 91 114 78 134 49 134 C 20 134 7 114 7 70 C 7 26 20 6 49 6 Z M 49 30 C 35 30 32 42 32 70 C 32 98 35 110 49 110 C 63 110 66 98 66 70 C 66 42 63 30 49 30 Z',
+  '1': 'M 36 6 L 60 6 L 60 134 L 34 134 L 34 34 L 10 45 L 10 21 Z',
+  '2': 'M 10 44 C 11 19 27 6 49 6 C 72 6 86 20 86 42 C 86 59 77 72 56 92 L 38 110 L 88 110 L 88 134 L 8 134 L 8 114 L 42 79 C 56 64 60 55 60 44 C 60 34 54 29 47 29 C 39 29 34 35 33 46 Z',
+  '3': 'M 32 95 C 34 106 40 111 47 111 C 57 111 63 105 63 95 C 63 85 57 79 44 79 L 37 79 L 37 58 L 44 58 C 55 58 60 52 60 42 C 60 34 55 29 47 29 C 40 29 35 34 33 43 L 10 39 C 13 18 27 6 49 6 C 71 6 84 19 84 38 C 84 52 77 61 65 66 C 79 71 88 82 88 97 C 88 120 71 134 48 134 C 24 134 10 120 8 98 Z',
+  '4': 'M 50 6 L 76 6 L 76 84 L 92 84 L 92 106 L 76 106 L 76 134 L 52 134 L 52 106 L 8 106 L 8 84 Z M 52 36 L 28 84 L 52 84 Z',
+  '5': 'M 18 6 L 82 6 L 82 29 L 37 29 L 34 53 C 39 51 44 50 50 50 C 73 50 88 66 88 91 C 88 118 71 134 46 134 C 23 134 10 120 8 100 L 32 95 C 34 106 39 111 47 111 C 57 111 63 103 63 91 C 63 79 56 72 45 72 C 37 72 32 74 28 77 L 11 71 Z',
+  '6': 'M 50 6 L 78 6 L 37 55 C 41 53 46 52 51 52 C 74 52 89 67 89 92 C 89 117 75 134 49 134 C 25 134 8 119 8 92 C 8 66 22 40 50 6 Z M 49 74 C 38 74 32 81 32 93 C 32 105 38 112 49 112 C 60 112 66 105 66 93 C 66 81 60 74 49 74 Z',
+  '7': 'M 8 6 L 84 6 L 84 28 L 44 134 L 16 134 L 54 30 L 8 30 Z',
+  '8': 'M 48 6 C 72 6 84 19 84 38 C 84 51 78 60 67 65 C 80 71 90 82 90 98 C 90 120 73 134 48 134 C 23 134 6 120 6 98 C 6 82 16 71 29 65 C 18 60 12 51 12 38 C 12 19 24 6 48 6 Z M 48 26 C 38 26 33 32 33 41 C 33 50 38 56 48 56 C 58 56 63 50 63 41 C 63 32 58 26 48 26 Z M 48 76 C 36 76 29 83 29 94 C 29 105 36 112 48 112 C 60 112 67 105 67 94 C 67 83 60 76 48 76 Z',
+  '9': 'M 18 134 L 46 134 C 74 100 88 74 88 48 C 88 21 71 6 47 6 C 22 6 7 23 7 48 C 7 73 23 88 45 88 C 51 88 56 86 59 85 Z M 47 28 C 36 28 30 35 30 47 C 30 59 36 66 47 66 C 58 66 64 59 64 47 C 64 35 58 28 47 28 Z',
+};
+
+// StreamHub-styled Netflix Top 10 Showcase: oversized sculptural purple-rimmed obsidian SVG numerals overlapping crisp poster cards
+const Top10Showcase = React.memo(({
+  allTop,
+  moviesTop,
+  seriesTop,
+  onSelect,
+}: {
+  allTop: TMDBResult[];
+  moviesTop: TMDBResult[];
+  seriesTop: TMDBResult[];
+  onSelect: (item: TMDBResult) => void;
 }) => {
   const [activeTab, setActiveTab] = useState<'all' | 'movies' | 'series'>('all');
   const scrollRef = useRef<HTMLDivElement>(null);
+  const svgBaseId = React.useId().replace(/:/g, '');
+
+  const fillGradId = `${svgBaseId}-rank-fill`;
+  const strokeGradId = `${svgBaseId}-rank-stroke`;
+  const hoverStrokeGradId = `${svgBaseId}-rank-stroke-hover`;
 
   const displayItems = useMemo(() => {
     if (activeTab === 'movies') return moviesTop.slice(0, 10);
@@ -208,41 +266,57 @@ const Top10Showcase = React.memo(({
   const scroll = (direction: 'left' | 'right') => {
     if (scrollRef.current) {
       scrollRef.current.scrollBy({
-        left: direction === 'left' ? -380 : 380,
-        behavior: 'smooth'
+        left: direction === 'left' ? -420 : 420,
+        behavior: 'smooth',
       });
     }
   };
 
   return (
     <Reveal className="mb-12 relative group/top10 z-10 cv-row">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5 px-4 sm:px-6">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] to-violet-700 ring-1 ring-inset ring-white/25 flex items-center justify-center text-white shadow-lg shadow-[rgb(var(--primary-color))]/30 shrink-0">
-            <Trophy className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block">
-              Daily Charts
-            </span>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-tight">
-              Top 10 Today
-            </h2>
-          </div>
+      {/* Shared SVG gradient definitions for sculptural StreamHub numerals (dark & light theme reactive) */}
+      <svg aria-hidden="true" className="absolute w-0 h-0 overflow-hidden pointer-events-none">
+        <defs>
+          <linearGradient id={fillGradId} x1="0%" y1="0%" x2="80%" y2="100%">
+            <stop offset="0%" stopColor="rgb(var(--primary-color))" stopOpacity="0.28" />
+            <stop offset="48%" stopColor="var(--bg-card)" stopOpacity="0.96" />
+            <stop offset="100%" stopColor="var(--bg-main)" stopOpacity="0.98" />
+          </linearGradient>
+          <linearGradient id={strokeGradId} x1="0%" y1="0%" x2="90%" y2="100%">
+            <stop offset="0%" stopColor="rgb(var(--primary-color))" stopOpacity="1" />
+            <stop offset="50%" stopColor="var(--text-main)" stopOpacity="0.6" />
+            <stop offset="100%" stopColor="rgb(var(--primary-color))" stopOpacity="0.4" />
+          </linearGradient>
+          <linearGradient id={hoverStrokeGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="rgb(var(--primary-color))" stopOpacity="1" />
+            <stop offset="65%" stopColor="rgb(var(--primary-color))" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="var(--text-main)" stopOpacity="0.75" />
+          </linearGradient>
+        </defs>
+      </svg>
+
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5 px-4 sm:px-6">
+        <div>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block mb-0.5">
+            Daily Charts
+          </span>
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-tight">
+            Top 10 Today
+          </h2>
         </div>
 
-        {/* Tab Switcher & Navigation Controls */}
         <div className="flex items-center gap-3">
-          <div className="flex apple-glass-pill p-1 rounded-2xl text-xs font-semibold">
+          <div className="flex apple-glass-pill p-1 rounded-xl text-xs font-semibold">
             {([
               { id: 'all', label: 'All' },
               { id: 'movies', label: 'Movies' },
               { id: 'series', label: 'Series' },
-            ] as const).map(tab => (
+            ] as const).map((tab) => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${
                   activeTab === tab.id
                     ? 'bg-[rgb(var(--primary-color))] text-white shadow-md shadow-[rgb(var(--primary-color))]/35 ring-1 ring-inset ring-white/20'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -255,6 +329,7 @@ const Top10Showcase = React.memo(({
 
           <div className="hidden sm:flex items-center gap-1.5">
             <button
+              type="button"
               onClick={() => scroll('left')}
               className="p-2 rounded-full bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
               aria-label="Previous"
@@ -262,6 +337,7 @@ const Top10Showcase = React.memo(({
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={() => scroll('right')}
               className="p-2 rounded-full bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
               aria-label="Next"
@@ -272,45 +348,104 @@ const Top10Showcase = React.memo(({
         </div>
       </div>
 
-      {/* Sculpted Top 10 Poster Cards */}
-      <div 
+      <div
         ref={scrollRef}
-        className="flex overflow-x-auto overflow-y-hidden overscroll-x-contain space-x-5 px-4 sm:px-6 pb-4 custom-scrollbar scroll-smooth snap-x snap-proximity"
+        className="flex overflow-x-auto overflow-y-hidden overscroll-x-contain space-x-5 sm:space-x-7 px-4 sm:px-6 pt-2 pb-4 custom-scrollbar scroll-smooth snap-x snap-proximity"
       >
         {displayItems.map((item, index) => {
           const itemKey = `${item.media_type || (item.title ? 'movie' : 'tv')}-${item.id}`;
-          const posterSrc = item.poster_path
-            ? `${TMDB_POSTER_BASE}${item.poster_path}`
-            : item.backdrop_path
-              ? `${TMDB_BACKDROP_W780}${item.backdrop_path}`
-              : BACKDROP_FALLBACK_SVG;
+          const posterSrc = resolveMediaImageUrl(item.poster_path || item.backdrop_path, 'poster');
           const rankNum = index + 1;
+          const isDoubleDigit = rankNum >= 10;
+          const isNarrowOne = rankNum === 1;
           const year = (item.first_air_date || item.release_date)?.split('-')[0];
           const score = item.vote_average ? item.vote_average.toFixed(1) : null;
+          const digitPath = RANK_DIGIT_PATHS[String(rankNum)];
 
           return (
             <button
               key={itemKey}
               type="button"
               onClick={() => onSelect(item)}
-              className="snap-start shrink-0 flex items-end text-left group cursor-pointer pt-2 pl-1"
+              aria-label={`Rank ${rankNum}: ${item.name || item.title}`}
+              className="snap-start shrink-0 inline-flex flex-col text-left group cursor-pointer focus-visible:outline-none"
             >
-              {/* Sculpted Rank Numeral (cleanly anchored beside poster without colliding) */}
-              <div className="relative z-10 -mr-2.5 pb-11 select-none pointer-events-none">
-                <span
-                  className="font-display font-black leading-[0.8] tracking-tighter text-[76px] sm:text-[92px] text-transparent bg-clip-text bg-gradient-to-b from-[var(--text-main)] via-[var(--text-muted)]/75 to-transparent drop-shadow-[0_4px_12px_rgba(0,0,0,0.35)] group-hover:from-[rgb(var(--primary-color))] group-hover:via-[rgb(var(--primary-color))]/75 transition-all duration-300"
-                  style={{ WebkitTextStroke: '1.5px rgba(161, 161, 170, 0.35)' }}
+              {/* Overlapping Giant Numeral + Poster Lockup */}
+              <div className="flex items-end">
+                {/* Giant Sculptural Single-Contour Vector Rank Numeral */}
+                <div
+                  aria-hidden="true"
+                  className={`relative shrink-0 select-none pointer-events-none flex items-end transition-all duration-300 ease-out group-hover:-translate-x-1 group-hover:scale-[1.03] ${
+                    isDoubleDigit
+                      ? 'w-[128px] sm:w-[150px] h-[182px] sm:h-[206px]'
+                      : isNarrowOne
+                        ? 'w-[68px] sm:w-[82px] h-[188px] sm:h-[214px]'
+                        : 'w-[88px] sm:w-[104px] h-[188px] sm:h-[214px]'
+                  }`}
                 >
-                  {rankNum}
-                </span>
-              </div>
+                  {rankNum <= 3 && (
+                    <div className="absolute -left-1 bottom-4 w-16 h-28 rounded-full bg-[rgb(var(--primary-color))]/20 blur-xl opacity-80 group-hover:opacity-100 transition-opacity" />
+                  )}
 
-              {/* Poster Column */}
-              <div className="w-[144px] sm:w-[168px]">
-                <div className="relative aspect-[2/3] w-full rounded-2xl overflow-hidden bg-[var(--bg-card)] border border-[var(--glass-border)] group-hover:border-[rgba(var(--primary-color),0.7)] shadow-xl shadow-black/40 group-hover:shadow-[0_14px_32px_-8px_rgba(var(--primary-color),0.4)] group-hover:-translate-y-1 transition-all duration-300">
+                  <svg
+                    viewBox={isDoubleDigit ? '0 0 166 140' : isNarrowOne ? '0 0 70 140' : '0 0 98 140'}
+                    preserveAspectRatio="xMidYMax meet"
+                    className="w-full h-full overflow-visible drop-shadow-[0_12px_24px_rgba(0,0,0,0.72)] group-hover:drop-shadow-[0_14px_30px_rgba(var(--primary-color),0.45)] transition-all duration-300"
+                  >
+                    {isDoubleDigit ? (
+                      <>
+                        {/* Outer stroke layer behind fill -> crisp 3px perimeter, zero internal intersections */}
+                        <g fill="none" stroke={`url(#${strokeGradId})`} strokeWidth="6" strokeLinejoin="round">
+                          <path d={RANK_DIGIT_PATHS['1']} />
+                          <path d={RANK_DIGIT_PATHS['0']} transform="translate(68 0)" />
+                        </g>
+                        <g fill="none" stroke={`url(#${hoverStrokeGradId})`} strokeWidth="6.5" strokeLinejoin="round" className="opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                          <path d={RANK_DIGIT_PATHS['1']} />
+                          <path d={RANK_DIGIT_PATHS['0']} transform="translate(68 0)" />
+                        </g>
+                        {/* Solid obsidian-glass fill on top */}
+                        <g fill={`url(#${fillGradId})`} fillRule="evenodd">
+                          <path d={RANK_DIGIT_PATHS['1']} />
+                          <path d={RANK_DIGIT_PATHS['0']} transform="translate(68 0)" />
+                        </g>
+                      </>
+                    ) : (
+                      <>
+                        <path
+                          d={digitPath}
+                          fill="none"
+                          stroke={`url(#${strokeGradId})`}
+                          strokeWidth="6"
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d={digitPath}
+                          fill="none"
+                          stroke={`url(#${hoverStrokeGradId})`}
+                          strokeWidth="6.5"
+                          strokeLinejoin="round"
+                          className="opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                        />
+                        <path
+                          d={digitPath}
+                          fill={`url(#${fillGradId})`}
+                          fillRule="evenodd"
+                        />
+                      </>
+                    )}
+                  </svg>
+                </div>
+
+                {/* Overlapping Poster Card */}
+                <div
+                  className={`relative z-10 w-[144px] sm:w-[162px] aspect-[2/3] rounded-2xl overflow-hidden bg-[var(--bg-card)] border border-[var(--glass-border)] group-hover:border-[rgba(var(--primary-color),0.8)] shadow-2xl shadow-black/65 group-hover:shadow-[0_18px_36px_-8px_rgba(var(--primary-color),0.45)] group-hover:-translate-y-1.5 transition-all duration-300 ${
+                    isDoubleDigit ? '-ml-5 sm:-ml-6' : isNarrowOne ? '-ml-3.5 sm:-ml-4' : '-ml-5 sm:-ml-6'
+                  }`}
+                >
                   <img
                     src={posterSrc}
                     alt={item.name || item.title}
+                    referrerPolicy="no-referrer"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                     loading="lazy"
                     onError={(e) => {
@@ -321,28 +456,29 @@ const Top10Showcase = React.memo(({
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/15 pointer-events-none" />
 
                   {score && (
-                    <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-md px-1.5 py-0.5 rounded text-[11px] font-semibold text-amber-400 flex items-center gap-1 font-mono tabular-nums border border-white/10">
+                    <div className="absolute top-2.5 right-2.5 bg-black/80 backdrop-blur-md px-1.5 py-0.5 rounded-md text-[11px] font-semibold text-amber-400 flex items-center gap-1 font-mono tabular-nums border border-white/10">
                       <Star className="w-3 h-3 fill-amber-400" />
                       <span>{score}</span>
                     </div>
                   )}
 
                   <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
-                    <div className="w-10 h-10 rounded-full bg-[rgb(var(--primary-color))] text-white flex items-center justify-center shadow-lg shadow-[rgb(var(--primary-color))]/45">
+                    <div className="w-11 h-11 rounded-full bg-[rgb(var(--primary-color))] text-white flex items-center justify-center shadow-lg shadow-[rgb(var(--primary-color))]/45 ring-1 ring-inset ring-white/25">
                       <Play className="w-4 h-4 fill-current ml-0.5" />
                     </div>
                   </div>
                 </div>
+              </div>
 
-                <div className="mt-2.5 px-0.5">
-                  <h3 className="text-xs sm:text-sm font-semibold text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
-                    {item.name || item.title}
-                  </h3>
-                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5 flex items-center gap-1.5 tabular-nums">
-                    <span>{item.media_type === 'tv' ? 'Series' : 'Movie'}</span>
-                    {year && <span>· {year}</span>}
-                  </p>
-                </div>
+              {/* Clean Metadata Aligned Flush With Poster Column */}
+              <div className="self-end w-[144px] sm:w-[162px] mt-2.5 px-0.5">
+                <h3 className="text-xs sm:text-sm font-semibold text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
+                  {item.name || item.title}
+                </h3>
+                <p className="text-[11px] text-[var(--text-muted)] mt-0.5 flex items-center gap-1.5 tabular-nums">
+                  <span>{item.media_type === 'tv' ? 'Series' : 'Movie'}</span>
+                  {year && <span className="font-mono">· {year}</span>}
+                </p>
               </div>
             </button>
           );
@@ -357,45 +493,45 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
   const navigate = useNavigate();
 
   // Queries
-  const { data: trending, isLoading: loadingTrending } = useQuery({ 
-    queryKey: ['trending'], 
+  const { data: trending, isLoading: loadingTrending } = useQuery({
+    queryKey: ['trending'],
     queryFn: getTrending,
-    staleTime: 1000 * 60 * 15
+    staleTime: 1000 * 60 * 15,
   });
-  const { data: trendingWeek } = useQuery({ 
-    queryKey: ['trending', 'week'], 
+  const { data: trendingWeek } = useQuery({
+    queryKey: ['trending', 'week'],
     queryFn: getTrendingWeek,
-    staleTime: 1000 * 60 * 30
+    staleTime: 1000 * 60 * 30,
   });
-  const { data: movies, isLoading: loadingMovies } = useQuery({ 
-    queryKey: ['movies', 'popular'], 
+  const { data: movies, isLoading: loadingMovies } = useQuery({
+    queryKey: ['movies', 'popular'],
     queryFn: getPopularMovies,
-    staleTime: 1000 * 60 * 30
+    staleTime: 1000 * 60 * 30,
   });
-  const { data: series, isLoading: loadingSeries } = useQuery({ 
-    queryKey: ['series', 'popular'], 
+  const { data: series, isLoading: loadingSeries } = useQuery({
+    queryKey: ['series', 'popular'],
     queryFn: getPopularTV,
-    staleTime: 1000 * 60 * 30
+    staleTime: 1000 * 60 * 30,
   });
-  const { data: topRatedMovies } = useQuery({ 
-    queryKey: ['movies', 'top'], 
+  const { data: topRatedMovies } = useQuery({
+    queryKey: ['movies', 'top'],
     queryFn: getTopRatedMovies,
-    staleTime: 1000 * 60 * 60
+    staleTime: 1000 * 60 * 60,
   });
-  const { data: topRatedSeries } = useQuery({ 
-    queryKey: ['series', 'top'], 
+  const { data: topRatedSeries } = useQuery({
+    queryKey: ['series', 'top'],
     queryFn: getTopRatedTV,
-    staleTime: 1000 * 60 * 60
+    staleTime: 1000 * 60 * 60,
   });
-  const { data: nowPlaying } = useQuery({ 
-    queryKey: ['movies', 'nowPlaying'], 
+  const { data: nowPlaying } = useQuery({
+    queryKey: ['movies', 'nowPlaying'],
     queryFn: getNowPlayingMovies,
-    staleTime: 1000 * 60 * 30
+    staleTime: 1000 * 60 * 30,
   });
-  const { data: upcomingMovies } = useQuery({ 
-    queryKey: ['movies', 'upcoming'], 
+  const { data: upcomingMovies } = useQuery({
+    queryKey: ['movies', 'upcoming'],
     queryFn: getUpcomingMovies,
-    staleTime: 1000 * 60 * 60
+    staleTime: 1000 * 60 * 60,
   });
 
   // Local State
@@ -420,19 +556,6 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
     toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 2500);
   };
 
-  const formatTime = (seconds?: number) => {
-    if (!seconds || seconds <= 0) return '0:00';
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    if (mins >= 60) {
-      const hrs = Math.floor(mins / 60);
-      const remMins = mins % 60;
-      return `${hrs}h ${remMins}m`;
-    }
-    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-  };
-
-  // Sync Continue Watching live across tabs and playback sessions
   useEffect(() => {
     const syncProgress = () => {
       setContinueWatchingList(getProgress());
@@ -446,21 +569,15 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
     };
   }, []);
 
-  const featuredList = useMemo(() => {
-    return trending?.slice(0, 6) || [];
-  }, [trending]);
+  const featuredList = useMemo(() => curateHeroSlides(trending, 6), [trending]);
+  const currentHero = featuredList[heroIndex] || featuredList[0] || trending?.[0];
 
-  const currentHero = featuredList[heroIndex] || trending?.[0];
-
-  // Sync Watchlist state for current hero
   useEffect(() => {
     if (currentHero) {
       setInWatchlistState(isInWatchlist(currentHero.id));
     }
   }, [currentHero, heroIndex]);
 
-  // Auto-advance hero: single timeout instead of a 100ms interval re-rendering
-  // the whole page. Remaining time is tracked so hover/pause resumes correctly.
   useEffect(() => {
     if (featuredList.length <= 1) return;
 
@@ -473,7 +590,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
     heroDeadlineRef.current = Date.now() + heroRemainingRef.current;
     const timer = window.setTimeout(() => {
       heroRemainingRef.current = SLIDE_DURATION_MS;
-      setHeroIndex(curr => (curr + 1) % featuredList.length);
+      setHeroIndex((curr) => (curr + 1) % featuredList.length);
     }, heroRemainingRef.current);
 
     return () => window.clearTimeout(timer);
@@ -487,16 +604,15 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
   const goToNextHero = () => {
     if (featuredList.length <= 1) return;
     resetHeroTimer();
-    setHeroIndex(prev => (prev + 1) % featuredList.length);
+    setHeroIndex((prev) => (prev + 1) % featuredList.length);
   };
 
   const goToPrevHero = () => {
     if (featuredList.length <= 1) return;
     resetHeroTimer();
-    setHeroIndex(prev => (prev - 1 + featuredList.length) % featuredList.length);
+    setHeroIndex((prev) => (prev - 1 + featuredList.length) % featuredList.length);
   };
 
-  // Keyboard navigation for Hero Spotlight (Left/Right Arrows)
   useEffect(() => {
     const handleHeroKeyDown = (e: KeyboardEvent) => {
       const activeTag = document.activeElement?.tagName;
@@ -523,10 +639,10 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
       navigate(`/movie/${item.id}`, { state });
     } else if (item.media_type === 'tv') {
       navigate(`/tv/${item.id}`, { state });
+    } else if (item.title) {
+      navigate(`/movie/${item.id}`, { state });
     } else {
-      if (item.title) navigate(`/movie/${item.id}`, { state });
-      else if (item.name) navigate(`/tv/${item.id}`, { state });
-      else navigate(`/movie/${item.id}`, { state });
+      navigate(`/tv/${item.id}`, { state });
     }
   };
 
@@ -561,7 +677,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
   const handleRemoveContinueWatching = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
     removeFromProgress(id);
-    setContinueWatchingList(prev => prev.filter(i => i.id !== id));
+    setContinueWatchingList((prev) => prev.filter((i) => i.id !== id));
     showToast('Removed from Continue Watching');
   };
 
@@ -582,7 +698,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
     const type = item.media_type === 'tv' ? MediaType.TV : MediaType.MOVIE;
     try {
       const vids = await getVideos(item.id, type);
-      const yt = vids.find(v => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser')) || vids[0];
+      const yt = vids.find((v) => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser')) || vids[0];
       if (yt?.key) {
         setSelectedTrailerKey(yt.key);
         setSelectedTrailerTitle(item.title || item.name || 'Trailer');
@@ -594,29 +710,33 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
     }
   };
 
-  const heroGenres = useMemo(() => {
-    if (!currentHero?.genre_ids) return '';
+  const heroGenreNames = useMemo(() => {
+    if (!currentHero?.genre_ids) return [];
     return currentHero.genre_ids
-      .slice(0, 3)
-      .map(id => TMDB_GENRE_MAP[id])
-      .filter(Boolean)
-      .join(' · ');
+      .slice(0, 2)
+      .map((id) => TMDB_GENRE_MAP[id])
+      .filter(Boolean);
   }, [currentHero?.genre_ids]);
+
+  const heroMetaParts = useMemo(() => {
+    if (!currentHero) return [];
+    return formatHeroMetadataParts(currentHero, heroGenreNames);
+  }, [currentHero, heroGenreNames]);
 
   const isLoadingInitial = loadingTrending && loadingMovies && loadingSeries;
 
   if (isLoadingInitial) {
     return (
       <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] pb-20">
-        <div className="relative h-[calc(100vh-4.5rem)] min-h-[460px] max-h-[720px] w-full bg-[var(--bg-card)] animate-pulse mb-8">
+        <div className="relative h-[calc(100vh-4.5rem)] min-h-[460px] max-h-[700px] w-full bg-[var(--bg-card)] animate-pulse mb-8">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 h-full flex flex-col justify-end pb-16 space-y-4">
-            <Skeleton width={180} height={24} variant="rectangular" className="rounded-md" />
-            <Skeleton width={380} height={60} variant="rectangular" className="rounded-xl" />
-            <Skeleton width={260} height={20} variant="rectangular" className="rounded-md" />
-            <Skeleton width={520} height={70} variant="rectangular" className="rounded-xl" />
-            <div className="flex gap-4 pt-2">
-              <Skeleton width={160} height={50} variant="rectangular" className="rounded-xl" />
-              <Skeleton width={140} height={50} variant="rectangular" className="rounded-xl" />
+            <Skeleton width={180} height={20} variant="rectangular" className="rounded-md" />
+            <Skeleton width={380} height={56} variant="rectangular" className="rounded-xl" />
+            <Skeleton width={260} height={18} variant="rectangular" className="rounded-md" />
+            <Skeleton width={500} height={64} variant="rectangular" className="rounded-xl" />
+            <div className="flex gap-3 pt-2">
+              <Skeleton width={150} height={46} variant="rectangular" className="rounded-xl" />
+              <Skeleton width={120} height={46} variant="rectangular" className="rounded-xl" />
             </div>
           </div>
         </div>
@@ -630,10 +750,9 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
 
   return (
     <div className="min-h-screen pb-24 bg-[var(--bg-main)] text-[var(--text-main)] overflow-x-hidden transition-colors duration-300 relative selection:bg-[rgb(var(--primary-color))]/30">
-      
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-[#18181b] border border-white/15 text-white px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
+        <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2.5 bg-[#18181b] border border-white/15 text-white px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
           <CheckCircle2 className="w-4 h-4 text-[rgb(var(--primary-color))]" />
           <span className="text-sm font-medium">{toastMessage}</span>
         </div>
@@ -641,11 +760,11 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
 
       {/* Trailer Modal */}
       {selectedTrailerKey && (
-        <div 
+        <div
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-fade-in"
           onClick={() => setSelectedTrailerKey(null)}
         >
-          <div 
+          <div
             className="relative w-full max-w-4xl bg-black rounded-2xl overflow-hidden shadow-2xl border border-white/15"
             onClick={(e) => e.stopPropagation()}
           >
@@ -654,7 +773,8 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                 <Youtube className="w-5 h-5 text-red-500" />
                 <h3 className="font-bold text-white text-sm sm:text-base truncate max-w-md">{selectedTrailerTitle}</h3>
               </div>
-              <button 
+              <button
+                type="button"
                 onClick={() => setSelectedTrailerKey(null)}
                 className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
                 aria-label="Close trailer"
@@ -675,43 +795,45 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
         </div>
       )}
 
-      {/* Cinematic Hero Spotlight Carousel */}
+      {/* Cinematic Hero Spotlight Carousel (Zero-Pill Editorial Metadata) */}
       {currentHero && (
-        <div 
-          className="relative h-[clamp(440px,76vh,640px)] lg:h-[clamp(480px,80vh,680px)] w-full mb-8 sm:mb-10 group/hero overflow-hidden bg-black"
+        <section
+          aria-label="Featured Spotlight"
+          className="relative h-[clamp(420px,68vh,580px)] lg:h-[clamp(470px,72vh,620px)] w-full group/hero overflow-hidden bg-black"
           onMouseEnter={() => setIsHeroHovered(true)}
           onMouseLeave={() => setIsHeroHovered(false)}
         >
-          {/* Backdrop Images with Smooth Cross-Fade & Gentle Ken Burns Effect */}
+          {/* Backdrop Images with Smooth Cross-Fade */}
           <div className="absolute inset-0 z-0 overflow-hidden">
             {featuredList.map((item, idx) => (
               <div
-                key={item.id}
+                key={`${item.media_type || 'hero'}-${item.id}`}
                 className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
                   idx === heroIndex ? 'opacity-100' : 'opacity-0 pointer-events-none'
                 }`}
               >
-                <img 
-                  src={`${TMDB_BACKDROP_W1280}${item.backdrop_path}`} 
+                <img
+                  src={`${TMDB_BACKDROP_W1280}${item.backdrop_path}`}
                   srcSet={item.backdrop_path ? `${TMDB_BACKDROP_W780}${item.backdrop_path} 780w, ${TMDB_BACKDROP_W1280}${item.backdrop_path} 1280w` : undefined}
                   sizes="100vw"
-                  alt={item.title || item.name} 
+                  alt={item.title || item.name}
+                  referrerPolicy="no-referrer"
                   loading={idx === 0 ? 'eager' : 'lazy'}
                   decoding="async"
                   {...(idx === 0 ? ({ fetchpriority: 'high' } as any) : {})}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = BACKDROP_FALLBACK_SVG;
+                  }}
                   className="w-full h-full object-cover object-center transform scale-100 group-hover/hero:scale-105 transition-transform duration-[12s] ease-out"
                 />
               </div>
             ))}
 
-            {/* Top Scrim */}
+            {/* Layered Contrast Scrims */}
             <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 via-black/35 to-transparent pointer-events-none z-10" />
-
-            {/* Left Scrim for Text Contrast */}
-            <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/65 to-transparent w-full lg:w-3/5 z-10" />
-
-            {/* Bottom Scrim */}
-            <div className="absolute inset-x-0 bottom-0 h-44 sm:h-52 bg-gradient-to-t from-black via-black/75 to-transparent pointer-events-none z-10" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/65 to-transparent w-full lg:w-3/5 z-10 pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-44 sm:h-52 bg-gradient-to-t from-[var(--bg-main)] via-black/80 to-transparent pointer-events-none z-10" />
           </div>
 
           {/* Desktop Direct Hero Chevrons */}
@@ -733,91 +855,93 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
           </button>
 
           {/* Hero Content Body */}
-          <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex flex-col justify-end pb-12 sm:pb-14 lg:pb-16">
-            <div className="max-w-2xl flex flex-col gap-3">
-              
-              {/* Editorial Eyebrow Pill */}
-              <div className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase animate-fade-in flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[rgb(var(--primary-color))] text-white shadow-md shadow-[rgb(var(--primary-color))]/35">
-                  <Flame className="w-3 h-3 fill-current" />
-                  <span>Featured</span>
+          <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex flex-col justify-end pb-10 sm:pb-12 lg:pb-14">
+            <div className="max-w-2xl flex flex-col gap-2.5 sm:gap-3">
+              {/* Clean Editorial Eyebrow (No Pill Box Clutter) */}
+              <div className="flex items-center gap-3 text-xs font-semibold tracking-[0.16em] uppercase text-white/80">
+                <span className="inline-flex items-center gap-1.5 text-[rgb(var(--primary-color))] font-bold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[rgb(var(--primary-color))]" />
+                  <span>Spotlight · #{heroIndex + 1}</span>
                 </span>
-                {heroGenres && (
-                  <span className="px-2.5 py-1 rounded-md bg-black/55 backdrop-blur-md border border-white/15 text-white/90 tracking-wider">
-                    {heroGenres}
-                  </span>
-                )}
                 <button
                   type="button"
-                  onClick={() => setIsHeroPaused(p => !p)}
-                  className="p-1.5 rounded-md bg-black/50 hover:bg-black/75 border border-white/15 text-white/70 hover:text-white transition-colors cursor-pointer backdrop-blur-md"
-                  title={isHeroPaused ? 'Resume slideshow' : 'Pause slideshow'}
-                  aria-label={isHeroPaused ? 'Resume slideshow' : 'Pause slideshow'}
+                  onClick={() => setIsHeroPaused((p) => !p)}
+                  className="p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  title={isHeroPaused ? 'Resume spotlight rotation' : 'Pause spotlight rotation'}
+                  aria-label={isHeroPaused ? 'Resume spotlight rotation' : 'Pause spotlight rotation'}
                 >
                   {isHeroPaused ? <Play className="w-3 h-3 fill-current" /> : <Pause className="w-3 h-3 fill-current" />}
                 </button>
               </div>
 
-              {/* Title with Cinematic Drop Shadow */}
-              <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-[1.06] tracking-tight animate-fade-in line-clamp-2 max-w-2xl drop-shadow-[0_6px_24px_rgba(0,0,0,0.75)]" style={{ textWrap: 'balance' }}>
+              {/* Hero Display Title */}
+              <h1
+                className="font-display font-extrabold text-white leading-[1.04] tracking-tight line-clamp-2 max-w-2xl drop-shadow-[0_8px_28px_rgba(0,0,0,0.85)]"
+                style={{ fontSize: 'clamp(2rem, 4.4vw, 3.75rem)', textWrap: 'balance' }}
+              >
                 {currentHero.title || currentHero.name}
               </h1>
 
-              {/* Metadata Pills */}
-              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-white/90 animate-fade-in tabular-nums">
+              {/* Clean Unboxed Inline Metadata */}
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-medium text-white/85 tabular-nums">
                 {typeof currentHero.vote_average === 'number' && currentHero.vote_average > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-300 backdrop-blur-md">
-                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
-                    <span>{currentHero.vote_average.toFixed(1)}</span>
-                  </span>
+                  <>
+                    <span className="inline-flex items-center gap-1 text-amber-400 font-semibold font-mono">
+                      <Star className="w-3.5 h-3.5 fill-amber-400 shrink-0" />
+                      <span>{currentHero.vote_average.toFixed(1)}</span>
+                    </span>
+                    <span aria-hidden="true" className="text-white/35">·</span>
+                  </>
                 )}
-                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 backdrop-blur-md text-white">
-                  {currentHero.media_type === 'tv' ? 'TV Series' : 'Feature Film'}
-                </span>
-                {(currentHero.first_air_date || currentHero.release_date) && (
-                  <span className="px-2.5 py-1 rounded-lg bg-black/45 border border-white/15 backdrop-blur-md text-white/85 font-mono">
-                    {(currentHero.first_air_date || currentHero.release_date)?.split('-')[0]}
-                  </span>
-                )}
+                {heroMetaParts.map((part, idx) => (
+                  <React.Fragment key={part}>
+                    {idx > 0 && <span aria-hidden="true" className="text-white/35">·</span>}
+                    <span className={/^\d{4}$/.test(part) ? 'font-mono' : ''}>{part}</span>
+                  </React.Fragment>
+                ))}
               </div>
 
               {/* Synopsis */}
-              <p className="text-zinc-200/90 text-xs sm:text-sm line-clamp-2 max-w-xl font-normal leading-relaxed animate-fade-in drop-shadow">
+              <p className="text-zinc-200/90 text-xs sm:text-sm line-clamp-2 max-w-xl font-normal leading-relaxed drop-shadow">
                 {currentHero.overview}
               </p>
 
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center gap-2.5 pt-2 animate-fade-in shrink-0 relative z-30">
+              {/* Action Row (Single crisp row at 390px mobile and desktop) */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2.5 pt-2 relative z-30">
                 <button
+                  type="button"
                   onClick={() => handleQuickPlay(currentHero)}
-                  className="flex items-center gap-2 bg-[rgb(var(--primary-color))] hover:brightness-110 hover:scale-[1.02] active:scale-[0.98] text-white px-6 py-3 rounded-2xl font-bold text-xs sm:text-sm shadow-xl shadow-[rgb(var(--primary-color))]/45 ring-1 ring-inset ring-white/25 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 sm:gap-2 bg-[rgb(var(--primary-color))] hover:brightness-110 active:scale-[0.98] text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-xs sm:text-sm shadow-xl shadow-[rgb(var(--primary-color))]/40 ring-1 ring-inset ring-white/25 transition-all cursor-pointer whitespace-nowrap"
                 >
-                  <Play className="w-4 h-4 fill-current" />
+                  <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
                   <span>Watch Now</span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleOpenTrailer(currentHero)}
-                  className="flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-4 py-3 rounded-2xl font-semibold text-xs sm:text-sm backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 bg-white/12 hover:bg-white/20 border border-white/20 text-white px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl font-semibold text-xs sm:text-sm backdrop-blur-xl transition-all cursor-pointer whitespace-nowrap"
                 >
-                  <Youtube className="w-4 h-4 text-[rgb(var(--primary-color))]" />
+                  <Youtube className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[rgb(var(--primary-color))]" />
                   <span>Trailer</span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleSelect(currentHero)}
-                  className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-4 py-3 rounded-2xl font-semibold text-xs sm:text-sm backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 bg-white/12 hover:bg-white/20 border border-white/20 text-white px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl font-semibold text-xs sm:text-sm backdrop-blur-xl transition-all cursor-pointer whitespace-nowrap"
                 >
-                  <Info className="w-4 h-4" />
+                  <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   <span>Details</span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={toggleWatchlistForHero}
-                  className={`p-3 rounded-2xl border backdrop-blur-xl transition-all flex items-center justify-center cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] ${
+                  className={`p-2.5 sm:p-3 rounded-xl border backdrop-blur-xl transition-all inline-flex items-center justify-center cursor-pointer shrink-0 ${
                     inWatchlistState
-                      ? 'bg-[rgb(var(--primary-color))]/30 border-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
-                      : 'bg-white/10 hover:bg-white/20 border-white/20 text-white/90 hover:text-white'
+                      ? 'bg-[rgb(var(--primary-color))]/30 border-[rgb(var(--primary-color))] text-white'
+                      : 'bg-white/12 hover:bg-white/20 border-white/20 text-white/90 hover:text-white'
                   }`}
                   title={inWatchlistState ? 'In Watchlist' : 'Add to Watchlist'}
                   aria-label={inWatchlistState ? 'In Watchlist' : 'Add to Watchlist'}
@@ -827,28 +951,31 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
               </div>
             </div>
 
-            {/* Carousel Thumbnail Strip (Bottom Right) */}
-            <div className="hidden xl:flex items-center gap-2 absolute bottom-8 right-8 z-20 bg-black/45 p-1.5 rounded-2xl border border-white/15 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_12px_32px_rgba(0,0,0,0.45)]">
+            {/* Carousel Thumbnail Strip (Bottom Right Desktop) */}
+            <div className="hidden xl:flex items-center gap-2 absolute bottom-8 right-8 z-20 bg-black/55 p-1.5 rounded-2xl border border-white/15 backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
               {featuredList.map((item, idx) => {
                 const isActive = idx === heroIndex;
                 return (
                   <button
                     key={item.id}
+                    type="button"
                     onClick={() => {
                       resetHeroTimer();
                       setHeroIndex(idx);
                     }}
+                    aria-label={`Spotlight ${idx + 1}: ${item.title || item.name}`}
                     className={`relative w-16 h-10 rounded-lg overflow-hidden border transition-all cursor-pointer ${
-                      isActive 
-                        ? 'border-white opacity-100' 
+                      isActive
+                        ? 'border-white opacity-100'
                         : 'border-transparent opacity-50 hover:opacity-90'
                     }`}
                     title={item.title || item.name}
                   >
-                    <img 
-                      src={`${TMDB_BACKDROP_W300}${item.backdrop_path}`} 
-                      alt="" 
-                      className="w-full h-full object-cover" 
+                    <img
+                      src={`${TMDB_BACKDROP_W300}${item.backdrop_path}`}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
                     />
                     {isActive && (
                       <div className="absolute inset-x-0 bottom-0 h-0.5 bg-black/50 overflow-hidden">
@@ -867,11 +994,12 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
               })}
             </div>
 
-            {/* Mobile Pager Dots */}
-            <div className="flex lg:hidden items-center justify-center gap-1.5 pt-4">
-              {featuredList.map((_, idx) => (
+            {/* Mobile / Tablet Pager Dots */}
+            <div className="flex xl:hidden items-center justify-start gap-1.5 pt-4">
+              {featuredList.map((item, idx) => (
                 <button
-                  key={idx}
+                  key={item.id}
+                  type="button"
                   onClick={() => {
                     resetHeroTimer();
                     setHeroIndex(idx);
@@ -884,32 +1012,32 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
               ))}
             </div>
           </div>
-        </div>
+        </section>
       )}
 
       {/* Main Content Layout */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 relative z-20">
-
-        {/* Floating Glass Category Filter Bar */}
-        <div className="-mt-12 sm:-mt-14 mb-4 flex justify-start">
-          <div className="inline-flex items-center gap-1.5 apple-glass p-1.5 rounded-2xl overflow-x-auto max-w-full custom-scrollbar">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 space-y-8 relative z-20">
+        {/* Clean Segmented Category Bar */}
+        <div className="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar edge-fade-x pr-6">
             {[
               { id: 'all', label: 'All', icon: LayoutGrid },
               { id: 'movies', label: 'Movies', icon: Film },
               { id: 'series', label: 'TV Shows', icon: Tv },
               { id: 'theaters', label: 'In Theaters', icon: Ticket },
               { id: 'top', label: 'Top Rated', icon: Award },
-            ].map(cat => {
+            ].map((cat) => {
               const Icon = cat.icon;
               const isActive = activeCategory === cat.id;
               return (
                 <button
                   key={cat.id}
+                  type="button"
                   onClick={() => setActiveCategory(cat.id)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+                  className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                     isActive
-                      ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/35 ring-1 ring-inset ring-white/25'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-white/[0.08]'
+                      ? 'bg-[rgb(var(--primary-color))] text-white shadow-md shadow-[rgb(var(--primary-color))]/30 ring-1 ring-inset ring-white/20'
+                      : 'bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -920,81 +1048,92 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
           </div>
         </div>
 
-        {/* Continue Watching Row */}
+        {/* Continue Watching Row (Fixed AniList URL resolution + Keyboard Accessible) */}
         {continueWatchingList.length > 0 && activeCategory === 'all' && (
           <Reveal className="mb-10 animate-fade-in cv-row">
-            <div className="flex items-center justify-between mb-4 px-4 sm:px-6">
-              <div className="flex items-center gap-2.5">
-                <span className="w-1 h-5 rounded-full bg-[rgb(var(--primary-color))]" />
-                <div className="w-8 h-8 rounded-lg bg-[rgba(var(--primary-color),0.14)] border border-[rgba(var(--primary-color),0.3)] flex items-center justify-center text-[rgb(var(--primary-color))]">
-                  <Clock className="w-4 h-4" />
-                </div>
+            <div className="flex items-end justify-between mb-4 px-4 sm:px-6">
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block mb-0.5">
+                  Pick Up Where You Left Off
+                </span>
                 <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
                   Continue Watching
                 </h2>
               </div>
-              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)] bg-[var(--bg-card)] px-2.5 py-1 rounded-lg border border-[var(--border-subtle)]">
+              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
                 {continueWatchingList.length} saved
               </span>
             </div>
 
             <div className="flex overflow-x-auto space-x-4 px-4 sm:px-6 pb-4 custom-scrollbar scroll-smooth">
-              {continueWatchingList.map(cw => {
-                const percent = Math.min(100, Math.max(5, Math.round(cw.progress || 10)));
-                const timeText = formatTime(cw.currentTime);
+              {continueWatchingList.map((cw) => {
+                const percent = computeWatchProgressPercent(cw.progress, cw.currentTime, cw.duration);
+                const timeText = formatPlaybackClock(cw.currentTime);
+                const thumbSrc = resolveMediaImageUrl(cw.poster_path, 'backdrop-sm');
+                const epLabel = cw.season ? `S${cw.season} · E${cw.episode || 1}` : 'Movie';
 
                 return (
                   <div
                     key={`${cw.media_type}_${cw.id}_${cw.season || 0}_${cw.episode || 0}`}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => handleResumeContinueWatching(cw)}
-                    className="relative w-64 sm:w-72 shrink-0 bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[rgb(var(--primary-color))]/60 rounded-2xl overflow-hidden group cursor-pointer transition-all duration-300 shadow-lg hover:shadow-xl hover:-translate-y-1 flex flex-col"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleResumeContinueWatching(cw);
+                      }
+                    }}
+                    className="relative w-64 sm:w-72 shrink-0 bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.6)] rounded-2xl overflow-hidden group cursor-pointer transition-all duration-300 shadow-lg hover:-translate-y-1 flex flex-col"
                   >
                     <div className="relative aspect-video w-full bg-zinc-900 overflow-hidden">
                       <img
-                        src={cw.poster_path ? `${TMDB_BACKDROP_W300}${cw.poster_path}` : ''}
+                        src={thumbSrc}
                         alt={cw.title}
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = BACKDROP_FALLBACK_SVG;
+                        }}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
 
                       <button
                         type="button"
                         onClick={(e) => handleRemoveContinueWatching(e, cw.id)}
-                        className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-black/65 hover:bg-black/90 text-white/75 hover:text-white border border-white/15 flex items-center justify-center transition-opacity opacity-0 group-hover:opacity-100 z-20 cursor-pointer"
+                        className="absolute top-2 right-2 p-1.5 rounded-full bg-black/75 hover:bg-red-600 text-white/85 hover:text-white transition-colors z-10 border border-white/10"
                         title="Remove from Continue Watching"
-                        aria-label="Remove from Continue Watching"
+                        aria-label={`Remove ${cw.title} from Continue Watching`}
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
 
-                      <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <div className="w-11 h-11 rounded-full bg-[rgb(var(--primary-color))] text-white flex items-center justify-center shadow-xl shadow-[rgb(var(--primary-color))]/45">
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <div className="w-10 h-10 rounded-full bg-[rgb(var(--primary-color))] text-white flex items-center justify-center shadow-lg shadow-[rgb(var(--primary-color))]/40 group-hover:scale-110 transition-transform">
                           <Play className="w-4 h-4 fill-current ml-0.5" />
                         </div>
                       </div>
 
-                      {cw.media_type === 'tv' && cw.episode && (
-                        <div className="absolute bottom-2 left-2 z-10 px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-md border border-white/10 text-[10px] font-mono font-semibold text-white uppercase tracking-wider">
-                          S{cw.season || 1} : E{cw.episode}
-                        </div>
-                      )}
+                      <span className="absolute bottom-2 left-2.5 text-[11px] font-mono font-semibold text-white/95 bg-black/70 px-2 py-0.5 rounded-md border border-white/10">
+                        {epLabel}
+                      </span>
                     </div>
 
-                    <div className="p-3.5 flex flex-col justify-between flex-grow">
+                    <div className="p-3.5 flex flex-col justify-between flex-1">
                       <div>
-                        <h4 className="font-semibold text-sm text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
+                        <h3 className="text-sm font-semibold text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
                           {cw.title}
-                        </h4>
-                        <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mt-1 tabular-nums">
+                        </h3>
+                        <p className="text-[11px] text-[var(--text-muted)] mt-1 flex items-center justify-between font-mono tabular-nums">
                           <span>{percent}% watched</span>
-                          {timeText && <span className="font-mono">{timeText}</span>}
-                        </div>
+                          {cw.currentTime && cw.currentTime > 0 ? <span>{timeText}</span> : null}
+                        </p>
                       </div>
-
                       <div className="w-full bg-[var(--bg-hover)] h-1.5 rounded-full mt-2.5 overflow-hidden">
-                        <div 
-                          className="bg-[rgb(var(--primary-color))] h-full rounded-full transition-all duration-300" 
+                        <div
+                          className="bg-[rgb(var(--primary-color))] h-full rounded-full transition-all duration-300"
                           style={{ width: `${percent}%` }}
                         />
                       </div>
@@ -1006,24 +1145,58 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
           </Reveal>
         )}
 
+        {/* Unified Destinations Bento Strip (Surfaces Sports, Live TV, Anime, Music cleanly) */}
+        {activeCategory === 'all' && (
+          <Reveal className="px-4 sm:px-6 cv-row">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {PLATFORM_PILLARS.map((pillar) => {
+                const Icon = pillar.icon;
+                return (
+                  <button
+                    key={pillar.path}
+                    type="button"
+                    onClick={() => navigate(pillar.path)}
+                    className="group relative overflow-hidden rounded-2xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.55)] p-4 text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-[rgba(var(--primary-color),0.14)] border border-[rgba(var(--primary-color),0.28)] flex items-center justify-center text-[rgb(var(--primary-color))] shrink-0 group-hover:bg-[rgb(var(--primary-color))] group-hover:text-white transition-colors">
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-display text-sm font-bold text-[var(--text-main)] truncate">
+                          {pillar.title}
+                        </h3>
+                        <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                          {pillar.subtitle}
+                        </p>
+                      </div>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[rgb(var(--primary-color))] group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          </Reveal>
+        )}
+
         {/* Top 10 Showcase */}
         {trending && trending.length > 0 && activeCategory === 'all' && (
-          <Top10Showcase 
-            allTop={trending} 
-            moviesTop={trending.filter(i => i.media_type !== 'tv')} 
-            seriesTop={trending.filter(i => i.media_type === 'tv')} 
-            onSelect={handleSelect} 
+          <Top10Showcase
+            allTop={trending}
+            moviesTop={trending.filter((i) => i.media_type !== 'tv')}
+            seriesTop={trending.filter((i) => i.media_type === 'tv')}
+            onSelect={handleSelect}
           />
         )}
 
         {/* Trending This Week Row */}
         {trendingWeek && (activeCategory === 'all' || activeCategory === 'movies' || activeCategory === 'series') && (
-          <InteractiveRow 
-            title="Trending This Week" 
-            icon={TrendingUp}
-            items={trendingWeek} 
+          <InteractiveRow
+            eyebrow="Weekly Momentum"
+            title="Trending This Week"
+            items={trendingWeek}
             viewAllLink="/discover?type=movie"
-            onSelect={handleSelect} 
+            onSelect={handleSelect}
           />
         )}
 
@@ -1032,23 +1205,21 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
           <StreamingProvidersShowcase onSelect={handleSelect} />
         )}
 
-        {/* Vibrant Cinema Genre Hubs */}
+        {/* Editorial Obsidian-Glass Cinema Genre Hubs (Cohesive Palette, Zero Loud Rainbow Clutter) */}
         {activeCategory === 'all' && (
-          <Reveal className="mb-12 cv-row">
-            <div className="flex items-center justify-between mb-5 px-4 sm:px-6">
-              <div className="flex items-center gap-2.5">
-                <span className="w-1 h-5 rounded-full bg-[rgb(var(--primary-color))]" />
-                <div>
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block">
-                    Curated Worlds
-                  </span>
-                  <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
-                    Browse by Genre
-                  </h2>
-                </div>
+          <Reveal className="mb-12">
+            <div className="flex items-end justify-between mb-5 px-4 sm:px-6">
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block mb-0.5">
+                  Curated Worlds
+                </span>
+                <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
+                  Browse by Genre
+                </h2>
               </div>
 
               <button
+                type="button"
                 onClick={() => navigate('/discover')}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
               >
@@ -1058,30 +1229,28 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 px-4 sm:px-6">
-              {POPULAR_GENRE_HUBS.map(hub => {
+              {POPULAR_GENRE_HUBS.map((hub) => {
                 const Icon = hub.icon;
                 return (
                   <button
                     key={hub.id}
+                    type="button"
                     onClick={() => navigate(`/discover?type=movie&genre=${hub.id}&genreName=${encodeURIComponent(hub.name)}`)}
-                    className={`relative overflow-hidden p-4 sm:p-5 rounded-2xl bg-gradient-to-br ${hub.gradient} ring-1 ring-white/15 hover:ring-white/30 hover:-translate-y-1 transition-all duration-300 text-left group cursor-pointer shadow-lg ${hub.glow} flex flex-col justify-between h-28 sm:h-32`}
+                    className="relative overflow-hidden p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.55)] hover:-translate-y-0.5 transition-all duration-200 text-left group cursor-pointer flex flex-col justify-between h-28 sm:h-32"
                   >
-                    <div className="absolute -right-4 -bottom-4 opacity-15 group-hover:opacity-25 group-hover:scale-110 transition-all duration-300 pointer-events-none">
-                      <Icon className="w-24 h-24 text-white" />
-                    </div>
-                    <div className="w-8 h-8 rounded-lg bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-white">
+                    <div className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors group-hover:bg-[rgb(var(--primary-color))] group-hover:text-white group-hover:border-transparent ${hub.iconClass}`}>
                       <Icon className="w-4 h-4" />
                     </div>
                     <div className="relative z-10 flex items-end justify-between w-full gap-2">
                       <div className="min-w-0">
-                        <span className="font-display text-sm sm:text-base font-bold text-white block truncate">
+                        <span className="font-display text-sm sm:text-base font-bold text-[var(--text-main)] block truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
                           {hub.name}
                         </span>
-                        <span className="text-[11px] text-white/75 block truncate">
+                        <span className="text-[11px] text-[var(--text-muted)] block truncate">
                           {hub.sub}
                         </span>
                       </div>
-                      <ArrowRight className="w-4 h-4 text-white/75 group-hover:text-white group-hover:translate-x-1 transition-all shrink-0" />
+                      <ArrowRight className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[rgb(var(--primary-color))] group-hover:translate-x-1 transition-all shrink-0" />
                     </div>
                   </button>
                 );
@@ -1092,70 +1261,69 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
 
         {/* Popular Blockbusters */}
         {movies && (activeCategory === 'all' || activeCategory === 'movies') && (
-          <InteractiveRow 
-            title="Popular Movies" 
-            icon={Film}
-            items={movies} 
+          <InteractiveRow
+            eyebrow="Cinema"
+            title="Popular Movies"
+            items={movies}
             viewAllLink="/discover?type=movie&sort=popularity.desc"
-            onSelect={handleSelect} 
+            onSelect={handleSelect}
           />
         )}
 
         {/* Popular TV Series */}
         {series && (activeCategory === 'all' || activeCategory === 'series') && (
-          <InteractiveRow 
-            title="Popular Series" 
-            icon={Tv}
-            items={series} 
+          <InteractiveRow
+            eyebrow="Television"
+            title="Popular Series"
+            items={series}
             viewAllLink="/discover?type=tv&sort=popularity.desc"
-            onSelect={handleSelect} 
+            onSelect={handleSelect}
           />
         )}
 
         {/* In Theaters / Now Playing */}
         {nowPlaying && nowPlaying.length > 0 && (activeCategory === 'all' || activeCategory === 'movies' || activeCategory === 'theaters') && (
-          <InteractiveRow 
-            title="Now in Theaters" 
-            icon={Ticket}
-            items={nowPlaying} 
+          <InteractiveRow
+            eyebrow="Box Office"
+            title="Now in Theaters"
+            items={nowPlaying}
             viewAllLink="/discover?type=movie"
-            onSelect={handleSelect} 
+            onSelect={handleSelect}
           />
         )}
 
         {/* Top Rated Films */}
         {topRatedMovies && (activeCategory === 'all' || activeCategory === 'movies' || activeCategory === 'top') && (
-          <InteractiveRow 
-            title="Top Rated Films" 
-            icon={Award}
-            items={topRatedMovies} 
+          <InteractiveRow
+            eyebrow="Critically Acclaimed"
+            title="Top Rated Films"
+            items={topRatedMovies}
             viewAllLink="/discover?type=movie&sort=vote_average.desc"
-            onSelect={handleSelect} 
+            onSelect={handleSelect}
           />
         )}
 
         {/* Upcoming Releases */}
         {upcomingMovies && upcomingMovies.length > 0 && (activeCategory === 'all' || activeCategory === 'theaters') && (
-          <InteractiveRow 
-            title="Upcoming Releases" 
-            icon={Clapperboard}
-            items={upcomingMovies} 
+          <InteractiveRow
+            eyebrow="Coming Soon"
+            title="Upcoming Releases"
+            items={upcomingMovies}
             viewAllLink="/discover?type=movie"
-            onSelect={handleSelect} 
+            onSelect={handleSelect}
           />
         )}
 
         {/* Top Rated Series */}
         {topRatedSeries && (activeCategory === 'all' || activeCategory === 'series' || activeCategory === 'top') && (
-          <InteractiveRow 
-            title="Top Rated Series" 
-            icon={Star}
-            items={topRatedSeries} 
+          <InteractiveRow
+            eyebrow="Acclaimed Television"
+            title="Top Rated Series"
+            items={topRatedSeries}
             viewAllLink="/discover?type=tv&sort=vote_average.desc"
-            onSelect={handleSelect} 
+            onSelect={handleSelect}
           />
         )}
-
       </div>
     </div>
   );

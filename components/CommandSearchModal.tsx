@@ -203,6 +203,11 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
                         <img
                           src={track.artwork}
                           alt=""
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = POSTER_FALLBACK_SVG;
+                          }}
                           className="w-10 h-10 rounded-lg object-cover bg-zinc-800 shrink-0 shadow group-hover:scale-105 transition-transform"
                         />
                         <div className="min-w-0 flex-1">
@@ -246,6 +251,11 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
                     <img 
                       src={poster} 
                       alt="" 
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = POSTER_FALLBACK_SVG;
+                      }}
                       className="w-10 h-14 rounded-lg object-cover bg-zinc-800 shrink-0 shadow group-hover:scale-105 transition-transform" 
                     />
                     <div className="min-w-0 flex-1">

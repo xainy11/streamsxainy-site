@@ -167,14 +167,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                 title="StreamHub Home"
               >
                 <StreamHubLogoMark className="w-8 h-8" />
-                <div className="flex flex-col leading-none">
-                  <span className="font-display font-bold text-[17px] tracking-tight text-[var(--text-main)] whitespace-nowrap">
-                    StreamHub
-                  </span>
-                  <span className="hidden sm:block text-[9px] font-semibold uppercase tracking-[0.18em] text-[var(--text-muted)] mt-0.5">
-                    Cinema · Pro
-                  </span>
-                </div>
+                <span className="font-display font-bold text-[17px] tracking-tight text-[var(--text-main)] whitespace-nowrap">
+                  StreamHub
+                </span>
               </Link>
             </div>
 
@@ -289,14 +284,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                     className="flex items-center gap-2.5 group"
                   >
                     <StreamHubLogoMark className="w-8 h-8" />
-                    <div className="flex flex-col leading-none">
-                      <span className="font-display font-bold text-lg tracking-tight text-[var(--text-main)]">
-                        StreamHub
-                      </span>
-                      <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[rgb(var(--primary-color))] mt-0.5">
-                        Pro Cinema
-                      </span>
-                    </div>
+                    <span className="font-display font-bold text-lg tracking-tight text-[var(--text-main)]">
+                      StreamHub
+                    </span>
                   </Link>
 
                   <button
@@ -477,6 +467,39 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
           </div>
         </div>
       )}
+
+      {/* Mobile Quick Navigation Dock */}
+      <nav
+        aria-label="Mobile navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 apple-glass border-t border-[var(--glass-border)] px-2 pb-[env(safe-area-inset-bottom)] flex items-center justify-around"
+      >
+        {[
+          { path: '/', label: 'Home', icon: Home },
+          { path: '/discover', label: 'Discover', icon: Compass },
+          { path: '/sports', label: 'Sports', icon: Trophy },
+          { path: '/livetv', label: 'Live TV', icon: Tv },
+          { path: '/music', label: 'Music', icon: Music2 },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = location.pathname === item.path || (item.path !== '/' && location.pathname.startsWith(item.path));
+          return (
+            <Link
+              key={item.path}
+              to={item.path}
+              onTouchStart={() => preloadRoute(item.path)}
+              aria-current={active ? 'page' : undefined}
+              className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl min-w-[56px] transition-colors ${
+                active
+                  ? 'text-[rgb(var(--primary-color))]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span className="text-[10px] font-semibold leading-none">{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
       <CommandSearchModal
         isOpen={isCommandOpen}
