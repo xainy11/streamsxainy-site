@@ -13,11 +13,11 @@ import { DirectVideoPlayer, isDirectPlayableStream } from '../components/DirectV
 import { MediaCard } from '../components/MediaCard';
 import { Skeleton } from '../components/Skeleton';
 import { 
-  ArrowLeft, Star, Youtube, Play, Tv, X, Server, AlertCircle, Download, 
+  ArrowLeft, Star, Youtube, Play, Tv, X, Server, Download, 
   Info, Plus, Check, ChevronRight, Layers, Share2, Loader2,
-  AlertTriangle, Home, Clock, Calendar, Users, Clapperboard, Film, 
-  ExternalLink, Image, Copy, Zap, CheckCircle2, ChevronDown, ListFilter,
-  DollarSign, Globe, Award, Heart, Search, Maximize2, Popcorn
+  AlertTriangle, Home, Clock, Users, Clapperboard, 
+  ExternalLink, Image, Zap, CheckCircle2, ChevronDown,
+  Award, Search, Maximize2, Popcorn
 } from 'lucide-react';
 
 export interface GalleryAssetItem {
@@ -49,7 +49,9 @@ export const Details: React.FC = () => {
   const anilistParam = new URLSearchParams(location.search).get('anilistId');
   const anilistId = Number(anilistParam || initialItem?.anilist_id) || undefined;
   
-  // Robustly determine media type from URL
+  // Robustly determine media type and route prefix from URL
+  const isApp = location.pathname.startsWith('/app');
+  const basePrefix = isApp ? '/app' : '';
   const type = location.pathname.includes('/tv/') ? MediaType.TV : MediaType.MOVIE;
   const tmdbId = parseInt(id || '0');
 
@@ -58,8 +60,23 @@ export const Details: React.FC = () => {
     setLogoLoadFailed(false);
     setShowServerPicker(false);
     setSelectedAssetIndex(null);
+    setShowPosterModal(false);
+    setShowTrailerModal(false);
+    setSelectedTrailer(null);
     setIsFullResLoaded(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setActiveTab('overview');
+    setActiveSection('none');
+    setDirectStreamList([]);
+    setActiveDirectIndex(0);
+    setSelectedSeason(1);
+    setSelectedEpisode(1);
+    setEpisodeSearchQuery('');
+    setOverviewExpanded(false);
+    setStreamQualityFilter('all');
+    setGalleryFilter('all');
+    setVideoFilter('all');
+    setIsAutoPlayingNext(false);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [id, type]);
 
   // React Query for Basic Details with all appended responses
@@ -155,11 +172,12 @@ export const Details: React.FC = () => {
   const [selectedEpisode, setSelectedEpisode] = useState(1);
   const [inLibrary, setInLibrary] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
-  const [activeSection, setActiveSection] = useState<'none' | 'player' | 'downloads'>('none');
+  const [activeSection, setActiveSection] = useState<'none' | 'player'>('none');
   const [directStreamList, setDirectStreamList] = useState<Stream[]>([]);
   const [activeDirectIndex, setActiveDirectIndex] = useState<number>(0);
   const [selectedTrailer, setSelectedTrailer] = useState<TMDBVideo | null>(null);
   const [showTrailerModal, setShowTrailerModal] = useState(false);
+  const [showPosterModal, setShowPosterModal] = useState(false);
   const [isAutoPlayingNext, setIsAutoPlayingNext] = useState(false);
   const [selectedAssetIndex, setSelectedAssetIndex] = useState<number | null>(null);
   const [galleryFilter, setGalleryFilter] = useState<'all' | 'wallpapers' | 'logos' | 'posters'>('all');
@@ -328,7 +346,9 @@ export const Details: React.FC = () => {
         const bestStream = streams.find(s => s.url) || streams[0];
         handleStreamPlay(bestStream);
       } else {
-        setActiveSection('downloads'); 
+        setActiveSection('none');
+        setActiveTab('streams');
+        showToast('No direct stream found — check Torrents & Streams');
       }
       setIsAutoPlayingNext(false);
     }
@@ -379,8 +399,8 @@ export const Details: React.FC = () => {
     const targetEpisode = episodeNum ?? selectedEpisode;
     const targetId = detail.id || tmdbId;
     const playerPath = type === MediaType.MOVIE
-      ? `/watch/movie/${targetId}`
-      : `/watch/tv/${targetId}/${targetSeason}/${targetEpisode}`;
+      ? `${basePrefix}/watch/movie/${targetId}`
+      : `${basePrefix}/watch/tv/${targetId}/${targetSeason}/${targetEpisode}`;
     
     const params = new URLSearchParams();
     if (effectiveAnilistId) params.set('anilistId', effectiveAnilistId.toString());
@@ -403,7 +423,7 @@ export const Details: React.FC = () => {
     navigate(`${playerPath}${query}`);
   };
 
-  const activateSection = (section: 'none' | 'player' | 'downloads') => {
+  const activateSection = (section: 'none' | 'player') => {
     if (section === 'player' && detail) {
       saveProgress({
         id: detail.id,
@@ -465,8 +485,12 @@ export const Details: React.FC = () => {
         // Fallback to clipboard
       }
     }
-    navigator.clipboard.writeText(window.location.href);
-    showToast('Link copied to clipboard!');
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast('Link copied to clipboard!');
+    } catch {
+      showToast('Copy URL from your browser bar to share');
+    }
   };
 
   // Helper metadata
@@ -653,9 +677,18 @@ export const Details: React.FC = () => {
     setIsFullResLoaded(false);
   }, [selectedAssetIndex]);
 
-  // Keyboard navigation for full-resolution lightbox
+  // Keyboard navigation for full-resolution lightbox, poster preview, and trailer modal
   useEffect(() => {
-    const handleGalleryKey = (e: KeyboardEvent) => {
+    const handleModalKeys = (e: KeyboardEvent) => {
+      if (showTrailerModal && e.key === 'Escape') {
+        setShowTrailerModal(false);
+        setSelectedTrailer(null);
+        return;
+      }
+      if (showPosterModal && e.key === 'Escape') {
+        setShowPosterModal(false);
+        return;
+      }
       if (selectedAssetIndex === null) return;
       if (e.key === 'Escape') {
         setSelectedAssetIndex(null);
@@ -665,9 +698,30 @@ export const Details: React.FC = () => {
         setSelectedAssetIndex(prev => (prev !== null && prev > 0 ? prev - 1 : filteredGalleryAssets.length - 1));
       }
     };
-    window.addEventListener('keydown', handleGalleryKey);
-    return () => window.removeEventListener('keydown', handleGalleryKey);
-  }, [selectedAssetIndex, filteredGalleryAssets.length]);
+    window.addEventListener('keydown', handleModalKeys);
+    return () => window.removeEventListener('keydown', handleModalKeys);
+  }, [selectedAssetIndex, filteredGalleryAssets.length, showTrailerModal, showPosterModal]);
+
+  const posterGalleryIndex = useMemo(() => {
+    if (!allGalleryAssets.length) return -1;
+    if (detail?.poster_path) {
+      const exactIdx = allGalleryAssets.findIndex(
+        a => a.type === 'poster' && a.file_path === detail.poster_path
+      );
+      if (exactIdx >= 0) return exactIdx;
+    }
+    return allGalleryAssets.findIndex(a => a.type === 'poster');
+  }, [allGalleryAssets, detail?.poster_path]);
+
+  const handleOpenPoster = () => {
+    if (!detail?.poster_path && posterUrl === POSTER_FALLBACK_SVG) return;
+    if (posterGalleryIndex >= 0) {
+      setGalleryFilter('all');
+      setSelectedAssetIndex(posterGalleryIndex);
+    } else {
+      setShowPosterModal(true);
+    }
+  };
 
   // English or Original Language Logo artwork (never unrelated 3rd languages)
   const officialLogo = useMemo(() => {
@@ -763,90 +817,105 @@ export const Details: React.FC = () => {
 
       {/* Floating Sticky Bar on Scroll */}
       <div 
-        className={`fixed top-[57px] inset-x-0 z-30 bg-[var(--bg-main)]/95 backdrop-blur-xl border-b border-white/10 transition-all duration-300 py-2.5 px-4 sm:px-8 flex items-center justify-between shadow-lg ${
+        className={`fixed ${isApp ? 'top-0' : 'top-[60px] sm:top-[64px]'} inset-x-0 z-30 bg-[var(--bg-main)]/95 backdrop-blur-xl border-b border-[var(--border-color)] transition-all duration-300 py-2.5 shadow-lg ${
           showStickyHeader ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'
         }`}
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <img src={posterUrl} alt="" className="w-8 h-11 object-cover rounded shadow shrink-0" />
-          <div className="min-w-0">
-            <h4 className="text-sm font-bold text-[var(--text-main)] truncate">{title}</h4>
-            <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-              <span className="flex items-center gap-1 text-amber-400 font-semibold">
-                <Star className="w-3 h-3 fill-amber-400" /> {rating}
-              </span>
-              <span>·</span>
-              <span>{releaseYear}</span>
-              {type === MediaType.TV && (
-                <>
-                  <span>·</span>
-                  <span>{detail?.number_of_seasons || 1} Seasons</span>
-                </>
-              )}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src={posterUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={(e) => { e.currentTarget.src = POSTER_FALLBACK_SVG; }}
+              className="w-8 h-11 object-cover rounded shadow shrink-0"
+            />
+            <div className="min-w-0">
+              <h4 className="text-sm font-bold text-[var(--text-main)] truncate">{title}</h4>
+              <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                <span className="flex items-center gap-1 text-amber-400 font-semibold">
+                  <Star className="w-3 h-3 fill-amber-400" /> {rating}
+                </span>
+                <span>·</span>
+                <span>{releaseYear}</span>
+                {type === MediaType.TV && (
+                  <>
+                    <span>·</span>
+                    <span>{detail?.number_of_seasons || 1} Seasons</span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {isShowUnreleased ? (
-            <div className="bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5" />
-              <span>Upcoming</span>
-            </div>
-          ) : (
+          <div className="flex items-center gap-2 shrink-0">
+            {isShowUnreleased ? (
+              <div className="bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
+                <span>Upcoming</span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openVidyPlayer()}
+                className="bg-[rgb(var(--primary-color))] text-white text-xs sm:text-sm font-bold px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-lg flex items-center gap-1.5 shadow-md hover:brightness-110 transition-all cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span className="hidden sm:inline">Play</span>
+              </button>
+            )}
             <button
-              onClick={() => openVidyPlayer()}
-              className="bg-[rgb(var(--primary-color))] text-white text-xs sm:text-sm font-bold px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-lg flex items-center gap-1.5 shadow-md hover:brightness-110 transition-all"
+              type="button"
+              onClick={toggleLibrary}
+              className={`p-2 rounded-lg border text-xs transition-colors cursor-pointer ${
+                inLibrary 
+                  ? 'bg-[rgb(var(--primary-color))]/15 border-[rgb(var(--primary-color))] text-[rgb(var(--primary-color))]' 
+                  : 'bg-[var(--bg-card)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              }`}
+              title={inLibrary ? 'In Watchlist' : 'Add to Watchlist'}
+              aria-label={inLibrary ? 'In Watchlist' : 'Add to Watchlist'}
             >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span className="hidden sm:inline">Play</span>
+              {inLibrary ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
             </button>
-          )}
-          <button
-            onClick={toggleLibrary}
-            className={`p-2 rounded-lg border text-xs transition-colors ${
-              inLibrary 
-                ? 'bg-[rgb(var(--primary-color))]/15 border-[rgb(var(--primary-color))] text-[rgb(var(--primary-color))]' 
-                : 'bg-[var(--bg-card)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-            }`}
-            title={inLibrary ? 'In Watchlist' : 'Add to Watchlist'}
-          >
-            {inLibrary ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          </button>
-          <button
-            onClick={handleShare}
-            className="p-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
-            title="Share"
-          >
-            <Share2 className="w-4 h-4" />
-          </button>
-          {imdbId && (
-            <a
-              href={`https://www.imdb.com/title/${imdbId}/`}
-              target="_blank"
-              rel="noreferrer"
-              className="p-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] text-amber-400 hover:text-amber-300 transition-colors"
-              title={`Open on IMDb (${imdbId})`}
+            <button
+              type="button"
+              onClick={handleShare}
+              className="p-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+              title="Share"
+              aria-label="Share"
             >
-              <Clapperboard className="w-4 h-4" />
-            </a>
-          )}
-          {(type === MediaType.MOVIE || type === MediaType.TV) && (
-            <a
-              href={`https://letterboxd.com/search/${encodeURIComponent(`${title} ${releaseYear || ''}`.trim())}/`}
-              target="_blank"
-              rel="noreferrer"
-              className="p-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
-              title="Search on Letterboxd"
-            >
-              <Popcorn className="w-4 h-4" />
-            </a>
-          )}
+              <Share2 className="w-4 h-4" />
+            </button>
+            {imdbId && (
+              <a
+                href={`https://www.imdb.com/title/${imdbId}/`}
+                target="_blank"
+                rel="noreferrer"
+                className="p-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] text-amber-400 hover:text-amber-300 transition-colors"
+                title={`Open on IMDb (${imdbId})`}
+                aria-label={`Open on IMDb (${imdbId})`}
+              >
+                <Clapperboard className="w-4 h-4" />
+              </a>
+            )}
+            {(type === MediaType.MOVIE || type === MediaType.TV) && (
+              <a
+                href={`https://letterboxd.com/search/${encodeURIComponent(`${title} ${releaseYear || ''}`.trim())}/`}
+                target="_blank"
+                rel="noreferrer"
+                className="p-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
+                title="Search on Letterboxd"
+                aria-label="Search on Letterboxd"
+              >
+                <Popcorn className="w-4 h-4" />
+              </a>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Cinematic Hero Section */}
-      <div ref={heroRef} className="relative w-full min-h-[420px] sm:min-h-[480px] lg:min-h-[540px] flex flex-col justify-end overflow-visible">
+      {/* Cinematic Hero Section — dark cinema canvas so white logos & backdrop scrims remain legible in both Dark and Light themes */}
+      <div ref={heroRef} className="relative w-full min-h-[420px] sm:min-h-[480px] lg:min-h-[540px] flex flex-col justify-end overflow-visible bg-[#0a0a0d] text-white border-b border-[var(--border-color)]">
         {/* Layer 1: High Resolution Backdrop Image */}
         {backdropUrl ? (
           <div className="absolute inset-0 z-0 overflow-hidden">
@@ -856,39 +925,41 @@ export const Details: React.FC = () => {
               sizes="100vw"
               alt={title}
               loading="eager"
+              referrerPolicy="no-referrer"
               {...({ fetchpriority: 'high' } as any)}
               className="w-full h-full object-cover object-center lg:object-top transform scale-105 filter brightness-95 contrast-105" 
             />
             {/* Vignette gradients for immaculate readability */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-main)] via-[var(--bg-main)]/65 to-[var(--bg-main)]/20" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[var(--bg-main)] via-[var(--bg-main)]/80 to-transparent w-full lg:w-3/4" />
-            <div className="absolute inset-0 bg-radial-gradient from-transparent via-transparent to-[var(--bg-main)]/90" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0d] via-[#0a0a0d]/65 to-[#0a0a0d]/25" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0a0a0d] via-[#0a0a0d]/80 to-transparent w-full lg:w-3/4" />
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,transparent_25%,rgba(10,10,13,0.9)_100%)]" />
           </div>
         ) : (
-          <div className="absolute inset-0 bg-gradient-to-b from-[#18181b] to-[var(--bg-main)]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#18181b] to-[#0a0a0d]" />
         )}
 
         {/* Layer 2: Breadcrumbs & Back Navigation */}
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-2 w-full flex items-center justify-between">
-          <nav className="flex items-center gap-2 text-xs font-medium text-[var(--text-muted)]">
-            <Link to={location.pathname.startsWith('/app') ? '/app' : '/'} className="hover:text-[var(--text-main)] transition-colors flex items-center gap-1">
+          <nav className="flex items-center gap-2 text-xs font-medium text-white/70">
+            <Link to={basePrefix || '/'} className="hover:text-white transition-colors flex items-center gap-1">
               <Home className="w-3.5 h-3.5" />
               <span>Home</span>
             </Link>
             <span>/</span>
             <Link 
               to={type === MediaType.TV ? "/discover?type=tv" : "/discover?type=movie"} 
-              className="hover:text-[var(--text-main)] transition-colors"
+              className="hover:text-white transition-colors"
             >
               {type === MediaType.TV ? 'Series' : 'Movies'}
             </Link>
             <span>/</span>
-            <span className="text-[var(--text-main)] font-semibold truncate max-w-[200px] sm:max-w-xs">{title}</span>
+            <span className="text-white font-semibold truncate max-w-[170px] sm:max-w-xs">{title}</span>
           </nav>
 
           <button 
+            type="button"
             onClick={() => navigate(-1)} 
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors bg-black/40 hover:bg-black/60 px-3 py-1.5 rounded-lg border border-white/10 backdrop-blur-sm"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-white/85 hover:text-white transition-colors bg-black/50 hover:bg-black/75 px-3 py-1.5 rounded-lg border border-white/15 backdrop-blur-sm cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> <span>Back</span>
           </button>
@@ -900,16 +971,25 @@ export const Details: React.FC = () => {
             
             {/* Poster Card Column (Desktop) */}
             <div className="hidden lg:block shrink-0">
-              <div className="relative rounded-2xl overflow-hidden shadow-2xl shadow-black/80 border border-white/15 aspect-[2/3] bg-[var(--bg-card)] group">
+              <button
+                type="button"
+                onClick={handleOpenPoster}
+                aria-label="Enlarge poster"
+                className="relative w-full text-left rounded-2xl overflow-hidden shadow-2xl shadow-black/80 border border-white/15 aspect-[2/3] bg-[#141418] group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary-color))]"
+              >
                 <img 
                   src={posterUrl} 
                   alt={title} 
+                  referrerPolicy="no-referrer"
+                  onError={(e) => { e.currentTarget.src = POSTER_FALLBACK_SVG; }}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
-                  <span className="text-xs text-white/90 font-medium">Click to enlarge poster</span>
+                  <span className="text-xs text-white/90 font-medium flex items-center gap-1.5">
+                    <Maximize2 className="w-3.5 h-3.5" /> Click to enlarge poster
+                  </span>
                 </div>
-              </div>
+              </button>
             </div>
 
             {/* Hero Main Info Column */}
@@ -917,9 +997,20 @@ export const Details: React.FC = () => {
               
               {/* Mobile Poster & Title Lockup */}
               <div className="lg:hidden flex gap-4 mb-4 items-center">
-                <div className="w-24 sm:w-28 shrink-0 rounded-xl overflow-hidden shadow-2xl border border-white/15 aspect-[2/3] bg-[var(--bg-card)]">
-                  <img src={posterUrl} alt="" className="w-full h-full object-cover" />
-                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenPoster}
+                  aria-label="Enlarge poster"
+                  className="w-24 sm:w-28 shrink-0 rounded-xl overflow-hidden shadow-2xl border border-white/15 aspect-[2/3] bg-[#141418] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary-color))]"
+                >
+                  <img
+                    src={posterUrl}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={(e) => { e.currentTarget.src = POSTER_FALLBACK_SVG; }}
+                    className="w-full h-full object-cover"
+                  />
+                </button>
                 <div className="flex flex-col justify-center min-w-0 flex-1">
                   <div className="flex items-center gap-2 mb-1">
                     {isAnime ? (
@@ -1137,8 +1228,8 @@ export const Details: React.FC = () => {
                     </button>
 
                     {showServerPicker && (
-                      <div className="absolute top-full left-0 mt-2.5 w-72 bg-[#121318]/95 border border-white/15 rounded-2xl shadow-2xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2 backdrop-blur-2xl ring-1 ring-white/10">
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] px-3 py-1.5 border-b border-white/10 flex items-center justify-between">
+                      <div className="absolute top-full left-0 mt-2.5 w-72 max-w-[calc(100vw-2rem)] bg-[#121318]/95 border border-white/15 rounded-2xl shadow-2xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2 backdrop-blur-2xl ring-1 ring-white/10">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-white/60 px-3 py-1.5 border-b border-white/10 flex items-center justify-between">
                           <span className="flex items-center gap-1.5 text-white/80 font-bold">
                             <Zap className="w-3.5 h-3.5 text-amber-400" /> Fast Stream Servers
                           </span>
@@ -1147,9 +1238,11 @@ export const Details: React.FC = () => {
                         <div className="max-h-64 overflow-y-auto custom-scrollbar space-y-1 mt-1.5 pr-0.5">
                           {fastServers.map(srv => {
                             const isSelected = selectedServer === srv.id;
+                            const healthKey = `${type === MediaType.TV ? 'tv' : 'movie'}:${srv.id}`;
                             return (
                               <button
                                 key={srv.id}
+                                type="button"
                                 onClick={() => {
                                   setSelectedServer(srv.id);
                                   setShowServerPicker(false);
@@ -1168,7 +1261,7 @@ export const Details: React.FC = () => {
                                     <Server className="w-4 h-4 text-white/40 shrink-0" />
                                   )}
                                   <span
-                                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${healthDotClass(getHealthBook(), `movie:${srv.id}`)}`}
+                                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${healthDotClass(getHealthBook(), healthKey)}`}
                                     title="Server health"
                                   />
                                   <div className="text-left min-w-0">
@@ -1195,24 +1288,26 @@ export const Details: React.FC = () => {
                 {/* Trailer Button */}
                 {primaryTrailer && (
                   <button
+                    type="button"
                     onClick={() => {
                       setSelectedTrailer(primaryTrailer);
                       setShowTrailerModal(true);
                     }}
-                    className="flex items-center justify-center gap-2 py-3 px-5 rounded-xl font-semibold border border-white/20 bg-black/40 hover:bg-black/60 text-white backdrop-blur-md transition-all hover:border-red-500/60 hover:text-red-400 group"
+                    className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-3 sm:px-5 rounded-xl font-semibold border border-white/20 bg-black/40 hover:bg-black/60 text-white backdrop-blur-md transition-all hover:border-red-500/60 hover:text-red-400 group cursor-pointer"
                   >
                     <Youtube className="w-4 h-4 text-red-500 group-hover:scale-110 transition-transform" />
-                    <span className="text-sm">Trailer</span>
+                    <span className="text-xs sm:text-sm">Trailer</span>
                   </button>
                 )}
 
                 {/* Torrents / Streams Drawer Trigger */}
                 <button
+                  type="button"
                   onClick={() => {
                     setActiveTab('streams');
                     sectionContainerRef.current?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="flex items-center justify-center gap-2 py-3 px-5 rounded-xl font-semibold border border-white/15 bg-white/10 hover:bg-white/15 text-white backdrop-blur-md transition-all text-sm"
+                  className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-3 sm:px-5 rounded-xl font-semibold border border-white/15 bg-white/10 hover:bg-white/15 text-white backdrop-blur-md transition-all text-xs sm:text-sm cursor-pointer"
                 >
                   <Zap className="w-4 h-4 text-amber-400" />
                   <span>Streams ({streams.length})</span>
@@ -1220,8 +1315,9 @@ export const Details: React.FC = () => {
 
                 {/* Watchlist Toggle */}
                 <button
+                  type="button"
                   onClick={toggleLibrary}
-                  className={`p-3 rounded-xl border transition-all flex items-center justify-center ${
+                  className={`p-2.5 sm:p-3 rounded-xl border transition-all flex items-center justify-center cursor-pointer ${
                     inLibrary
                       ? 'bg-[rgba(var(--primary-color),0.2)] border-[rgb(var(--primary-color))] text-[rgb(var(--primary-color))]'
                       : 'bg-black/40 hover:bg-black/60 border-white/15 text-white/80 hover:text-white'
@@ -1229,17 +1325,18 @@ export const Details: React.FC = () => {
                   title={inLibrary ? 'In Watchlist' : 'Add to Watchlist'}
                   aria-label={inLibrary ? 'In Watchlist' : 'Add to Watchlist'}
                 >
-                  {inLibrary ? <Check className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
+                  {inLibrary ? <Check className="w-4 h-4 sm:w-5 sm:h-5" /> : <Plus className="w-4 h-4 sm:w-5 sm:h-5" />}
                 </button>
 
                 {/* Share Button */}
                 <button
+                  type="button"
                   onClick={handleShare}
-                  className="p-3 rounded-xl border border-white/15 bg-black/40 hover:bg-black/60 text-white/80 hover:text-white transition-all flex items-center justify-center"
+                  className="p-2.5 sm:p-3 rounded-xl border border-white/15 bg-black/40 hover:bg-black/60 text-white/80 hover:text-white transition-all flex items-center justify-center cursor-pointer"
                   title="Share"
                   aria-label="Share"
                 >
-                  <Share2 className="w-5 h-5" />
+                  <Share2 className="w-4 h-4 sm:w-5 sm:h-5" />
                 </button>
               </div>
 
@@ -1255,11 +1352,12 @@ export const Details: React.FC = () => {
         <div className="mb-8 border-b border-[var(--border-color)] pb-3">
           <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
             <button
+              type="button"
               onClick={() => setActiveTab('overview')}
               className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
                 activeTab === 'overview'
                   ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
-                  : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-white/20'
+                  : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)]/40'
               }`}
             >
               <Info className="w-4 h-4" />
@@ -1268,11 +1366,12 @@ export const Details: React.FC = () => {
 
             {type === MediaType.TV && (
               <button
+                type="button"
                 onClick={() => setActiveTab('episodes')}
                 className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
                   activeTab === 'episodes'
                     ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
-                    : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-white/20'
+                    : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)]/40'
                 }`}
               >
                 <Tv className="w-4 h-4" />
@@ -1288,11 +1387,12 @@ export const Details: React.FC = () => {
             )}
 
             <button
+              type="button"
               onClick={() => setActiveTab('streams')}
               className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
                 activeTab === 'streams'
                   ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
-                  : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-white/20'
+                  : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)]/40'
               }`}
             >
               <Download className="w-4 h-4" />
@@ -1308,11 +1408,12 @@ export const Details: React.FC = () => {
 
             {sortedVideos.length > 0 && (
               <button
+                type="button"
                 onClick={() => setActiveTab('videos')}
                 className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
                   activeTab === 'videos'
                     ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
-                    : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-white/20'
+                    : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)]/40'
                 }`}
               >
                 <Youtube className="w-4 h-4 text-red-500" />
@@ -1322,11 +1423,12 @@ export const Details: React.FC = () => {
 
             {allGalleryAssets.length > 0 && (
               <button
+                type="button"
                 onClick={() => setActiveTab('photos')}
                 className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
                   activeTab === 'photos'
                     ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
-                    : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-white/20'
+                    : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)]/40'
                 }`}
               >
                 <Image className="w-4 h-4 text-purple-400" />
@@ -1346,7 +1448,7 @@ export const Details: React.FC = () => {
           
           {/* Active Direct Video Player Section (if activated) */}
           {activeSection === 'player' && directStreamList.length > 0 && (
-            <div className="mb-10 w-full shadow-2xl ring-1 ring-white/10 rounded-2xl overflow-hidden">
+            <div className="mb-10 w-full shadow-2xl border border-[var(--border-color)] rounded-2xl overflow-visible bg-black">
               <DirectVideoPlayer
                 streams={directStreamList}
                 activeStreamIndex={activeDirectIndex}
@@ -1386,6 +1488,7 @@ export const Details: React.FC = () => {
                 }
                 autoplayNext={true}
                 onNextEpisode={handleNextEpisode}
+                scopeShortcutsToFocus={true}
                 stageClassName="aspect-video"
               />
             </div>
@@ -1424,15 +1527,18 @@ export const Details: React.FC = () => {
                       </h4>
                       <div className="flex flex-wrap gap-4">
                         {directors.map((person, idx) => (
-                          <div 
+                          <button
+                            type="button"
                             key={`${person.id}-${idx}`}
-                            onClick={() => navigate(`/person/${person.id}`)}
-                            className="flex items-center gap-3 bg-[var(--bg-card)] border border-[var(--border-color)] p-2.5 pr-4 rounded-xl cursor-pointer hover:border-[rgb(var(--primary-color))] transition-colors group"
+                            onClick={() => navigate(`${basePrefix}/person/${person.id}`)}
+                            className="flex items-center gap-3 text-left bg-[var(--bg-card)] border border-[var(--border-color)] p-2.5 pr-4 rounded-xl cursor-pointer hover:border-[rgb(var(--primary-color))] transition-colors group"
                           >
                             <div className="w-10 h-10 rounded-lg overflow-hidden bg-[var(--bg-hover)] shrink-0">
                               <img 
                                 src={person.profile_path ? `${TMDB_POSTER_BASE}${person.profile_path}` : AVATAR_FALLBACK_SVG} 
                                 alt={person.name}
+                                referrerPolicy="no-referrer"
+                                onError={(e) => { e.currentTarget.src = AVATAR_FALLBACK_SVG; }}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                               />
                             </div>
@@ -1442,7 +1548,7 @@ export const Details: React.FC = () => {
                               </p>
                               <p className="text-xs text-[var(--text-muted)]">{person.role}</p>
                             </div>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -1466,13 +1572,15 @@ export const Details: React.FC = () => {
                           <button
                             type="button"
                             key={`${actor.id}-${idx}`}
-                            onClick={() => navigate(`/person/${actor.id}`)}
+                            onClick={() => navigate(`${basePrefix}/person/${actor.id}`)}
                             className="w-28 shrink-0 text-left cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary-color))] rounded-xl"
                           >
                             <div className="w-full aspect-[2/3] rounded-xl overflow-hidden mb-2 bg-[var(--bg-card)] border border-[var(--border-color)] group-hover:border-[rgb(var(--primary-color))] transition-all shadow-md">
                               <img 
                                 src={actor.profile_path ? `${TMDB_POSTER_BASE}${actor.profile_path}` : AVATAR_FALLBACK_SVG} 
                                 alt={actor.name}
+                                referrerPolicy="no-referrer"
+                                onError={(e) => { e.currentTarget.src = AVATAR_FALLBACK_SVG; }}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               />
                             </div>
@@ -1497,8 +1605,9 @@ export const Details: React.FC = () => {
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                         {keyCrew.map((crew, idx) => (
                           <button
+                            type="button"
                             key={idx}
-                            onClick={() => crew.id && navigate(`/person/${crew.id}`)}
+                            onClick={() => crew.id && navigate(`${basePrefix}/person/${crew.id}`)}
                             className="bg-[var(--bg-card)] p-3 rounded-xl border border-[var(--border-subtle)] text-left hover:border-[rgb(var(--primary-color))]/50 transition-colors group cursor-pointer"
                           >
                             <p className="text-xs text-[var(--text-muted)]">{crew.role}</p>
@@ -1653,11 +1762,12 @@ export const Details: React.FC = () => {
                         {(fetchedDetail.networks || fetchedDetail.production_companies)?.slice(0, 4).map(company => (
                           <div key={company.id} className="flex items-center gap-3">
                             {company.logo_path ? (
-                              <div className="w-12 h-7 bg-white/10 rounded p-1 flex items-center justify-center shrink-0">
+                              <div className="w-12 h-7 bg-white/95 rounded-md p-1 flex items-center justify-center shrink-0 border border-[var(--border-color)]">
                                 <img 
                                   src={`${TMDB_IMAGE_BASE}${company.logo_path}`} 
                                   alt={company.name} 
-                                  className="max-h-full max-w-full object-contain filter invert opacity-90" 
+                                  referrerPolicy="no-referrer"
+                                  className="max-h-full max-w-full object-contain" 
                                 />
                               </div>
                             ) : (
@@ -1846,7 +1956,8 @@ export const Details: React.FC = () => {
                             }`}
                           >
                             {/* 16:9 Episode Thumbnail */}
-                            <div 
+                            <button
+                              type="button"
                               onClick={() => {
                                 if (isEpUpcoming) {
                                   showToast(`Episode ${ep.episode_number} has not aired yet.${ep.air_date ? ` Airs on ${ep.air_date}.` : ''}`);
@@ -1855,13 +1966,14 @@ export const Details: React.FC = () => {
                                 setSelectedEpisode(ep.episode_number);
                                 openVidyPlayer(selectedSeason, ep.episode_number);
                               }}
-                              className={`w-full md:w-56 aspect-video rounded-xl overflow-hidden bg-black/50 shrink-0 relative shadow-md transition-shadow ${
+                              className={`w-full md:w-56 aspect-video rounded-xl overflow-hidden bg-black/50 shrink-0 relative text-left shadow-md transition-shadow ${
                                 isEpUpcoming ? 'cursor-not-allowed opacity-75' : 'cursor-pointer group-hover:shadow-xl'
                               }`}
                             >
                               <img 
                                 src={stillUrl} 
                                 alt={ep.name} 
+                                referrerPolicy="no-referrer"
                                 onError={(e) => {
                                   if (posterUrl && e.currentTarget.src !== posterUrl) {
                                     e.currentTarget.src = posterUrl;
@@ -1903,7 +2015,7 @@ export const Details: React.FC = () => {
                                   {ep.runtime}m
                                 </span>
                               )}
-                            </div>
+                            </button>
 
                             {/* Episode Info */}
                             <div className="flex-1 flex flex-col justify-between min-w-0">
@@ -2135,18 +2247,20 @@ export const Details: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {(videoFilter === 'trailers' ? officialTrailers : videoFilter === 'clips' ? otherClips : sortedVideos).map(video => (
-                  <div
+                  <button
+                    type="button"
                     key={video.id}
                     onClick={() => {
                       setSelectedTrailer(video);
                       setShowTrailerModal(true);
                     }}
-                    className="group bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl overflow-hidden cursor-pointer shadow-lg hover:border-[rgb(var(--primary-color))] transition-all"
+                    className="group text-left bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl overflow-hidden cursor-pointer shadow-lg hover:border-[rgb(var(--primary-color))] transition-all"
                   >
                     <div className="relative aspect-video bg-black/60 overflow-hidden">
                       <img 
                         src={`https://img.youtube.com/vi/${video.key}/hqdefault.jpg`} 
                         alt={video.name}
+                        referrerPolicy="no-referrer"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
                       />
                       <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors flex items-center justify-center">
@@ -2166,7 +2280,7 @@ export const Details: React.FC = () => {
                         <Youtube className="w-3.5 h-3.5 text-red-500" /> YouTube
                       </p>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -2248,10 +2362,11 @@ export const Details: React.FC = () => {
                   const isPoster = asset.type === 'poster';
 
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={asset.id}
                       onClick={() => setSelectedAssetIndex(idx)}
-                      className={`relative rounded-2xl overflow-hidden border border-[var(--border-color)] cursor-pointer group shadow-md hover:shadow-2xl hover:border-[rgb(var(--primary-color))] transition-all ${
+                      className={`relative text-left rounded-2xl overflow-hidden border border-[var(--border-color)] cursor-pointer group shadow-md hover:shadow-2xl hover:border-[rgb(var(--primary-color))] transition-all ${
                         isPoster ? 'aspect-[2/3]' : 'aspect-video'
                       } ${isLogo ? 'bg-[#121318] p-5 flex items-center justify-center' : 'bg-[var(--bg-card)]'}`}
                     >
@@ -2259,6 +2374,7 @@ export const Details: React.FC = () => {
                         src={`${isLogo ? TMDB_IMAGE_BASE : TMDB_BACKDROP_W780}${asset.file_path}`} 
                         alt={asset.title} 
                         loading="lazy"
+                        referrerPolicy="no-referrer"
                         className={`transition-transform duration-500 group-hover:scale-105 ${
                           isLogo ? 'max-h-[85%] max-w-[85%] object-contain filter drop-shadow-md' : 'w-full h-full object-cover'
                         }`} 
@@ -2290,7 +2406,7 @@ export const Details: React.FC = () => {
                           {asset.resolutionText} px
                         </span>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -2302,12 +2418,13 @@ export const Details: React.FC = () => {
         {/* FRANCHISE & UNIVERSE COLLECTION (If movie belongs to one) */}
         {collection && collection.parts && collection.parts.length > 0 && (
           <div className="mt-14 pt-10 border-t border-[var(--border-color)]">
-            <div className="relative rounded-3xl overflow-hidden border border-white/10 mb-8 p-6 sm:p-8 bg-gradient-to-r from-black/80 to-[var(--bg-card)]">
+            <div className="relative rounded-3xl overflow-hidden border border-[var(--border-color)] mb-8 p-6 sm:p-8 bg-gradient-to-r from-[#0a0a0d] via-[#111218] to-[#171821]">
               {collection.backdrop_path && (
                 <img 
                   src={`${TMDB_IMAGE_BASE}${collection.backdrop_path}`} 
                   alt="" 
-                  className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none" 
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none" 
                 />
               )}
               <div className="relative z-10 max-w-2xl">
@@ -2319,7 +2436,7 @@ export const Details: React.FC = () => {
                   {collection.name}
                 </h3>
                 {collection.overview && (
-                  <p className="text-sm text-white/70 line-clamp-2 mb-4 leading-relaxed">
+                  <p className="text-sm text-white/75 line-clamp-2 mb-4 leading-relaxed">
                     {collection.overview}
                   </p>
                 )}
@@ -2331,7 +2448,7 @@ export const Details: React.FC = () => {
                 <MediaCard 
                   key={part.id} 
                   item={{ ...part, media_type: MediaType.MOVIE }} 
-                  onClick={() => navigate(`/movie/${part.id}`)} 
+                  onClick={() => navigate(`${basePrefix}/movie/${part.id}`)} 
                 />
               ))}
             </div>
@@ -2351,7 +2468,7 @@ export const Details: React.FC = () => {
                 <MediaCard 
                   key={rec.id} 
                   item={rec} 
-                  onClick={() => navigate(rec.media_type === MediaType.MOVIE ? `/movie/${rec.id}` : `/tv/${rec.id}`)} 
+                  onClick={() => navigate(rec.media_type === MediaType.MOVIE ? `${basePrefix}/movie/${rec.id}` : `${basePrefix}/tv/${rec.id}`)} 
                 />
               ))}
             </div>
@@ -2369,6 +2486,9 @@ export const Details: React.FC = () => {
 
         return (
           <div 
+            role="dialog"
+            aria-modal="true"
+            aria-label={currentAsset.title}
             className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-black/95 backdrop-blur-xl p-3 sm:p-6 animate-in fade-in"
             onClick={() => setSelectedAssetIndex(null)}
           >
@@ -2430,9 +2550,11 @@ export const Details: React.FC = () => {
                 </a>
 
                 <button 
+                  type="button"
                   onClick={() => setSelectedAssetIndex(null)} 
                   className="text-white/80 hover:text-white bg-white/10 hover:bg-red-600/80 p-2 rounded-xl border border-white/15 transition-colors cursor-pointer"
                   title="Close (Esc)"
+                  aria-label="Close lightbox"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2447,22 +2569,26 @@ export const Details: React.FC = () => {
               {filteredGalleryAssets.length > 1 && (
                 <>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedAssetIndex(prev => prev !== null && prev > 0 ? prev - 1 : filteredGalleryAssets.length - 1);
                     }}
                     className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 p-3 sm:p-3.5 rounded-full bg-black/70 hover:bg-black/90 text-white border border-white/20 transition-all z-30 cursor-pointer shadow-2xl hover:scale-105"
                     title="Previous (Left Arrow)"
+                    aria-label="Previous image"
                   >
                     <ArrowLeft className="w-5 h-5" />
                   </button>
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedAssetIndex(prev => prev !== null && prev < filteredGalleryAssets.length - 1 ? prev + 1 : 0);
                     }}
                     className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 p-3 sm:p-3.5 rounded-full bg-black/70 hover:bg-black/90 text-white border border-white/20 transition-all z-30 cursor-pointer shadow-2xl hover:scale-105"
                     title="Next (Right Arrow)"
+                    aria-label="Next image"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
@@ -2478,6 +2604,7 @@ export const Details: React.FC = () => {
                   <img 
                     src={previewUrl} 
                     alt="" 
+                    referrerPolicy="no-referrer"
                     className="absolute inset-0 w-full h-full object-contain filter blur-sm scale-100 opacity-60" 
                   />
                 )}
@@ -2495,7 +2622,9 @@ export const Details: React.FC = () => {
                 <img 
                   src={originalUrl} 
                   alt={currentAsset.title} 
+                  referrerPolicy="no-referrer"
                   onLoad={() => setIsFullResLoaded(true)}
+                  onError={() => setIsFullResLoaded(true)}
                   className={`max-h-[80vh] max-w-[92vw] object-contain transition-opacity duration-300 relative z-10 ${
                     isFullResLoaded ? 'opacity-100' : 'opacity-0'
                   }`} 
@@ -2518,9 +2647,42 @@ export const Details: React.FC = () => {
         );
       })()}
 
+      {/* STANDALONE POSTER LIGHTBOX FALLBACK (e.g., AniList or items without gallery posters) */}
+      {showPosterModal && posterUrl !== POSTER_FALLBACK_SVG && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${title} Poster`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-xl p-4 sm:p-8 animate-in fade-in"
+          onClick={() => setShowPosterModal(false)}
+        >
+          <div className="relative max-w-lg w-full flex flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setShowPosterModal(false)}
+              className="self-end bg-white/10 hover:bg-red-600/80 text-white p-2 rounded-xl border border-white/15 transition-colors cursor-pointer"
+              title="Close (Esc)"
+              aria-label="Close poster lightbox"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <img
+              src={detail?.poster_path && !detail.poster_path.startsWith('http') ? `${TMDB_IMAGE_ORIGINAL}${detail.poster_path}` : posterUrl}
+              alt={`${title} Poster`}
+              referrerPolicy="no-referrer"
+              onError={(e) => { e.currentTarget.src = posterUrl; }}
+              className="max-h-[82vh] w-auto rounded-2xl shadow-2xl border border-white/15 object-contain"
+            />
+          </div>
+        </div>
+      )}
+
       {/* TRAILER MODAL DIALOG */}
       {showTrailerModal && selectedTrailer && (
         <div 
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedTrailer.name}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-4 animate-in fade-in"
           onClick={() => {
             setShowTrailerModal(false);
@@ -2532,21 +2694,21 @@ export const Details: React.FC = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <button 
+              type="button"
               onClick={() => {
                 setShowTrailerModal(false);
                 setSelectedTrailer(null);
               }} 
-              className="absolute top-4 right-4 z-10 bg-black/60 hover:bg-red-600 text-white p-2 rounded-xl transition-colors shadow-lg"
-              title="Close trailer"
+              className="absolute top-4 right-4 z-10 bg-black/60 hover:bg-red-600 text-white p-2 rounded-xl transition-colors shadow-lg cursor-pointer"
+              title="Close trailer (Esc)"
+              aria-label="Close trailer"
             >
               <X className="w-5 h-5" />
             </button>
             <iframe 
               src={`https://www.youtube.com/embed/${selectedTrailer.key}?autoplay=1&rel=0`} 
-              className="w-full h-full" 
-              frameBorder="0" 
+              className="w-full h-full border-0" 
               allow="autoplay; encrypted-media; fullscreen" 
-              allowFullScreen
               title={selectedTrailer.name}
             />
           </div>

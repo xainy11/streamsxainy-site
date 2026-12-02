@@ -11,6 +11,7 @@ interface StreamListProps {
 
 export const StreamList: React.FC<StreamListProps> = ({ streams, loading, onPlay }) => {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState<number>(60);
 
   // Sorting and Parsing Logic
   const sortedStreams = useMemo(() => {
@@ -81,15 +82,18 @@ export const StreamList: React.FC<StreamListProps> = ({ streams, loading, onPlay
     );
   }
 
-  const handleCopy = (stream: Stream, index: number) => {
-    if (stream.url) {
-      navigator.clipboard.writeText(stream.url);
-    } else if (stream.infoHash) {
-      const magnet = `magnet:?xt=urn:btih:${stream.infoHash}&dn=${encodeURIComponent(stream.title || 'video')}`;
-      navigator.clipboard.writeText(magnet);
-    }
-    setCopiedIndex(index);
-    setTimeout(() => setCopiedIndex(null), 2000);
+  const handleCopy = async (stream: Stream, index: number) => {
+    const target = stream.url
+      ? stream.url
+      : stream.infoHash
+        ? `magnet:?xt=urn:btih:${stream.infoHash}&dn=${encodeURIComponent(stream.title || 'video')}`
+        : '';
+    if (!target) return;
+    try {
+      await navigator.clipboard?.writeText(target);
+      setCopiedIndex(index);
+      window.setTimeout(() => setCopiedIndex(null), 2000);
+    } catch {}
   };
 
   const handleDownload = (stream: Stream) => {
@@ -101,13 +105,18 @@ export const StreamList: React.FC<StreamListProps> = ({ streams, loading, onPlay
       a.click();
     } else if (stream.infoHash) {
       const magnet = `magnet:?xt=urn:btih:${stream.infoHash}&dn=${encodeURIComponent(stream.title || 'video')}`;
-      window.location.href = magnet;
+      const a = document.createElement('a');
+      a.href = magnet;
+      a.click();
     }
   };
 
+  const displayedStreams = sortedStreams.slice(0, visibleLimit);
+  const remainingCount = Math.max(0, sortedStreams.length - displayedStreams.length);
+
   return (
-    <div className="space-y-1 max-h-[600px] overflow-y-auto pr-1 custom-scrollbar">
-      {sortedStreams.map((stream, idx) => {
+    <div className="space-y-1.5 max-h-[600px] overflow-y-auto pr-1 custom-scrollbar">
+      {displayedStreams.map((stream, idx) => {
         const titleLines = (stream.title || '').split('\n');
         const nameLines = (stream.name || '').split('\n');
         
@@ -126,10 +135,11 @@ export const StreamList: React.FC<StreamListProps> = ({ streams, loading, onPlay
         const isDirect = !!stream.url;
         // Detect Cached status based on '+' symbol convention in Debrid addons (e.g., [RD+], [TB+])
         const isCached = isDirect && ((stream.title || '').includes('+') || (stream.name || '').includes('+'));
+        const rowKey = `${stream.infoHash || stream.url || source}-${idx}`;
 
         return (
           <div 
-            key={idx}
+            key={rowKey}
             className="group flex items-center justify-between bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] p-2.5 rounded-md border border-[var(--border-color)] transition-colors"
           >
             {/* Left: Icon & Details */}
@@ -139,10 +149,18 @@ export const StreamList: React.FC<StreamListProps> = ({ streams, loading, onPlay
               </div>
               
               <div className="min-w-0 flex-1 flex flex-col justify-center">
-                <div className="flex items-center gap-2 text-sm text-[var(--text-main)] font-medium leading-tight">
+                <div className="flex items-center flex-wrap gap-1.5 text-sm text-[var(--text-main)] font-medium leading-tight">
                    <span>{quality}</span>
-                   {isCached && <span className="text-[10px] bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded border border-blue-500/20 font-bold">⚡ CACHED</span>}
-                   {isDirect && !isCached && <span className="text-[10px] bg-orange-500/10 text-orange-500 px-1.5 py-0.5 rounded border border-orange-500/20 font-bold">☁️ DOWNLOAD</span>}
+                   {isCached && (
+                     <span className="inline-flex items-center gap-1 text-[10px] bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded border border-blue-500/20 font-bold">
+                       <Zap className="w-3 h-3" /> CACHED
+                     </span>
+                   )}
+                   {isDirect && !isCached && (
+                     <span className="inline-flex items-center gap-1 text-[10px] bg-orange-500/10 text-orange-500 px-1.5 py-0.5 rounded border border-orange-500/20 font-bold">
+                       <Download className="w-3 h-3" /> DIRECT
+                     </span>
+                   )}
                    {size && <span className="text-xs text-[var(--text-muted)] font-normal">• {size}</span>}
                    {!isDirect && seeds && (
                      <span className="text-xs text-emerald-500 font-normal flex items-center gap-0.5">
@@ -161,8 +179,10 @@ export const StreamList: React.FC<StreamListProps> = ({ streams, loading, onPlay
                 {/* Only show Play button for DIRECT links. P2P magnets should be download-only to avoid slow Webtor experience */}
                 {isDirect && (
                     <button
+                    type="button"
                     onClick={() => onPlay(stream)}
-                    className={`flex items-center gap-1.5 ${isCached ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-[var(--text-main)] hover:opacity-90 text-[var(--bg-main)]'} px-3 py-1.5 rounded text-xs font-bold transition-colors`}
+                    aria-label={`Play ${quality} stream from ${source}`}
+                    className={`flex items-center gap-1.5 ${isCached ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-[var(--text-main)] hover:opacity-90 text-[var(--bg-main)]'} px-3 py-1.5 rounded text-xs font-bold transition-colors cursor-pointer`}
                     >
                     <PlayCircle className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">Play</span>
@@ -171,17 +191,21 @@ export const StreamList: React.FC<StreamListProps> = ({ streams, loading, onPlay
 
                 <div className="flex items-center gap-1">
                     <button 
-                        onClick={() => handleCopy(stream, idx)}
-                        className="p-1.5 hover:bg-[var(--bg-hover)] rounded text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
+                        type="button"
+                        onClick={() => void handleCopy(stream, idx)}
+                        className="p-1.5 hover:bg-[var(--bg-hover)] rounded text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                         title="Copy Link"
+                        aria-label="Copy stream link"
                     >
                         {copiedIndex === idx ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
                     </button>
                     
                     <button 
+                        type="button"
                         onClick={() => handleDownload(stream)}
-                        className={`p-1.5 hover:bg-[var(--bg-hover)] rounded text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors ${!isDirect ? 'bg-[var(--bg-hover)] text-[var(--text-main)]' : ''}`}
+                        className={`p-1.5 hover:bg-[var(--bg-hover)] rounded text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer ${!isDirect ? 'bg-[var(--bg-hover)] text-[var(--text-main)]' : ''}`}
                         title="Download"
+                        aria-label="Download or open magnet link"
                     >
                         <Download className="w-4 h-4" />
                     </button>
@@ -190,6 +214,17 @@ export const StreamList: React.FC<StreamListProps> = ({ streams, loading, onPlay
           </div>
         );
       })}
+      {remainingCount > 0 && (
+        <div className="pt-2 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setVisibleLimit((prev) => prev + 60)}
+            className="px-4 py-2 rounded-lg bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-main)] transition-colors cursor-pointer"
+          >
+            Show {Math.min(60, remainingCount)} More Streams ({remainingCount} remaining)
+          </button>
+        </div>
+      )}
     </div>
   );
 };

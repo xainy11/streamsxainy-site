@@ -11,7 +11,6 @@ import {
   Layers,
   Loader2,
   Maximize,
-  Maximize2,
   Minimize2,
   Pause,
   PictureInPicture2,
@@ -121,6 +120,7 @@ export interface DirectVideoPlayerProps {
   retryNonce?: number;
   disableGlobalFullscreenKey?: boolean;
   fullscreenTriggerRef?: React.MutableRefObject<(() => void) | null>;
+  scopeShortcutsToFocus?: boolean;
 }
 
 export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
@@ -149,6 +149,7 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
   retryNonce = 0,
   disableGlobalFullscreenKey = false,
   fullscreenTriggerRef,
+  scopeShortcutsToFocus = false,
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -161,6 +162,10 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
   const hudTimerRef = useRef<number | undefined>(undefined);
   const seekFlashTimerRef = useRef<number | undefined>(undefined);
   const playingRef = useRef(false);
+  const startupSettledRef = useRef(false);
+  const isHoveredRef = useRef(false);
+  const onStreamFailureRef = useRef(onStreamFailure);
+  onStreamFailureRef.current = onStreamFailure;
   const lastTimeUiUpdateRef = useRef(0);
   const lastProgressSaveRef = useRef(0);
   const hasAppliedResumeRef = useRef(false);
@@ -309,6 +314,7 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
     if (!video || !url) return;
 
     hasAppliedResumeRef.current = false;
+    startupSettledRef.current = false;
     setHasError(false);
     setErrorDetail('');
     setIsBuffering(true);
@@ -396,6 +402,19 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
       video.load();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeStream?.url, safeIndex, retryNonce, localReloadKey]);
+
+  // Startup stall timeout: if a direct stream fails to produce video frames cleanly within 20s, notify parent failover
+  useEffect(() => {
+    if (!activeStream?.url) return;
+    const timer = window.setTimeout(() => {
+      if (startupSettledRef.current) return;
+      setHasError(true);
+      setIsBuffering(false);
+      setErrorDetail('Stream timed out while connecting.');
+      onStreamFailureRef.current?.('timeout');
+    }, 20000);
+    return () => window.clearTimeout(timer);
   }, [activeStream?.url, safeIndex, retryNonce, localReloadKey]);
 
   // Fullscreen + PiP sync listeners
@@ -562,6 +581,15 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = document.activeElement?.tagName || '';
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (
+        scopeShortcutsToFocus &&
+        document.fullscreenElement !== stageRef.current &&
+        !stageRef.current?.contains(document.activeElement) &&
+        !isHoveredRef.current
+      ) {
+        return;
+      }
 
       if (e.key === ' ' || e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -631,6 +659,7 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
     cycleFitMode,
     toggleFullscreen,
     disableGlobalFullscreenKey,
+    scopeShortcutsToFocus,
     activeMenu,
     duration,
     seekTo,
@@ -724,17 +753,24 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
   return (
     <div
       ref={stageRef}
-      className={`relative w-full ${isFullscreen ? 'h-screen w-screen rounded-none' : `${stageClassName} rounded-2xl`} bg-black overflow-hidden select-none group/direct ${
+      tabIndex={0}
+      className={`relative w-full ${isFullscreen ? 'h-screen w-screen rounded-none overflow-hidden' : `${stageClassName} rounded-2xl overflow-visible`} bg-black select-none group/direct focus:outline-none ${
         playing && !controlsVisible && activeMenu === 'none' ? 'cursor-none' : ''
       }`}
+      onMouseEnter={() => {
+        isHoveredRef.current = true;
+        pokeControls();
+      }}
       onMouseMove={pokeControls}
       onTouchStart={pokeControls}
       onMouseLeave={() => {
+        isHoveredRef.current = false;
         if (playingRef.current && activeMenu === 'none') {
           setControlsVisible(false);
         }
       }}
     >
+      <div className={`relative w-full h-full ${isFullscreen ? '' : 'rounded-2xl'} overflow-hidden bg-black`}>
       <video
         ref={videoRef}
         poster={poster}
@@ -743,6 +779,7 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
         className={`absolute inset-0 w-full h-full bg-black ${objectFitClass} cursor-pointer`}
         onLoadedData={(e) => {
           const v = e.currentTarget;
+          startupSettledRef.current = true;
           v.volume = volume;
           v.muted = muted;
           v.playbackRate = playbackRate;
@@ -771,6 +808,7 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
         onSeeking={() => setIsBuffering(true)}
         onSeeked={() => setIsBuffering(false)}
         onPlaying={() => {
+          startupSettledRef.current = true;
           playingRef.current = true;
           setPlaying(true);
           setIsBuffering(false);
@@ -1061,10 +1099,12 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
         className="hidden"
       />
 
+      </div>
+
       {/* Bottom Controls Bar */}
       <div
         ref={controlsBarRef}
-        className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-3 sm:px-4 pb-2.5 pt-12 transition-opacity duration-200 ${
+        className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/90 via-black/55 to-transparent ${isFullscreen ? '' : 'rounded-b-2xl'} px-3 sm:px-4 pb-2.5 pt-12 transition-opacity duration-200 ${
           controlsVisible || !playing || activeMenu !== 'none'
             ? 'opacity-100'
             : 'opacity-0 pointer-events-none'
@@ -1074,7 +1114,7 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
         {/* Scrubbable Progress Timeline */}
         <div
           ref={seekBarRef}
-          className="group/seek relative py-2 -my-1 w-full cursor-pointer touch-none"
+          className="group/seek relative py-2.5 -my-1.5 w-full cursor-pointer touch-none"
           onPointerDown={(e) => {
             e.preventDefault();
             isSeekingRef.current = true;
@@ -1198,7 +1238,7 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
               </button>
 
               {activeMenu === 'subs' && (
-                  <div className="absolute bottom-full right-0 mb-2 z-50 w-64 rounded-2xl bg-[#141418]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-3.5 text-xs select-none space-y-2.5">
+                  <div className="absolute bottom-full right-0 mb-2 z-50 w-64 max-h-[min(22rem,75vh)] overflow-y-auto custom-scrollbar rounded-2xl bg-[#141418]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-3.5 text-xs select-none space-y-2.5">
                     <div className="flex items-center justify-between pb-2 border-b border-white/10">
                       <span className="font-bold text-white flex items-center gap-1.5">
                         <Subtitles className="w-3.5 h-3.5" /> Subtitles
@@ -1361,7 +1401,7 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
             </button>
 
             {activeMenu === 'streams' && (
-                <div className="absolute bottom-full right-0 mb-2 z-50 w-72 sm:w-80 rounded-2xl bg-[#141418]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-3 text-xs select-none">
+                <div className="absolute bottom-full right-0 mb-2 z-50 w-72 sm:w-80 max-h-[min(24rem,75vh)] overflow-y-auto custom-scrollbar rounded-2xl bg-[#141418]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-3 text-xs select-none">
                   {hlsLevels.length > 1 && (
                     <div className="pb-2.5 mb-2.5 border-b border-white/10">
                       <div className="flex items-center gap-1.5 text-[11px] font-bold text-white/80 mb-2">

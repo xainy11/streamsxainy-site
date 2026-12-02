@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { 
   ArrowLeft, Expand, ExternalLink, RotateCw, 
@@ -52,6 +52,8 @@ export const VidyPlayer: React.FC = () => {
   const { mediaType: mediaTypeParam, id: idParam, season: seasonParam, episode: episodeParam } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const basePrefix = location.pathname.startsWith('/app') ? '/app' : '';
   const playerRef = useRef<HTMLIFrameElement>(null);
   const directFullscreenRef = useRef<(() => void) | null>(null);
   const loadingTimeout = useRef<number | undefined>(undefined);
@@ -59,6 +61,7 @@ export const VidyPlayer: React.FC = () => {
   const failoverAttempts = useRef(0);
 
   const mediaType = mediaTypeParam === MediaType.TV ? MediaType.TV : MediaType.MOVIE;
+  const mediaScope = mediaType === MediaType.TV ? 'tv' : 'movie';
   const isEpisode = mediaType === MediaType.TV;
   const id = Number(idParam);
   const season = Math.max(1, Number(seasonParam) || 1);
@@ -94,17 +97,17 @@ export const VidyPlayer: React.FC = () => {
     const saved = safeStorageGet(providerStorageKey);
     if (isProviderAvailable(saved)) {
       // Honor the remembered choice unless that mirror has a proven bad record
-      const key = `movie:${saved}`;
+      const key = `${mediaScope}:${saved}`;
       const e = getHealthBook()[key];
       if (!e || e.fail <= e.ok + 1) return saved;
     }
     const configuredDefault = getDefaultServer();
     if (isProviderAvailable(configuredDefault)) {
-      const key = `movie:${configuredDefault}`;
+      const key = `${mediaScope}:${configuredDefault}`;
       const e = getHealthBook()[key];
       if (!e || e.fail <= e.ok + 1) return configuredDefault;
     }
-    const best = providersByHealth(allowed, 'movie')[0];
+    const best = providersByHealth(allowed, mediaScope)[0];
     return best.id;
   });
 
@@ -396,8 +399,8 @@ export const VidyPlayer: React.FC = () => {
   // dead mirrors get skipped instead of tried in fixed sequence.
   const movieProviderOrder = useMemo(() => {
     void providerHealthVersion;
-    return providersByHealth(availableProviders, 'movie');
-  }, [providerHealthVersion, availableProviders]);
+    return providersByHealth(availableProviders, mediaScope);
+  }, [providerHealthVersion, availableProviders, mediaScope]);
 
   const animeProviderOrder = useMemo(() => {
     void providerHealthVersion;
@@ -667,7 +670,7 @@ export const VidyPlayer: React.FC = () => {
 
   const failDirectAndFallback = (penalizeProvider = true, message = 'Direct streams unavailable — trying next server') => {
     if (penalizeProvider) {
-      bumpProviderHealth(`movie:${provider}`, 'fail');
+      bumpProviderHealth(`${mediaScope}:${provider}`, 'fail');
       setProviderHealthVersion(v => v + 1);
     }
     advanceStreamServerRef.current(true, message, false);
@@ -715,7 +718,7 @@ export const VidyPlayer: React.FC = () => {
         return;
       }
       const maxAttempts = isAnime ? ANIME_PROVIDERS.length - 1 : availableProviders.length - 1;
-      const timedOutKey = isAnime ? `anime:${animeProvider}` : `movie:${provider}`;
+      const timedOutKey = isAnime ? `anime:${animeProvider}` : `${mediaScope}:${provider}`;
       bumpProviderHealth(timedOutKey, 'fail');
       setProviderHealthVersion(v => v + 1);
       if (failoverAttempts.current < maxAttempts) {
@@ -762,7 +765,7 @@ export const VidyPlayer: React.FC = () => {
             setVideoTime(currentTime);
           }
           // Real playback data arrived — this provider works. Reward it once.
-          const healthKey = isAnime ? `anime:${animeProvider}` : `movie:${provider}`;
+          const healthKey = isAnime ? `anime:${animeProvider}` : `${mediaScope}:${provider}`;
           if (confirmedPlaybackFor.current !== healthKey) {
             confirmedPlaybackFor.current = healthKey;
             bumpProviderHealth(healthKey, 'ok');
@@ -872,17 +875,25 @@ export const VidyPlayer: React.FC = () => {
       directFullscreenRef.current();
       return;
     }
-    void playerRef.current?.requestFullscreen?.();
+    const el = playerRef.current;
+    if (el?.requestFullscreen) {
+      void el.requestFullscreen().catch(() => {
+        showToast('Fullscreen was blocked — use the player button inside the video.');
+      });
+    }
   };
 
   const handleEpisodeChange = (newEp: number, targetSeason: number = season) => {
     if (newEp < 1) return;
     failoverAttempts.current = 0;
-    const anilistParam = effectiveAnilistId ? `?anilistId=${effectiveAnilistId}` : '';
+    const params = new URLSearchParams();
+    if (effectiveAnilistId) params.set('anilistId', String(effectiveAnilistId));
+    if (!isAnime && provider) params.set('server', provider);
+    const qs = params.toString() ? `?${params.toString()}` : '';
     if (isEpisode || isAnime) {
-      navigate(`/watch/tv/${id}/${targetSeason}/${newEp}${anilistParam}`);
+      navigate(`${basePrefix}/watch/tv/${id}/${targetSeason}/${newEp}${qs}`);
     } else {
-      navigate(`/watch/movie/${id}${anilistParam}`);
+      navigate(`${basePrefix}/watch/movie/${id}${qs}`);
     }
   };
 
@@ -892,7 +903,7 @@ export const VidyPlayer: React.FC = () => {
   };
 
   const markDirectPlaybackOk = () => {
-    const healthKey = `movie:${provider}`;
+    const healthKey = `${mediaScope}:${provider}`;
     if (confirmedPlaybackFor.current !== healthKey) {
       confirmedPlaybackFor.current = healthKey;
       bumpProviderHealth(healthKey, 'ok');
@@ -913,6 +924,11 @@ export const VidyPlayer: React.FC = () => {
   // Global Player Shortcuts: F (fullscreen), T (theater), L (lights), N (next), P (prev), R (reload), S (server)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && showShortcutsModal) {
+        e.preventDefault();
+        setShowShortcutsModal(false);
+        return;
+      }
       const activeTag = document.activeElement?.tagName || '';
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag)) return;
 
@@ -945,76 +961,96 @@ export const VidyPlayer: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [episode, totalEpisodesInSeason, isEpisode, isAnime, isDirectPlayback, advanceStreamServer]);
+  }, [episode, totalEpisodesInSeason, isEpisode, isAnime, isDirectPlayback, advanceStreamServer, showShortcutsModal]);
 
   const detailsUrl = isAnime && effectiveAnilistId 
-    ? `/tv/${id}?anilistId=${effectiveAnilistId}` 
-    : `/${mediaType}/${id}`;
+    ? `${basePrefix}/tv/${id}?anilistId=${effectiveAnilistId}` 
+    : `${basePrefix}/${mediaType}/${id}`;
+
+  const isPlaybackVerified = confirmedPlaybackFor.current === (isAnime ? `anime:${animeProvider}` : `${mediaScope}:${provider}`);
 
   return (
-    <main className="min-h-screen bg-[#070709] text-white flex flex-col font-sans selection:bg-[rgb(var(--primary-color))]/30 relative">
+    <main className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans selection:bg-[rgb(var(--primary-color))]/30 relative transition-colors duration-300">
       
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-[#18181b] border border-white/15 text-white px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
-          <Check className="w-4 h-4 text-emerald-400" />
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-main)] px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
+          <Check className="w-4 h-4 text-emerald-500" />
           <span className="text-sm font-medium">{toastMessage}</span>
         </div>
       )}
 
       {/* Top Header */}
       {!isTheaterMode && (
-      <header className="border-b border-white/10 bg-[#0c0c0e]/95 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-[1440px] mx-auto w-full px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
+      <header className="border-b border-[var(--border-color)] bg-[var(--bg-elevated)]/95 backdrop-blur-md sticky top-0 z-40">
+        <div className="max-w-[1440px] mx-auto w-full px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 sm:gap-4">
           
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             <button 
               type="button" 
               onClick={() => navigate(detailsUrl)} 
-              className="p-2 rounded-xl text-white/70 hover:text-white bg-white/5 hover:bg-white/10 transition-colors border border-white/10 cursor-pointer" 
+              className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)]/70 hover:bg-[var(--bg-hover)] transition-colors border border-[var(--border-color)] shrink-0 cursor-pointer" 
               aria-label="Back to details" 
               title="Back to details"
             >
               <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
-            {poster && <img src={poster} alt="" className="w-8 h-11 rounded-lg object-cover hidden sm:block border border-white/10 shadow" />}
-            <div className="min-w-0">
-              <h1 className="font-bold text-sm sm:text-base text-white truncate max-w-xs sm:max-w-md md:max-w-lg">{title}</h1>
-              <div className="flex items-center gap-2 text-xs text-white/50 mt-0.5">
-                <span className="text-[rgb(var(--primary-color))] font-semibold">
-                  {isAnime ? `Episode ${episode} (${animeLang.toUpperCase()})` : isEpisode ? `Season ${season} · Episode ${episode}` : 'Feature Film'}
+            {poster && (
+              <img
+                src={poster}
+                alt=""
+                referrerPolicy="no-referrer"
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                className="w-8 h-11 rounded-lg object-cover hidden sm:block border border-[var(--border-color)] shadow shrink-0"
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <h1 className="font-bold text-sm sm:text-base text-[var(--text-main)] truncate">{title}</h1>
+              <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-[var(--text-muted)] mt-0.5 min-w-0 overflow-hidden whitespace-nowrap">
+                <span className="text-[rgb(var(--primary-color))] font-semibold shrink-0">
+                  {isAnime ? (
+                    <>
+                      <span className="sm:hidden">Ep {episode} ({animeLang.toUpperCase()})</span>
+                      <span className="hidden sm:inline">Episode {episode} ({animeLang.toUpperCase()})</span>
+                    </>
+                  ) : isEpisode ? (
+                    <>
+                      <span className="sm:hidden">S{season} · E{episode}</span>
+                      <span className="hidden sm:inline">Season {season} · Episode {episode}</span>
+                    </>
+                  ) : 'Feature Film'}
                 </span>
-                <span>•</span>
-                <span className="flex items-center gap-1 text-emerald-400 font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  {isAnime ? animeServerName : currentProviderName}
+                <span className="shrink-0">•</span>
+                <span className="inline-flex items-center gap-1 text-emerald-500 font-medium min-w-0 truncate">
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isPlaybackVerified || isDirectPlayback ? 'bg-emerald-500' : 'bg-amber-400'}`} />
+                  <span className="truncate">{isAnime ? animeServerName : currentProviderName}</span>
                 </span>
                 {progress && progress > 30 && (
-                  <>
+                  <span className="hidden md:inline-flex items-center gap-1.5 shrink-0">
                     <span>•</span>
-                    <span className="text-sky-400 font-medium">Resume {formatResumeTime(progress)}</span>
-                  </>
+                    <span className="text-sky-500 font-medium">Resume {formatResumeTime(progress)}</span>
+                  </span>
                 )}
                 {details?.vote_average ? (
-                  <>
+                  <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
                     <span>•</span>
-                    <span className="flex items-center gap-1 text-amber-400 font-semibold">
-                      <Star className="w-3 h-3 fill-amber-400" />
+                    <span className="inline-flex items-center gap-1 text-amber-500 font-semibold">
+                      <Star className="w-3 h-3 fill-amber-500" />
                       {details.vote_average.toFixed(1)}
                     </span>
-                  </>
+                  </span>
                 ) : null}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {/* Start Over — clears saved progress and reloads from 0:00 */}
             {progress && progress > 30 && (
               <button
                 type="button"
                 onClick={handleStartOver}
-                className="p-2 rounded-xl text-white/70 hover:text-white bg-white/5 hover:bg-white/10 transition-colors border border-white/10 cursor-pointer"
+                className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)]/70 hover:bg-[var(--bg-hover)] transition-colors border border-[var(--border-color)] cursor-pointer"
                 title="Start over from the beginning"
                 aria-label="Start over"
               >
@@ -1029,7 +1065,7 @@ export const VidyPlayer: React.FC = () => {
               className={`p-2 rounded-xl transition-colors border cursor-pointer ${
                 isWatchlisted
                   ? 'bg-[rgb(var(--primary-color))]/20 text-[rgb(var(--primary-color))] border-[rgb(var(--primary-color))]/40'
-                  : 'text-white/70 hover:text-white bg-white/5 hover:bg-white/10 border-white/10'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)]/70 hover:bg-[var(--bg-hover)] border-[var(--border-color)]'
               }`}
               title={isWatchlisted ? 'In Watchlist' : 'Add to Watchlist'}
               aria-label={isWatchlisted ? 'In Watchlist' : 'Add to Watchlist'}
@@ -1041,7 +1077,7 @@ export const VidyPlayer: React.FC = () => {
             <button
               type="button"
               onClick={handleShare}
-              className="p-2 rounded-xl text-white/70 hover:text-white bg-white/5 hover:bg-white/10 transition-colors border border-white/10 cursor-pointer hidden sm:block"
+              className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)]/70 hover:bg-[var(--bg-hover)] transition-colors border border-[var(--border-color)] cursor-pointer hidden sm:flex"
               title="Share Stream URL"
               aria-label="Share Stream URL"
             >
@@ -1054,23 +1090,23 @@ export const VidyPlayer: React.FC = () => {
               onClick={() => setIsLightsDimmed(prev => !prev)}
               className={`p-2 rounded-xl transition-colors border cursor-pointer ${
                 isLightsDimmed 
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' 
-                  : 'text-white/70 hover:text-white bg-white/5 hover:bg-white/10 border-white/10'
+                  ? 'bg-amber-500/20 text-amber-400 border-amber-500/40' 
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)]/70 hover:bg-[var(--bg-hover)] border-[var(--border-color)]'
               }`}
               title="Dim Lights (L)"
               aria-label="Dim Lights"
             >
-              {isLightsDimmed ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
+              {isLightsDimmed ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
             </button>
 
             {/* Theater Mode Toggle */}
             <button
               type="button"
               onClick={() => setIsTheaterMode(prev => !prev)}
-              className={`p-2 rounded-xl transition-colors border hidden sm:block cursor-pointer ${
+              className={`p-2 rounded-xl transition-colors border hidden sm:flex cursor-pointer ${
                 isTheaterMode 
                   ? 'bg-[rgb(var(--primary-color))]/20 text-[rgb(var(--primary-color))] border-[rgb(var(--primary-color))]/40' 
-                  : 'text-white/70 hover:text-white bg-white/5 hover:bg-white/10 border-white/10'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)]/70 hover:bg-[var(--bg-hover)] border-[var(--border-color)]'
               }`}
               title="Theater Mode (T)"
               aria-label="Theater Mode"
@@ -1082,7 +1118,7 @@ export const VidyPlayer: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowShortcutsModal(true)}
-              className="p-2 rounded-xl text-white/70 hover:text-white bg-white/5 hover:bg-white/10 transition-colors border border-white/10 hidden md:block cursor-pointer"
+              className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)]/70 hover:bg-[var(--bg-hover)] transition-colors border border-[var(--border-color)] hidden md:flex cursor-pointer"
               title="Keyboard Shortcuts (?)"
               aria-label="Keyboard Shortcuts"
             >
@@ -1093,30 +1129,32 @@ export const VidyPlayer: React.FC = () => {
             <button
               type="button"
               onClick={retryPlayer}
-              className="p-2 rounded-xl text-white/70 hover:text-white bg-white/5 hover:bg-white/10 transition-colors border border-white/10 cursor-pointer"
+              className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)]/70 hover:bg-[var(--bg-hover)] transition-colors border border-[var(--border-color)] cursor-pointer"
               title="Reload player (R)"
               aria-label="Reload player"
             >
               <RotateCw className="w-4 h-4" />
             </button>
 
-            {/* Open in External Tab */}
-            <a 
-              href={externalUrl || undefined} 
-              target="_blank" 
-              rel="noreferrer" 
-              className="p-2 rounded-xl text-white/70 hover:text-white bg-white/5 hover:bg-white/10 transition-colors border border-white/10 cursor-pointer" 
-              aria-label="Open in new tab" 
-              title="Open in new tab"
-            >
-              <ExternalLink className="w-4 h-4" />
-            </a>
+            {/* Open in External Tab (only shown when URL exists) */}
+            {externalUrl && (
+              <a 
+                href={externalUrl} 
+                target="_blank" 
+                rel="noreferrer" 
+                className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)]/70 hover:bg-[var(--bg-hover)] transition-colors border border-[var(--border-color)] cursor-pointer" 
+                aria-label="Open in new tab" 
+                title="Open in new tab"
+              >
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            )}
 
             {/* Fullscreen */}
             <button 
               type="button" 
               onClick={openFullscreen} 
-              className="p-2 rounded-xl text-white/70 hover:text-white bg-white/5 hover:bg-white/10 transition-colors border border-white/10 cursor-pointer" 
+              className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)]/70 hover:bg-[var(--bg-hover)] transition-colors border border-[var(--border-color)] cursor-pointer" 
               aria-label="Fullscreen (F)" 
               title="Fullscreen (F)"
             >
@@ -1137,281 +1175,9 @@ export const VidyPlayer: React.FC = () => {
         />
       )}
 
-      {/* Main Body */}
-      <div className={`flex-1 w-full ${isTheaterMode ? 'max-w-none px-2 sm:px-6' : 'max-w-[1440px]'} mx-auto py-4 flex flex-col space-y-4 transition-all duration-300`}>
+      {/* Main Body — Video Stage comes first so playback is immediately above the fold on mobile & desktop */}
+      <div className={`flex-1 w-full ${isTheaterMode ? 'max-w-none px-2 sm:px-6' : 'max-w-[1440px] px-3 sm:px-6'} mx-auto py-3 sm:py-4 flex flex-col space-y-4 transition-all duration-300`}>
         
-        {/* ========================================================================= */}
-        {/* IF ANIME: SHOW EXCLUSIVE ANIME PLAYER CONTROLS                           */}
-        {/* ========================================================================= */}
-        {!isTheaterMode && (isAnime ? (
-          <div className="bg-[#111115] border border-pink-500/20 rounded-2xl p-3.5 sm:p-4 shadow-xl">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              
-              {/* Anime Server Switcher */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-2 mr-1">
-                  <div className="p-2 rounded-xl bg-pink-500/15 text-pink-400 shrink-0">
-                    <Ghost className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-white tracking-wide">
-                      Anime Players
-                    </h2>
-                    <p className="text-[11px] text-white/50">
-                      Switch server if stream buffers or is missing
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center bg-black/60 p-1 rounded-xl border border-white/10 gap-1">
-                  {ANIME_PROVIDERS.map(ap => {
-                    const isActive = animeProvider === ap.id;
-                    return (
-                      <button
-                        key={ap.id}
-                        type="button"
-                        onClick={() => selectAnimeProvider(ap.id)}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                          isActive
-                            ? 'bg-[rgb(var(--primary-color))] text-white shadow-md'
-                            : 'text-white/60 hover:text-white hover:bg-white/5'
-                        }`}
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <span className={`w-1.5 h-1.5 rounded-full ${healthDot(`anime:${ap.id}`)}`} />
-                          Server {ap.server}: {ap.name}
-                        </span>
-                        {isActive && <Check className="w-3 h-3 text-white" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Sub / Dub Selector + Episode Switcher */}
-              <div className="flex flex-wrap items-center gap-2">
-                
-                {/* Audio Language: Sub vs Dub */}
-                <div className="flex items-center bg-black/60 p-1 rounded-xl border border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => selectAnimeLang('sub')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      animeLang === 'sub'
-                        ? 'bg-[rgb(var(--primary-color))] text-white shadow-md'
-                        : 'text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <Subtitles className="w-3.5 h-3.5" />
-                    <span>Sub (JP)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => selectAnimeLang('dub')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      animeLang === 'dub'
-                        ? 'bg-[rgb(var(--primary-color))] text-white shadow-md'
-                        : 'text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>Dub (EN)</span>
-                  </button>
-                </div>
-
-                {/* Episode Prev / Next Navigation */}
-                <div className="flex items-center gap-1.5 bg-black/60 p-1 rounded-xl border border-white/10">
-                  <button
-                    disabled={episode <= 1}
-                    onClick={() => handleEpisodeChange(episode - 1)}
-                    className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-                    title="Previous Episode (P)"
-                    aria-label="Previous Episode"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span className="text-xs font-mono font-bold px-2 py-0.5 text-white">
-                    Ep {episode}
-                  </span>
-                  <button
-                    disabled={totalEpisodesInSeason > 0 && episode >= totalEpisodesInSeason}
-                    onClick={() => handleEpisodeChange(episode + 1)}
-                    className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-                    title="Next Episode (N)"
-                    aria-label="Next Episode"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-
-              </div>
-
-            </div>
-          </div>
-        ) : (
-          /* ========================================================================= */
-          /* IF REGULAR MOVIE / TV: SHOW THE SELECTABLE PLAYER SERVERS               */
-          /* ========================================================================= */
-          <div className="bg-[#111115] border border-white/10 rounded-2xl p-3 sm:p-4 shadow-xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-[rgb(var(--primary-color))]/15 text-[rgb(var(--primary-color))]">
-                  <Server className="w-4 h-4" />
-                </div>
-                <h2 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
-                  Select Player Source
-                </h2>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white/10 text-white/80">
-                  {availableProviders.length} Streaming Mirrors
-                </span>
-              </div>
-              <p className="text-[11px] sm:text-xs text-white/50">
-                Switch provider if playback buffers or is unavailable
-              </p>
-            </div>
-
-            {/* Provider Buttons Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-10 gap-2">
-              {availableProviders.map((p, idx) => {
-                const isActive = provider === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => handleSelectProvider(p)}
-                    className={`flex flex-col items-start text-left p-2.5 rounded-xl border transition-all relative overflow-hidden group cursor-pointer ${
-                      isActive
-                        ? 'bg-[rgb(var(--primary-color))]/20 border-[rgb(var(--primary-color))] ring-1 ring-[rgb(var(--primary-color))]/50 shadow-lg shadow-[rgb(var(--primary-color))]/15'
-                        : 'bg-black/40 hover:bg-white/5 border-white/10 hover:border-white/20'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between w-full mb-1">
-                      <span className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-white/50 group-hover:text-white/70">
-                        <span className={`w-1.5 h-1.5 rounded-full ${healthDot(`movie:${p.id}`)}`} title="Server health" />
-                        S{idx + 1}
-                      </span>
-                      {isActive && (
-                        <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                          Live
-                        </span>
-                      )}
-                    </div>
-                    <h3 className={`text-xs font-bold truncate w-full ${isActive ? 'text-white' : 'text-white/80 group-hover:text-white'}`}>
-                      {p.name}
-                    </h3>
-                    <div className="mt-1 flex items-center justify-between w-full gap-1">
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
-                        isActive 
-                          ? 'bg-[rgb(var(--primary-color))] text-white font-bold' 
-                          : 'bg-white/10 text-white/60'
-                      }`}>
-                        {p.quality}
-                      </span>
-                      <span className={`text-[9px] font-semibold uppercase tracking-wide truncate ${
-                        p.badge === 'Arabic Sub'
-                          ? (isActive ? 'text-amber-300 font-bold' : 'text-amber-400 font-bold')
-                          : 'text-white/40'
-                      }`}>
-                        {p.badge}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-
-        {/* Regular TV Season & Episode Navigation Bar */}
-        {!isAnime && isEpisode && !isTheaterMode && (
-          <div className="bg-[#111115] border border-white/10 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2">
-                <Tv className="w-4 h-4 text-[rgb(var(--primary-color))]" />
-                <span className="text-xs font-bold text-white uppercase tracking-wider">
-                  Season {season} · Episode {episode}
-                </span>
-              </div>
-
-              {/* Interactive Season Dropdown Selector */}
-              {availableSeasons.length > 1 && (
-                <div className="relative">
-                  <select
-                    value={season}
-                    onChange={(e) => handleSeasonChange(Number(e.target.value))}
-                    className="bg-black/60 border border-white/15 text-white text-xs font-bold rounded-lg px-2.5 py-1.5 appearance-none pr-7 cursor-pointer hover:border-[rgb(var(--primary-color))] focus:outline-none"
-                  >
-                    {availableSeasons.map((s) => (
-                      <option key={s.id} value={s.season_number} className="bg-zinc-900 text-white">
-                        {s.name || `Season ${s.season_number}`} ({s.episode_count} eps)
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-white/50 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-              )}
-            </div>
-
-            {/* Quick Prev / Next Buttons */}
-            <div className="flex items-center gap-2">
-              <button
-                disabled={episode <= 1}
-                onClick={() => handleEpisodeChange(episode - 1)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-white/80 hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-                title="Previous Episode (P)"
-              >
-                <ChevronLeft className="w-4 h-4" /> Prev Ep
-              </button>
-
-              <span className="text-xs font-mono font-bold px-2 py-1 rounded bg-black/60 text-white border border-white/10">
-                Ep {episode} / {totalEpisodesInSeason}
-              </span>
-
-              <button
-                disabled={episode >= totalEpisodesInSeason}
-                onClick={() => handleEpisodeChange(episode + 1)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[rgb(var(--primary-color))] hover:brightness-110 text-white text-xs font-bold transition-all shadow-md disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-                title="Next Episode (N)"
-              >
-                Next Ep <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* 5TV Asia Embed Mirror Picker (when using 5TV iframe embeds) */}
-        {is5tvEmbedMode && fiveTvEmbeds.length > 0 && !isTheaterMode && (
-          <div className="bg-[#111115] border border-white/10 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-white/60">
-              5TV Mirrors ({fiveTvEmbeds.length})
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {fiveTvEmbeds.map((emb, idx) => {
-                const active = idx === fiveTvEmbedIndex;
-                return (
-                  <button
-                    key={`${emb.embedUrl}_${idx}`}
-                    type="button"
-                    onClick={() => {
-                      setFiveTvEmbedIndex(idx);
-                      setIsLoading(true);
-                      setHasTimedOut(false);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[rgb(var(--primary-color))] text-white'
-                        : 'bg-white/5 hover:bg-white/10 text-white/75 border border-white/10'
-                    }`}
-                  >
-                    {emb.host || emb.name || `Mirror ${idx + 1}`}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         {/* The Video Iframe Viewport Container or Unreleased Episode Notice */}
         {isEpisodeUpcoming ? (
           <div className="relative w-full aspect-video bg-[#111115] rounded-2xl overflow-hidden ring-1 ring-amber-500/30 shadow-2xl flex flex-col items-center justify-center p-6 text-center">
@@ -1451,12 +1217,19 @@ export const VidyPlayer: React.FC = () => {
             {/* Ambient Reactive Cinema Glow */}
             <div className="absolute -inset-2 sm:-inset-4 bg-gradient-to-r from-[rgb(var(--primary-color))]/20 via-pink-500/10 to-blue-500/20 blur-3xl opacity-50 group-hover/cinema:opacity-75 transition-opacity duration-700 pointer-events-none rounded-3xl" />
             {backdrop && (
-              <div className="absolute -inset-2 sm:-inset-4 overflow-hidden rounded-3xl opacity-30 pointer-events-none">
-                <img src={backdrop} alt="" className="w-full h-full object-cover blur-2xl scale-125" loading="lazy" />
+              <div className="absolute -inset-2 sm:-inset-4 overflow-hidden rounded-3xl opacity-25 pointer-events-none">
+                <img
+                  src={backdrop}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  className="w-full h-full object-cover blur-2xl scale-125"
+                  loading="lazy"
+                />
               </div>
             )}
 
-            <div className={`relative w-full ${isTheaterMode ? 'aspect-[21/9] min-h-[480px] max-h-[84vh]' : 'aspect-video max-h-[78vh]'} bg-black rounded-2xl overflow-hidden ring-1 ring-white/15 shadow-2xl z-30 transition-all duration-300`}>
+            <div className={`relative w-full ${isTheaterMode ? 'aspect-[21/9] min-h-[480px] max-h-[84vh]' : 'min-h-[250px] sm:min-h-0 aspect-video max-h-[75vh]'} bg-black rounded-2xl ${isDirectVideoActive ? 'overflow-visible' : 'overflow-hidden'} ring-1 ring-white/15 shadow-2xl z-30 transition-all duration-300`}>
               {isDirectVideoActive ? (
                 directStream?.url ? (
                   <DirectVideoPlayer
@@ -1511,21 +1284,19 @@ export const VidyPlayer: React.FC = () => {
                   src={embedUrl}
                   title={`${title} player`}
                   className="absolute inset-0 w-full h-full border-0"
-                  allowFullScreen
                   allow="encrypted-media; autoplay *; fullscreen *; picture-in-picture *"
                   referrerPolicy={is5tvMode ? 'no-referrer' : 'origin'}
                   onLoad={() => {
                     window.clearTimeout(loadingTimeout.current);
                     setIsLoading(false);
                     setHasTimedOut(false);
-                    if (is5tvMode) markDirectPlaybackOk();
                   }}
                 />
               ) : null}
 
               {/* Loading Indicator Overlay */}
               {isLoading && (!isDirectVideoActive || !directStream?.url) && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/90 backdrop-blur-sm gap-5 px-6">
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/90 backdrop-blur-sm gap-5 px-6 rounded-2xl">
                   <div className="flex items-end gap-1.5 h-12">
                     {[0, 1, 2, 3, 4].map(i => (
                       <span
@@ -1546,7 +1317,7 @@ export const VidyPlayer: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => advanceStreamServer(true)}
-                    className="text-xs font-semibold text-white/50 hover:text-white underline underline-offset-4 transition-colors cursor-pointer"
+                    className="text-xs font-semibold text-white/60 hover:text-white underline underline-offset-4 transition-colors cursor-pointer"
                   >
                     Taking too long? Try the next server
                   </button>
@@ -1555,7 +1326,7 @@ export const VidyPlayer: React.FC = () => {
 
               {/* Stream Failure Overlay (shown after all servers timed out) */}
               {hasTimedOut && !isLoading && (!isDirectVideoActive || !directStream?.url) && (
-                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/95 backdrop-blur-sm gap-4 p-6 text-center">
+                <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/95 backdrop-blur-sm gap-4 p-6 text-center rounded-2xl">
                   <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/25 flex items-center justify-center text-red-400">
                     <AlertCircle className="w-7 h-7" />
                   </div>
@@ -1582,14 +1353,16 @@ export const VidyPlayer: React.FC = () => {
                     >
                       <RotateCw className="w-3.5 h-3.5" /> Reload
                     </button>
-                    <a
-                      href={externalUrl || undefined}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 text-xs font-semibold transition-colors border border-white/10 cursor-pointer"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" /> Open in New Tab
-                    </a>
+                    {externalUrl && (
+                      <a
+                        href={externalUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 text-xs font-semibold transition-colors border border-white/10 cursor-pointer"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> Open in New Tab
+                      </a>
+                    )}
                   </div>
                 </div>
               )}
@@ -1648,13 +1421,300 @@ export const VidyPlayer: React.FC = () => {
           </div>
         )}
 
+        {/* Regular TV Season & Episode Navigation Bar (right under the player) */}
+        {!isAnime && isEpisode && !isTheaterMode && (
+          <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
+                <Tv className="w-4 h-4 text-[rgb(var(--primary-color))]" />
+                <span className="text-xs font-bold text-[var(--text-main)] uppercase tracking-wider">
+                  Season {season} · Episode {episode}
+                </span>
+              </div>
+
+              {/* Interactive Season Dropdown Selector */}
+              {availableSeasons.length > 1 && (
+                <div className="relative">
+                  <select
+                    value={season}
+                    onChange={(e) => handleSeasonChange(Number(e.target.value))}
+                    aria-label="Select season"
+                    className="bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-main)] text-xs font-bold rounded-lg px-2.5 py-1.5 appearance-none pr-7 cursor-pointer hover:border-[rgb(var(--primary-color))] focus:outline-none"
+                  >
+                    {availableSeasons.map((s) => (
+                      <option key={s.id} value={s.season_number}>
+                        {s.name || `Season ${s.season_number}`} ({s.episode_count} eps)
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              )}
+            </div>
+
+            {/* Quick Prev / Next Buttons */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={episode <= 1}
+                onClick={() => handleEpisodeChange(episode - 1)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-main)] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                title="Previous Episode (P)"
+              >
+                <ChevronLeft className="w-4 h-4" /> Prev Ep
+              </button>
+
+              <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-[var(--bg-input)] text-[var(--text-main)] border border-[var(--border-color)]">
+                Ep {episode} / {totalEpisodesInSeason}
+              </span>
+
+              <button
+                type="button"
+                disabled={episode >= totalEpisodesInSeason}
+                onClick={() => handleEpisodeChange(episode + 1)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[rgb(var(--primary-color))] hover:brightness-110 text-white text-xs font-bold transition-all shadow-md disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                title="Next Episode (N)"
+              >
+                Next Ep <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 5TV Asia Embed Mirror Picker (when using 5TV iframe embeds) */}
+        {is5tvEmbedMode && fiveTvEmbeds.length > 0 && !isTheaterMode && (
+          <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              5TV Mirrors ({fiveTvEmbeds.length})
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {fiveTvEmbeds.map((emb, idx) => {
+                const active = idx === fiveTvEmbedIndex;
+                return (
+                  <button
+                    key={`${emb.embedUrl}_${idx}`}
+                    type="button"
+                    onClick={() => {
+                      setFiveTvEmbedIndex(idx);
+                      setIsLoading(true);
+                      setHasTimedOut(false);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[rgb(var(--primary-color))] text-white'
+                        : 'bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] border border-[var(--border-color)]'
+                    }`}
+                  >
+                    {emb.host || emb.name || `Mirror ${idx + 1}`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* PLAYER SOURCE SELECTOR (placed directly beneath video for zero scroll block) */}
+        {/* ========================================================================= */}
+        {!isTheaterMode && (isAnime ? (
+          <div className="bg-[var(--bg-card)] border border-pink-500/25 rounded-2xl p-3.5 sm:p-4 shadow-xl">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              
+              {/* Anime Server Switcher */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2 mr-1">
+                  <div className="p-2 rounded-xl bg-pink-500/15 text-pink-500 shrink-0">
+                    <Ghost className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-[var(--text-main)] tracking-wide">
+                      Anime Players
+                    </h2>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Switch server if stream buffers or is missing
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center bg-[var(--bg-input)] p-1 rounded-xl border border-[var(--border-color)] gap-1">
+                  {ANIME_PROVIDERS.map(ap => {
+                    const isActive = animeProvider === ap.id;
+                    return (
+                      <button
+                        key={ap.id}
+                        type="button"
+                        onClick={() => selectAnimeProvider(ap.id)}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-[rgb(var(--primary-color))] text-white shadow-md'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <span className={`w-1.5 h-1.5 rounded-full ${healthDot(`anime:${ap.id}`)}`} />
+                          Server {ap.server}: {ap.name}
+                        </span>
+                        {isActive && <Check className="w-3 h-3 text-white" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Sub / Dub Selector + Episode Switcher */}
+              <div className="flex flex-wrap items-center gap-2">
+                
+                {/* Audio Language: Sub vs Dub */}
+                <div className="flex items-center bg-[var(--bg-input)] p-1 rounded-xl border border-[var(--border-color)]">
+                  <button
+                    type="button"
+                    onClick={() => selectAnimeLang('sub')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      animeLang === 'sub'
+                        ? 'bg-[rgb(var(--primary-color))] text-white shadow-md'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                    }`}
+                  >
+                    <Subtitles className="w-3.5 h-3.5" />
+                    <span>Sub (JP)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectAnimeLang('dub')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      animeLang === 'dub'
+                        ? 'bg-[rgb(var(--primary-color))] text-white shadow-md'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                    }`}
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>Dub (EN)</span>
+                  </button>
+                </div>
+
+                {/* Episode Prev / Next Navigation */}
+                <div className="flex items-center gap-1.5 bg-[var(--bg-input)] p-1 rounded-xl border border-[var(--border-color)]">
+                  <button
+                    type="button"
+                    disabled={episode <= 1}
+                    onClick={() => handleEpisodeChange(episode - 1)}
+                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                    title="Previous Episode (P)"
+                    aria-label="Previous Episode"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="text-xs font-mono font-bold px-2 py-0.5 text-[var(--text-main)]">
+                    Ep {episode}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={totalEpisodesInSeason > 0 && episode >= totalEpisodesInSeason}
+                    onClick={() => handleEpisodeChange(episode + 1)}
+                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                    title="Next Episode (N)"
+                    aria-label="Next Episode"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+              </div>
+
+            </div>
+          </div>
+        ) : (
+          <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-3 sm:p-4 shadow-xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-[rgb(var(--primary-color))]/15 text-[rgb(var(--primary-color))]">
+                  <Server className="w-4 h-4" />
+                </div>
+                <h2 className="text-xs sm:text-sm font-bold text-[var(--text-main)] uppercase tracking-wider">
+                  Select Player Source
+                </h2>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-input)] text-[var(--text-muted)]">
+                  {availableProviders.length} Streaming Mirrors
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <p className="text-[11px] sm:text-xs text-[var(--text-muted)] hidden md:block">
+                  Switch provider if playback buffers or is unavailable
+                </p>
+                <button
+                  type="button"
+                  onClick={() => advanceStreamServer(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-500 text-xs font-semibold transition-colors border border-amber-500/30 cursor-pointer shrink-0"
+                  title="Switch to next provider (S)"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>Next Server</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Provider Buttons — horizontal swipe on small screens, compact grid on tablet/desktop */}
+            <div className="flex sm:grid sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-8 xl:grid-cols-10 gap-2 overflow-x-auto sm:overflow-visible pb-1 sm:pb-0 custom-scrollbar">
+              {availableProviders.map((p, idx) => {
+                const isActive = provider === p.id;
+                const key = `${mediaScope}:${p.id}`;
+                const verified = isActive && (confirmedPlaybackFor.current === key || isDirectPlayback);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handleSelectProvider(p)}
+                    className={`w-36 sm:w-auto shrink-0 flex flex-col items-start text-left p-2.5 rounded-xl border transition-all relative overflow-hidden group cursor-pointer ${
+                      isActive
+                        ? 'bg-[rgb(var(--primary-color))]/15 border-[rgb(var(--primary-color))] ring-1 ring-[rgb(var(--primary-color))]/50 shadow-lg shadow-[rgb(var(--primary-color))]/15'
+                        : 'bg-[var(--bg-input)]/60 hover:bg-[var(--bg-hover)] border-[var(--border-color)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full mb-1">
+                      <span className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-[var(--text-muted)] group-hover:text-[var(--text-main)]">
+                        <span className={`w-1.5 h-1.5 rounded-full ${healthDot(key)}`} title="Server health" />
+                        S{idx + 1}
+                      </span>
+                      {isActive && (
+                        <span className={`flex items-center gap-1 text-[10px] font-bold ${verified ? 'text-emerald-500' : 'text-[rgb(var(--primary-color))]'}`}>
+                          <Check className="w-3 h-3" />
+                          {verified ? 'Playing' : 'Selected'}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className={`text-xs font-bold truncate w-full ${isActive ? 'text-[var(--text-main)]' : 'text-[var(--text-main)]/85 group-hover:text-[var(--text-main)]'}`}>
+                      {p.name}
+                    </h3>
+                    <div className="mt-1 flex items-center justify-between w-full gap-1">
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+                        isActive 
+                          ? 'bg-[rgb(var(--primary-color))] text-white font-bold' 
+                          : 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-[var(--border-subtle)]'
+                      }`}>
+                        {p.quality}
+                      </span>
+                      <span className={`text-[9px] font-semibold uppercase tracking-wide truncate ${
+                        p.badge === 'Arabic Sub'
+                          ? 'text-amber-500 font-bold'
+                          : 'text-[var(--text-muted)]/80'
+                      }`}>
+                        {p.badge}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
         {/* Quick Episode Selection Strip for Series & Anime */}
         {!isTheaterMode && (isEpisode || isAnime) && (
-          <div className="bg-[#111115] border border-white/10 rounded-2xl p-4 shadow-xl">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-3">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-4 shadow-xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)] mb-3">
               <div className="flex items-center gap-2">
                 <ListVideo className="w-4 h-4 text-[rgb(var(--primary-color))]" />
-                <h3 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
+                <h3 className="text-xs sm:text-sm font-bold text-[var(--text-main)] uppercase tracking-wider">
                   Episode Quick Jump {isAnime ? `(All ${totalEpisodesInSeason} Episodes)` : `(Season ${season})`}
                 </h3>
               </div>
@@ -1681,13 +1741,23 @@ export const VidyPlayer: React.FC = () => {
                         title={epItem.overview || epItem.name || `Episode ${epItem.episode_number}`}
                         className={`w-44 sm:w-52 shrink-0 p-2 rounded-xl border text-left transition-all group flex flex-col cursor-pointer ${
                           isCur
-                            ? 'bg-[rgb(var(--primary-color))]/20 border-[rgb(var(--primary-color))] ring-1 ring-[rgb(var(--primary-color))] shadow-lg'
-                            : 'bg-black/40 hover:bg-white/5 border-white/10 hover:border-white/25'
+                            ? 'bg-[rgb(var(--primary-color))]/15 border-[rgb(var(--primary-color))] ring-1 ring-[rgb(var(--primary-color))] shadow-lg'
+                            : 'bg-[var(--bg-input)]/60 hover:bg-[var(--bg-hover)] border-[var(--border-color)]'
                         }`}
                       >
                         <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-black/60 mb-2">
                           {epThumb ? (
-                            <img src={epThumb} alt="" loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            <img
+                              src={epThumb}
+                              alt=""
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              onError={(e) => {
+                                if (poster && e.currentTarget.src !== poster) e.currentTarget.src = poster;
+                                else e.currentTarget.style.display = 'none';
+                              }}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center bg-zinc-900 text-white/40 font-mono text-xs">
                               Ep {epItem.episode_number}
@@ -1705,16 +1775,16 @@ export const VidyPlayer: React.FC = () => {
                           )}
                         </div>
                         <div className="flex items-center justify-between text-[11px] mb-0.5">
-                          <span className={`font-bold font-mono ${isCur ? 'text-[rgb(var(--primary-color))]' : 'text-white/70'}`}>
+                          <span className={`font-bold font-mono ${isCur ? 'text-[rgb(var(--primary-color))]' : 'text-[var(--text-muted)]'}`}>
                             Ep {epItem.episode_number}
                           </span>
                           {epItem.vote_average ? (
-                            <span className="text-amber-400 font-semibold text-[10px]">
+                            <span className="text-amber-500 font-semibold text-[10px]">
                               ★ {epItem.vote_average.toFixed(1)}
                             </span>
                           ) : null}
                         </div>
-                        <p className="text-xs font-semibold text-white truncate w-full">
+                        <p className="text-xs font-semibold text-[var(--text-main)] truncate w-full">
                           {epItem.name || `Episode ${epItem.episode_number}`}
                         </p>
                       </button>
@@ -1732,7 +1802,7 @@ export const VidyPlayer: React.FC = () => {
                         className={`w-14 h-12 shrink-0 rounded-xl font-mono font-bold text-xs flex flex-col items-center justify-center border transition-all cursor-pointer ${
                           isCur
                             ? 'bg-[rgb(var(--primary-color))] text-white border-transparent shadow-lg scale-105'
-                            : 'bg-black/50 text-white/70 hover:text-white hover:bg-white/10 border-white/10'
+                            : 'bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] border-[var(--border-color)]'
                         }`}
                       >
                         <span className="text-[9px] opacity-60">EP</span>
@@ -1746,103 +1816,39 @@ export const VidyPlayer: React.FC = () => {
           </div>
         )}
 
-        {/* Player Bottom Bar & Troubleshooting Actions */}
-        {!isTheaterMode && (
-        <div className="bg-[#111115] border border-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-white/5 text-white/70 border border-white/10 shrink-0">
-              <AlertCircle className="w-4 h-4 text-amber-400" />
-            </div>
-            <div>
-              <p className="text-xs sm:text-sm font-medium text-white/80">
-                {hasTimedOut
-                  ? 'All streaming servers failed to respond. Try reloading or opening the stream in a new tab.'
-                  : isAnime
-                    ? `Streaming anime with ${animeServerName} (${animeLang.toUpperCase()}).`
-                    : `Currently streaming via ${currentProviderName}.`}
-              </p>
-              <p className="text-[11px] text-white/50 mt-0.5">
-                {hasTimedOut
-                  ? 'Servers are retried automatically on timeout — you can also switch mirrors manually.'
-                  : isAnime
-                    ? 'If a server cannot find this episode, switch to one of the alternate anime servers above.'
-                    : 'If video or audio is buffering, click Next Server or pick another mirror.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 self-end sm:self-auto shrink-0 flex-wrap">
-            {!isAnime && (
-              <button
-                type="button"
-                onClick={() => advanceStreamServer(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs sm:text-sm font-semibold transition-colors border border-amber-500/30 cursor-pointer"
-                title="Switch to next provider"
-              >
-                <Zap className="w-3.5 h-3.5 text-amber-400" />
-                <span>Next Server</span>
-              </button>
-            )}
-            {isAnime && (
-              <button
-                type="button"
-                onClick={() => advanceStreamServer(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pink-500/15 hover:bg-pink-500/25 text-pink-300 text-xs sm:text-sm font-semibold transition-colors border border-pink-500/30 cursor-pointer"
-              >
-                <RotateCw className="w-3.5 h-3.5" /> 
-                <span>Next Server</span>
-              </button>
-            )}
-            <button 
-              type="button" 
-              onClick={retryPlayer} 
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold transition-colors border border-white/10 cursor-pointer"
-            >
-              <RotateCw className="w-3.5 h-3.5" /> Reload
-            </button>
-            <a 
-              href={externalUrl || undefined} 
-              target="_blank" 
-              rel="noreferrer" 
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[rgb(var(--primary-color))] hover:brightness-110 text-white text-xs sm:text-sm font-bold transition-all shadow-md cursor-pointer"
-            >
-              <ExternalLink className="w-3.5 h-3.5" /> Open in New Tab
-            </a>
-          </div>
-        </div>
-        )}
-
         {/* Media Details & Cast Showcase Below Player */}
         {details && !isTheaterMode && (
-          <div className="bg-[#111115] border border-white/10 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
             <div className="flex flex-col sm:flex-row gap-5 items-start">
               {poster && (
                 <img 
                   src={poster} 
                   alt={title} 
-                  className="w-24 sm:w-28 rounded-xl object-cover shadow-2xl shrink-0 border border-white/15" 
+                  referrerPolicy="no-referrer"
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  className="w-24 sm:w-28 rounded-xl object-cover shadow-2xl shrink-0 border border-[var(--border-color)]" 
                 />
               )}
               <div className="space-y-2 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                  <h2 className="text-xl sm:text-2xl font-black text-[var(--text-main)] tracking-tight">
                     {title}
                   </h2>
-                  <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white/10 text-white/80 border border-white/10 uppercase">
+                  <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-[var(--bg-input)] text-[var(--text-muted)] border border-[var(--border-color)] uppercase">
                     {mediaType === MediaType.TV ? 'Series' : 'Movie'}
                   </span>
                 </div>
 
                 {details.tagline && (
-                  <p className="text-xs sm:text-sm italic text-white/60">
+                  <p className="text-xs sm:text-sm italic text-[var(--text-muted)]">
                     "{details.tagline}"
                   </p>
                 )}
 
                 {/* Metadata Row */}
-                <div className="flex flex-wrap items-center gap-3 text-xs text-white/70">
-                  <div className="flex items-center gap-1 text-amber-400 font-bold">
-                    <Star className="w-3.5 h-3.5 fill-amber-400" />
+                <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
+                  <div className="flex items-center gap-1 text-amber-500 font-bold">
+                    <Star className="w-3.5 h-3.5 fill-amber-500" />
                     <span>{details.vote_average ? details.vote_average.toFixed(1) : '8.0'}</span>
                   </div>
                   <span>·</span>
@@ -1865,7 +1871,7 @@ export const VidyPlayer: React.FC = () => {
 
                 {/* Synopsis */}
                 {details.overview && (
-                  <p className="text-xs sm:text-sm text-white/75 leading-relaxed pt-1 line-clamp-3">
+                  <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed pt-1 line-clamp-3">
                     {details.overview}
                   </p>
                 )}
@@ -1874,41 +1880,44 @@ export const VidyPlayer: React.FC = () => {
 
             {/* Cast Member Row */}
             {details.credits?.cast && details.credits.cast.length > 0 && (
-              <div className="pt-3 border-t border-white/10">
+              <div className="pt-3 border-t border-[var(--border-color)]">
                 <div className="flex items-center gap-2 mb-3">
                   <Users className="w-4 h-4 text-[rgb(var(--primary-color))]" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-main)]">
                     Featured Cast
                   </h3>
                 </div>
                 <div className="flex items-center gap-3 overflow-x-auto pb-2 custom-scrollbar">
                   {details.credits.cast.slice(0, 8).map(person => (
-                    <div 
+                    <button
+                      type="button"
                       key={person.id}
-                      onClick={() => navigate(`/person/${person.id}`)}
-                      className="flex items-center gap-2.5 p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 shrink-0 cursor-pointer transition-all"
+                      onClick={() => navigate(`${basePrefix}/person/${person.id}`)}
+                      className="flex items-center gap-2.5 p-2 rounded-xl bg-[var(--bg-input)]/70 hover:bg-[var(--bg-hover)] border border-[var(--border-color)] shrink-0 cursor-pointer transition-all text-left"
                     >
                       {person.profile_path ? (
                         <img 
                           src={`${TMDB_PROFILE_BASE}${person.profile_path}`} 
                           alt={person.name} 
                           loading="lazy"
-                          className="w-8 h-8 rounded-full object-cover shrink-0 border border-white/15" 
+                          referrerPolicy="no-referrer"
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                          className="w-8 h-8 rounded-full object-cover shrink-0 border border-[var(--border-color)]" 
                         />
                       ) : (
-                        <div className="w-8 h-8 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-bold text-white/50 shrink-0">
+                        <div className="w-8 h-8 rounded-full bg-[var(--bg-hover)] flex items-center justify-center text-xs font-bold text-[var(--text-muted)] shrink-0">
                           {person.name.charAt(0)}
                         </div>
                       )}
                       <div className="text-left pr-2">
-                        <div className="text-xs font-bold text-white truncate max-w-[110px]">
+                        <div className="text-xs font-bold text-[var(--text-main)] truncate max-w-[110px]">
                           {person.name}
                         </div>
-                        <div className="text-[10px] text-white/50 truncate max-w-[110px]">
+                        <div className="text-[10px] text-[var(--text-muted)] truncate max-w-[110px]">
                           {person.character || 'Actor'}
                         </div>
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -1918,10 +1927,10 @@ export const VidyPlayer: React.FC = () => {
 
         {/* Recommended & Similar Titles Row */}
         {recommendationsQuery.data && recommendationsQuery.data.length > 0 && !isTheaterMode && (
-          <div className="bg-[#111115] border border-white/10 rounded-2xl p-4 sm:p-5 shadow-xl">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-4 sm:p-5 shadow-xl">
             <div className="flex items-center gap-2 mb-4">
-              <Sparkles className="w-4 h-4 text-amber-400" />
-              <h3 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
+              <Sparkles className="w-4 h-4 text-amber-500" />
+              <h3 className="text-xs sm:text-sm font-bold text-[var(--text-main)] uppercase tracking-wider">
                 You May Also Like
               </h3>
             </div>
@@ -1930,31 +1939,36 @@ export const VidyPlayer: React.FC = () => {
               {recommendationsQuery.data.slice(0, 10).map(rec => {
                 const recYear = (rec.release_date || rec.first_air_date)?.split('-')[0];
                 const recRating = rec.vote_average ? rec.vote_average.toFixed(1) : '7.5';
-                const recPoster = rec.poster_path ? `${TMDB_POSTER_BASE}${rec.poster_path}` : '';
+                const recPoster = rec.poster_path
+                  ? (rec.poster_path.startsWith('http') ? rec.poster_path : `${TMDB_POSTER_BASE}${rec.poster_path}`)
+                  : '';
 
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={rec.id}
                     onClick={() => {
                       const recType = rec.media_type === 'tv' ? MediaType.TV : MediaType.MOVIE;
                       if (recType === MediaType.TV) {
-                        navigate(`/watch/tv/${rec.id}/1/1`);
+                        navigate(`${basePrefix}/watch/tv/${rec.id}/1/1`);
                       } else {
-                        navigate(`/watch/movie/${rec.id}`);
+                        navigate(`${basePrefix}/watch/movie/${rec.id}`);
                       }
                     }}
-                    className="w-36 sm:w-44 shrink-0 group/card cursor-pointer flex flex-col space-y-1.5"
+                    className="w-36 sm:w-44 shrink-0 group/card cursor-pointer flex flex-col space-y-1.5 text-left"
                   >
-                    <div className="aspect-[2/3] w-full rounded-xl overflow-hidden bg-zinc-900 border border-white/10 relative shadow-md group-hover/card:border-[rgb(var(--primary-color))]/50 group-hover/card:shadow-xl transition-all">
+                    <div className="aspect-[2/3] w-full rounded-xl overflow-hidden bg-[var(--bg-input)] border border-[var(--border-color)] relative shadow-md group-hover/card:border-[rgb(var(--primary-color))]/60 group-hover/card:shadow-xl transition-all">
                       {recPoster ? (
                         <img 
                           src={recPoster} 
-                          alt={rec.title || rec.name} 
+                          alt={rec.title || rec.name || 'Recommendation'} 
                           loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
                           className="w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-300" 
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-xs text-white/40 p-2 text-center">
+                        <div className="w-full h-full flex items-center justify-center text-xs text-[var(--text-muted)] p-2 text-center">
                           {rec.title || rec.name}
                         </div>
                       )}
@@ -1962,17 +1976,17 @@ export const VidyPlayer: React.FC = () => {
                         <Play className="w-3 h-3 fill-current ml-0.5" />
                       </div>
                     </div>
-                    <h4 className="text-xs font-bold text-white truncate group-hover/card:text-[rgb(var(--primary-color))] transition-colors">
+                    <h4 className="text-xs font-bold text-[var(--text-main)] truncate w-full group-hover/card:text-[rgb(var(--primary-color))] transition-colors">
                       {rec.title || rec.name}
                     </h4>
-                    <div className="flex items-center justify-between text-[10px] text-white/50 font-mono">
+                    <div className="flex items-center justify-between w-full text-[10px] text-[var(--text-muted)] font-mono">
                       <span>{recYear}</span>
-                      <span className="flex items-center gap-0.5 text-amber-400 font-bold">
+                      <span className="flex items-center gap-0.5 text-amber-500 font-bold">
                         <Star className="w-2.5 h-2.5 fill-current" />
                         <span>{recRating}</span>
                       </span>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -1984,96 +1998,58 @@ export const VidyPlayer: React.FC = () => {
       {/* Keyboard Shortcuts Modal */}
       {showShortcutsModal && (
         <div 
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cinema Player Shortcuts"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in"
           onClick={() => setShowShortcutsModal(false)}
         >
           <div 
-            className="bg-[#141418] border border-white/15 rounded-2xl p-6 max-w-md w-full shadow-2xl relative"
+            className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-6 max-w-md w-full shadow-2xl relative"
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)] mb-4">
               <div className="flex items-center gap-2">
                 <Keyboard className="w-5 h-5 text-[rgb(var(--primary-color))]" />
-                <h3 className="font-bold text-white text-base">Cinema Player Shortcuts</h3>
+                <h3 className="font-bold text-[var(--text-main)] text-base">Cinema Player Shortcuts</h3>
               </div>
               <button 
                 type="button"
                 onClick={() => setShowShortcutsModal(false)} 
-                className="text-white/60 hover:text-white p-1 rounded-lg cursor-pointer"
+                aria-label="Close shortcuts"
+                className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-1 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="space-y-3 text-sm">
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Play / Pause (Direct)</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">Space / K</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Seek ±5s (Direct)</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">← / →</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Volume (Direct)</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">↑ / ↓ / M</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Toggle Fullscreen</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">F</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Toggle Theater Cinema Mode</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">T</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Dim Lights (Cinema Mode)</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">L</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Next Episode</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">N</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Previous Episode</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">P</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Reload Stream Player</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">R</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Switch to Next Server</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">S</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Seek ±10s (double-click sides)</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">Double-click</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Playback Speed</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">, / .</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Picture-in-Picture</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">I</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Toggle Subtitles (Direct)</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">C</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Aspect Fit: Original / Zoom / Fill</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">Z</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Seek to %</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">0 – 9</kbd>
-              </div>
-              <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-white/70">Show Keyboard Shortcuts</span>
-                <kbd className="px-2 py-1 rounded bg-black/60 border border-white/20 font-mono text-xs text-white">?</kbd>
-              </div>
+            <div className="space-y-3 text-sm max-h-[70vh] overflow-y-auto pr-1 custom-scrollbar">
+              {[
+                ['Play / Pause (Direct)', 'Space / K'],
+                ['Seek ±5s (Direct)', '← / →'],
+                ['Volume (Direct)', '↑ / ↓ / M'],
+                ['Toggle Fullscreen', 'F'],
+                ['Toggle Theater Cinema Mode', 'T'],
+                ['Dim Lights (Cinema Mode)', 'L'],
+                ['Next Episode', 'N'],
+                ['Previous Episode', 'P'],
+                ['Reload Stream Player', 'R'],
+                ['Switch to Next Server', 'S'],
+                ['Seek ±10s (double-click sides)', 'Double-click'],
+                ['Playback Speed', ', / .'],
+                ['Picture-in-Picture', 'I'],
+                ['Toggle Subtitles (Direct)', 'C'],
+                ['Aspect Fit: Original / Zoom / Fill', 'Z'],
+                ['Seek to %', '0 – 9'],
+                ['Show Keyboard Shortcuts', '?'],
+              ].map(([label, keyText]) => (
+                <div key={label} className="flex items-center justify-between py-1.5 border-b border-[var(--border-subtle)] last:border-b-0">
+                  <span className="text-[var(--text-muted)]">{label}</span>
+                  <kbd className="px-2 py-1 rounded bg-[var(--bg-input)] border border-[var(--border-color)] font-mono text-xs text-[var(--text-main)]">
+                    {keyText}
+                  </kbd>
+                </div>
+              ))}
             </div>
           </div>
         </div>
