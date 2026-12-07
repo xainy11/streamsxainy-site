@@ -3,11 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { searchMedia } from '../services/tmdb';
 import { searchAnimeList, mapAniListToTMDB } from '../services/anilist';
-import { rankSearchResults, getSpellCorrection } from '../services/searchUtils';
+import { rankSearchResults } from '../services/searchUtils';
 import { TMDBResult, MediaType } from '../types';
 import { TMDB_POSTER_BASE, POSTER_FALLBACK_SVG } from '../constants';
-import { Search, Star, X, Loader2, ArrowRight, CornerDownLeft, Music, Play } from 'lucide-react';
-import type { MusicTrack } from '../src/modules/music/types';
+import { Search, Star, X, Loader2, ArrowRight, CornerDownLeft } from 'lucide-react';
 
 interface CommandSearchModalProps {
   isOpen: boolean;
@@ -21,7 +20,6 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
   onSelect,
 }) => {
   const [query, setQuery] = useState('');
-  const [filterMode, setFilterMode] = useState<'all' | 'video' | 'music'>('all');
   const [highlightedIdx, setHighlightedIdx] = useState<number>(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -35,7 +33,6 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
       }, 50);
     } else {
       setQuery('');
-      setFilterMode('all');
       setHighlightedIdx(-1);
     }
   }, [isOpen]);
@@ -67,25 +64,6 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
     staleTime: 1000 * 60 * 3,
   });
 
-  // Xainy Music song search — lazy-imported so youtubei.js stays out of the main bundle
-  const { data: musicTracks, isLoading: isMusicLoading } = useQuery({
-    queryKey: ['cmd-music-search', query],
-    queryFn: async () => {
-      const { searchInnerTube } = await import('../src/modules/music/api/innertube');
-      return searchInnerTube(query);
-    },
-    enabled: query.trim().length >= 2,
-    staleTime: 1000 * 60 * 3,
-  });
-
-  // Play a song: queue it in the music store, then ensure the music module is mounted
-  const handlePlaySong = async (track: MusicTrack, queue?: MusicTrack[]) => {
-    onClose();
-    const { useMusicPlayerStore } = await import('../src/modules/music/store/useMusicPlayerStore');
-    useMusicPlayerStore.getState().playTrack(track, queue);
-    navigate('/music');
-  };
-
   // Combined hybrid results
   const results = useMemo(() => {
     const combined: TMDBResult[] = [];
@@ -113,30 +91,11 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
     return rankSearchResults(combined, query);
   }, [animeResultsRaw, tmdbResults, query]);
 
-  const songResults = musicTracks ?? [];
-  const visibleSongs = useMemo(
-    () => (filterMode === 'video' ? [] : songResults.slice(0, filterMode === 'music' ? 8 : 4)),
-    [filterMode, songResults]
-  );
-  const visibleMedia = useMemo(
-    () => (filterMode === 'music' ? [] : results.slice(0, filterMode === 'video' ? 10 : 8)),
-    [filterMode, results]
-  );
-
-  // Build ordered navigable entries for keyboard Up/Down/Enter
-  const flatEntries = useMemo(() => {
-    const entries: Array<
-      | { kind: 'song'; track: MusicTrack }
-      | { kind: 'media'; item: TMDBResult }
-    > = [];
-    visibleSongs.forEach((track) => entries.push({ kind: 'song', track }));
-    visibleMedia.forEach((item) => entries.push({ kind: 'media', item }));
-    return entries;
-  }, [visibleSongs, visibleMedia]);
+  const visibleMedia = useMemo(() => results.slice(0, 10), [results]);
 
   useEffect(() => {
     setHighlightedIdx(-1);
-  }, [query, filterMode]);
+  }, [query]);
 
   useEffect(() => {
     if (highlightedIdx >= 0 && itemRefs.current[highlightedIdx]) {
@@ -144,8 +103,8 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
     }
   }, [highlightedIdx]);
 
-  const hasAnyResults = results.length > 0 || songResults.length > 0;
-  const isLoading = (isTmdbLoading || isAnimeLoading || isMusicLoading) && !hasAnyResults;
+  const hasAnyResults = results.length > 0;
+  const isLoading = (isTmdbLoading || isAnimeLoading) && !hasAnyResults;
 
   if (!isOpen) return null;
 
@@ -166,22 +125,17 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
-      if (flatEntries.length === 0) return;
+      if (visibleMedia.length === 0) return;
       e.preventDefault();
-      setHighlightedIdx((prev) => (prev + 1) % flatEntries.length);
+      setHighlightedIdx((prev) => (prev + 1) % visibleMedia.length);
     } else if (e.key === 'ArrowUp') {
-      if (flatEntries.length === 0) return;
+      if (visibleMedia.length === 0) return;
       e.preventDefault();
-      setHighlightedIdx((prev) => (prev <= 0 ? flatEntries.length - 1 : prev - 1));
+      setHighlightedIdx((prev) => (prev <= 0 ? visibleMedia.length - 1 : prev - 1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (highlightedIdx >= 0 && flatEntries[highlightedIdx]) {
-        const entry = flatEntries[highlightedIdx];
-        if (entry.kind === 'song') {
-          void handlePlaySong(entry.track, songResults);
-        } else {
-          handleItemClick(entry.item);
-        }
+      if (highlightedIdx >= 0 && visibleMedia[highlightedIdx]) {
+        handleItemClick(visibleMedia[highlightedIdx]);
       } else {
         handleViewAllResults();
       }
@@ -211,7 +165,8 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
-            placeholder="Search movies, series, anime, actors, or songs..."
+            placeholder="Search movies, series, anime, or actors..."
+            aria-label="Search movies, series, anime, or actors"
             className="w-full bg-transparent text-sm sm:text-base text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-none"
           />
           {query && (
@@ -229,30 +184,6 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
           </div>
         </div>
 
-        {/* Filter Scope Strip when results exist */}
-        {hasAnyResults && (
-          <div className="flex items-center gap-1.5 px-4 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-main)]/40 text-xs">
-            {[
-              { id: 'all' as const, label: `All (${results.length + songResults.length})` },
-              { id: 'video' as const, label: `Titles (${results.length})` },
-              { id: 'music' as const, label: `Music (${songResults.length})` },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilterMode(tab.id)}
-                className={`px-3 py-1 rounded-full font-semibold transition-colors cursor-pointer tabular-nums ${
-                  filterMode === tab.id
-                    ? 'bg-[rgb(var(--primary-color))] text-white shadow-sm'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        )}
-
         {/* Results Container */}
         <div className="overflow-y-auto flex-1 custom-scrollbar p-3">
           {isLoading ? (
@@ -262,137 +193,69 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
             </div>
           ) : hasAnyResults ? (
             <div className="space-y-1">
-              {visibleSongs.length > 0 && (
-                <>
-                  <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider px-2 py-1 flex items-center gap-1.5">
-                    <Music className="w-3 h-3 text-[rgb(var(--primary-color))]" />
-                    <span>Songs</span>
-                    <span className="normal-case font-medium opacity-75">· StreamHub Music</span>
-                  </div>
+              <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider px-2 py-1 flex items-center justify-between">
+                <span>Top Titles</span>
+                <span className="tabular-nums">{results.length} found</span>
+              </div>
 
-                  {visibleSongs.map((track, idx) => {
-                    const isHighlighted = highlightedIdx === idx;
-                    const fmtDur = (s?: number) => {
-                      if (!s || s <= 0) return '';
-                      const m = Math.floor(s / 60);
-                      const sec = Math.floor(s % 60);
-                      return `${m}:${sec < 10 ? '0' : ''}${sec}`;
-                    };
-                    return (
-                      <button
-                        key={`song-${track.id}`}
-                        ref={(el) => { itemRefs.current[idx] = el; }}
-                        type="button"
-                        onClick={() => handlePlaySong(track, songResults)}
-                        onMouseEnter={() => setHighlightedIdx(idx)}
-                        className={`w-full text-left flex items-center gap-3.5 p-2 rounded-xl cursor-pointer transition-all group border ${
-                          isHighlighted
-                            ? 'bg-[var(--bg-hover)] border-[rgba(var(--primary-color),0.45)]'
-                            : 'border-transparent hover:bg-[var(--bg-hover)]/75'
-                        }`}
-                      >
-                        <img
-                          src={track.artwork}
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          onError={(e) => {
-                            e.currentTarget.onerror = null;
-                            e.currentTarget.src = POSTER_FALLBACK_SVG;
-                          }}
-                          className="w-10 h-10 rounded-lg object-cover bg-[var(--bg-input)] shrink-0 shadow group-hover:scale-105 transition-transform"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <h4 className="text-sm font-bold text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
-                            {track.title}
-                          </h4>
-                          <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
-                            {track.artist}{track.album ? ` · ${track.album}` : ''}
-                          </p>
-                        </div>
-                        {track.duration ? (
-                          <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)] shrink-0">{fmtDur(track.duration)}</span>
+              {visibleMedia.map((item, idx) => {
+                const isHighlighted = highlightedIdx === idx;
+                const title = item.title || item.name || 'Untitled';
+                const year = (item.release_date || item.first_air_date)?.split('-')[0] || '';
+                const poster = item.poster_path
+                  ? (item.poster_path.startsWith('http') ? item.poster_path : `${TMDB_POSTER_BASE}${item.poster_path}`)
+                  : POSTER_FALLBACK_SVG;
+
+                return (
+                  <button
+                    key={`${item.media_type || 'media'}_${item.id}`}
+                    ref={(el) => { itemRefs.current[idx] = el; }}
+                    type="button"
+                    onClick={() => handleItemClick(item)}
+                    onMouseEnter={() => setHighlightedIdx(idx)}
+                    className={`w-full text-left flex items-center gap-3.5 p-2 rounded-xl cursor-pointer transition-all group border ${
+                      isHighlighted
+                        ? 'bg-[var(--bg-hover)] border-[rgba(var(--primary-color),0.45)]'
+                        : 'border-transparent hover:bg-[var(--bg-hover)]/75'
+                    }`}
+                  >
+                    <img
+                      src={poster}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = POSTER_FALLBACK_SVG;
+                      }}
+                      className="w-10 h-14 rounded-lg object-cover bg-[var(--bg-input)] shrink-0 shadow group-hover:scale-105 transition-transform"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-sm font-bold text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
+                          {title}
+                        </h4>
+                        {item.vote_average ? (
+                          <span className="flex items-center gap-0.5 text-xs text-amber-500 shrink-0 font-semibold font-mono tabular-nums">
+                            <Star className="w-3 h-3 fill-amber-500" />
+                            {item.vote_average.toFixed(1)}
+                          </span>
                         ) : null}
-                        <Play className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--text-main)] shrink-0 ml-1" />
-                      </button>
-                    );
-                  })}
-                </>
-              )}
-
-              {visibleMedia.length > 0 && (
-                <>
-                  <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider px-2 py-1 flex items-center justify-between pt-2">
-                    <span>Top Titles</span>
-                    <span className="tabular-nums">{results.length} found</span>
-                  </div>
-
-                  {visibleMedia.map((item, idx) => {
-                    const flatIdx = visibleSongs.length + idx;
-                    const isHighlighted = highlightedIdx === flatIdx;
-                    const title = item.title || item.name || 'Untitled';
-                    const year = (item.release_date || item.first_air_date)?.split('-')[0] || '';
-                    const poster = item.poster_path
-                      ? (item.poster_path.startsWith('http') ? item.poster_path : `${TMDB_POSTER_BASE}${item.poster_path}`)
-                      : POSTER_FALLBACK_SVG;
-
-                    return (
-                      <button
-                        key={`${item.media_type || 'media'}_${item.id}`}
-                        ref={(el) => { itemRefs.current[flatIdx] = el; }}
-                        type="button"
-                        onClick={() => handleItemClick(item)}
-                        onMouseEnter={() => setHighlightedIdx(flatIdx)}
-                        className={`w-full text-left flex items-center gap-3.5 p-2 rounded-xl cursor-pointer transition-all group border ${
-                          isHighlighted
-                            ? 'bg-[var(--bg-hover)] border-[rgba(var(--primary-color),0.45)]'
-                            : 'border-transparent hover:bg-[var(--bg-hover)]/75'
-                        }`}
-                      >
-                        <img
-                          src={poster}
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          onError={(e) => {
-                            e.currentTarget.onerror = null;
-                            e.currentTarget.src = POSTER_FALLBACK_SVG;
-                          }}
-                          className="w-10 h-14 rounded-lg object-cover bg-[var(--bg-input)] shrink-0 shadow group-hover:scale-105 transition-transform"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <h4 className="text-sm font-bold text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
-                              {title}
-                            </h4>
-                            {item.vote_average ? (
-                              <span className="flex items-center gap-0.5 text-xs text-amber-500 shrink-0 font-semibold font-mono tabular-nums">
-                                <Star className="w-3 h-3 fill-amber-500" />
-                                {item.vote_average.toFixed(1)}
-                              </span>
-                            ) : null}
-                          </div>
-                          <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] mt-0.5">
-                            {item.anilist_id ? (
-                              <span className="text-[rgb(var(--primary-color))] font-medium">
-                                Anime
-                              </span>
-                            ) : (
-                              <span className="capitalize">{item.media_type === MediaType.TV ? 'Series' : item.media_type === MediaType.MOVIE ? 'Movie' : 'Person'}</span>
-                            )}
-                            {year && <span className="font-mono tabular-nums">· {year}</span>}
-                          </div>
-                        </div>
-                        <ArrowRight className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--text-main)] group-hover:translate-x-0.5 transition-all shrink-0" />
-                      </button>
-                    );
-                  })}
-                </>
-              )}
-
-              {visibleSongs.length === 0 && visibleMedia.length === 0 && (
-                <div className="py-10 text-center text-xs text-[var(--text-muted)]">
-                  No matches in this filter tab. Switch to All results below.
-                </div>
-              )}
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] mt-0.5">
+                        {item.anilist_id ? (
+                          <span className="text-[rgb(var(--primary-color))] font-medium">
+                            Anime
+                          </span>
+                        ) : (
+                          <span className="capitalize">{item.media_type === MediaType.TV ? 'Series' : item.media_type === MediaType.MOVIE ? 'Movie' : 'Person'}</span>
+                        )}
+                        {year && <span className="font-mono tabular-nums">· {year}</span>}
+                      </div>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--text-main)] group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </button>
+                );
+              })}
 
               {/* View all button */}
               <button
