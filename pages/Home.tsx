@@ -20,6 +20,7 @@ import {
   saveProgress,
   removeFromProgress,
 } from '../services/storage';
+import { pauseMusicForVideo } from '../services/musicAutoPause';
 import {
   resolveMediaImageUrl,
   formatPlaybackClock,
@@ -704,6 +705,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
       const vids = await getVideos(item.id, type);
       const yt = vids.find((v) => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser')) || vids[0];
       if (yt?.key) {
+        pauseMusicForVideo();
         setSelectedTrailerKey(yt.key);
         setSelectedTrailerTitle(item.title || item.name || 'Trailer');
       } else {

@@ -3,13 +3,19 @@ import { Link } from 'react-router-dom';
 import {
   Sparkles, CheckCircle2,
   ExternalLink, ArrowLeft, RefreshCw, Sliders, Download, Upload,
-  Plus, Trash2, AlertTriangle, Check, ListMusic, Users
+  Plus, Trash2, AlertTriangle, Check, ListMusic, Users, Cloud, LogOut, Smartphone
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { extensionBridge } from '../extension/bridge';
 import { useMusicPlayerStore, isDiscordRpcEnabled, setDiscordRpcEnabled } from '../store/useMusicPlayerStore';
 import { getInstalledAddons, saveInstalledAddons, fetchAddonManifest } from '../api/addons';
 import { SpotifyIcon, YouTubeMusicIcon, DiscordIcon, ExtensionIcon } from '../../../components/BrandIcons';
+import {
+  useCloudSyncStore,
+  signInWithCloudGoogle,
+  signOutCloud,
+  syncNow,
+} from '../../../../services/cloudSync';
 
 /** localStorage keys that make up "your music data" for export/import */
 const MUSIC_DATA_KEYS = [
@@ -90,6 +96,11 @@ export const SettingsRoute: React.FC = () => {
   const [addonMsg, setAddonMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const cloudUser = useCloudSyncStore(s => s.user);
+  const cloudSigningIn = useCloudSyncStore(s => s.isSigningIn);
+  const cloudSyncing = useCloudSyncStore(s => s.isSyncing);
+  const cloudLastSyncedAt = useCloudSyncStore(s => s.lastSyncedAt);
+  const cloudError = useCloudSyncStore(s => s.error);
 
   // Check Spotify auth state
   useEffect(() => {
@@ -571,6 +582,88 @@ export const SettingsRoute: React.FC = () => {
             </div>
           ))}
         </div>
+      </Section>
+
+      {/* CLOUD PROFILE SYNC */}
+      <Section
+        icon={<Smartphone className="w-4 h-4 text-sky-400" />}
+        title="Cloud Profile Sync (Desktop ↔ Phone)"
+        desc="Sync Liked Songs, Recently Played, SoundCloud Playlists, Cinema Watchlist, and Audio Quality across your devices"
+      >
+        <Row
+          right={
+            cloudUser ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void syncNow()}
+                  disabled={cloudSyncing}
+                  className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${cloudSyncing ? 'animate-spin' : ''}`} />
+                  <span>{cloudSyncing ? 'Syncing…' : 'Sync Now'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void signOutCloud()}
+                  className="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/25 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void signInWithCloudGoogle()}
+                disabled={cloudSigningIn}
+                className="px-4 py-2 rounded-xl bg-white hover:bg-white/90 text-black text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Cloud className="w-3.5 h-3.5" />
+                <span>{cloudSigningIn ? 'Connecting…' : 'Sign in with Google'}</span>
+              </button>
+            )
+          }
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            {cloudUser?.photoURL ? (
+              <img
+                src={cloudUser.photoURL}
+                alt={cloudUser.displayName || 'Account'}
+                referrerPolicy="no-referrer"
+                className="w-9 h-9 rounded-full object-cover ring-1 ring-white/20 shrink-0"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0">
+                <Cloud className="w-4 h-4 text-sky-400" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="text-sm font-semibold text-white truncate">
+                  {cloudUser ? cloudUser.displayName || cloudUser.email || 'Google Account' : 'Not Signed In'}
+                </p>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                  cloudUser
+                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                    : 'bg-white/10 text-[#a3a3a3] border-white/10'
+                }`}>
+                  {cloudUser ? 'Synced' : 'Local Only'}
+                </span>
+              </div>
+              <p className="text-xs text-[#a3a3a3] truncate mt-0.5">
+                {cloudUser
+                  ? `${cloudUser.email || ''}${
+                      cloudLastSyncedAt
+                        ? ` · Last synced ${new Date(cloudLastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                        : ''
+                    }`
+                  : 'Use the same Google account on Phone & Desktop to keep your profile in sync'}
+              </p>
+              {cloudError && <p className="text-[10px] text-rose-400 mt-1">{cloudError}</p>}
+            </div>
+          </div>
+        </Row>
       </Section>
 
       {/* YOUR DATA */}

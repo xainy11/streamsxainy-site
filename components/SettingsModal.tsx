@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, Save, CheckCircle, Palette, Settings, Download, Upload, 
-  Trash2, Plus, Moon, Sun, Tv, Play, HardDrive, AlertTriangle, ShieldCheck
+  Trash2, Plus, Moon, Sun, Tv, Play, HardDrive, ShieldCheck,
+  Cloud, RefreshCw, LogOut, Smartphone
 } from 'lucide-react';
 import { 
   setTheme, getTheme, setMode, getMode, exportData, importData, 
@@ -10,6 +11,12 @@ import {
 } from '../services/storage';
 import { StreamProvider } from '../types';
 import { YouTubeMusicIcon, SpotifyIcon } from '../src/components/BrandIcons';
+import {
+  useCloudSyncStore,
+  signInWithCloudGoogle,
+  signOutCloud,
+  syncNow,
+} from '../services/cloudSync';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -51,6 +58,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
   const [confirmClear, setConfirmClear] = useState(false);
   const [notice, setNotice] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const cloudUser = useCloudSyncStore((s) => s.user);
+  const cloudSigningIn = useCloudSyncStore((s) => s.isSigningIn);
+  const cloudSyncing = useCloudSyncStore((s) => s.isSyncing);
+  const cloudLastSyncedAt = useCloudSyncStore((s) => s.lastSyncedAt);
+  const cloudError = useCloudSyncStore((s) => s.error);
 
   useEffect(() => {
     if (isOpen) {
@@ -171,14 +184,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
               <p className="text-xs text-[var(--text-muted)]">Appearance, playback defaults, addons, and backups</p>
             </div>
           </div>
-          <button 
-            type="button"
-            onClick={onClose}
-            aria-label="Close settings"
-            className="p-2.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('data')}
+              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer ${
+                cloudUser
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                  : 'bg-[var(--bg-input)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              }`}
+            >
+              <Cloud className="w-3.5 h-3.5" />
+              <span>{cloudUser ? 'Cloud Synced' : 'Cloud Sync'}</span>
+            </button>
+            <button 
+              type="button"
+              onClick={onClose}
+              aria-label="Close settings"
+              className="p-2.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* In-Modal Notice Banner */}
@@ -415,6 +442,84 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
           {/* TAB 3: DATA & STORAGE */}
           {activeTab === 'data' && (
             <div className="space-y-6">
+
+              {/* Cloud Profile Sync (Desktop <-> Phone) */}
+              <div className="p-4 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    {cloudUser?.photoURL ? (
+                      <img
+                        src={cloudUser.photoURL}
+                        alt={cloudUser.displayName || 'Account'}
+                        referrerPolicy="no-referrer"
+                        className="w-10 h-10 rounded-full object-cover ring-1 ring-[var(--border-subtle)] shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-xl bg-[rgba(var(--primary-color),0.16)] text-[rgb(var(--primary-color))] flex items-center justify-center shrink-0">
+                        <Smartphone className="w-5 h-5" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-bold text-[var(--text-main)]">Cloud Profile Sync</p>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          cloudUser
+                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                            : 'bg-[var(--bg-card)] text-[var(--text-muted)] border-[var(--border-subtle)]'
+                        }`}>
+                          {cloudUser ? 'Desktop ↔ Phone Active' : 'Local Only'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
+                        {cloudUser
+                          ? `${cloudUser.displayName || cloudUser.email || 'Signed in'}${
+                              cloudLastSyncedAt
+                                ? ` · Synced ${new Date(cloudLastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                                : ''
+                            }`
+                          : 'Sign in with Google to sync Watchlist, Continue Watching, Live TV, Music Likes & Playlists across Desktop and Phone.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {cloudUser ? (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void syncNow()}
+                        disabled={cloudSyncing}
+                        className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${cloudSyncing ? 'animate-spin' : ''}`} />
+                        <span>{cloudSyncing ? 'Syncing…' : 'Sync Now'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void signOutCloud()}
+                        title="Sign out of Cloud Sync"
+                        className="px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/25 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span>Sign Out</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void signInWithCloudGoogle()}
+                      disabled={cloudSigningIn}
+                      className="px-4 py-2.5 rounded-xl bg-[rgb(var(--primary-color))] hover:brightness-110 text-white text-xs font-bold flex items-center gap-2 shadow-md shrink-0 cursor-pointer disabled:opacity-60"
+                    >
+                      <Cloud className="w-4 h-4" />
+                      <span>{cloudSigningIn ? 'Connecting…' : 'Sign in with Google'}</span>
+                    </button>
+                  )}
+                </div>
+
+                {cloudError && (
+                  <p className="text-[11px] text-rose-400 font-medium">{cloudError}</p>
+                )}
+              </div>
               
               {/* Backup & Export */}
               <div className="p-4 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">

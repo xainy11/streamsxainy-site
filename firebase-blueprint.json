@@ -1,0 +1,92 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile stored at /users/{userId}.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "createdAt", "updatedAt"]
+    },
+    "UserSyncPrefs": {
+      "title": "UserSyncPrefs",
+      "description": "Cross-device theme, cinema playback, and music quality settings at /users/{userId}/sync/prefs.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "theme": { "type": "string" },
+        "mode": { "type": "string", "enum": ["dark", "light"] },
+        "defaultServer": { "type": "string" },
+        "autoplayNext": { "type": "boolean" },
+        "audioQuality": { "type": "string", "enum": ["auto", "high", "lossless"] },
+        "autoplayRadio": { "type": "boolean" },
+        "crossfade": { "type": "boolean" },
+        "playbackRate": { "type": "number" },
+        "volume": { "type": "number" },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "theme", "mode", "audioQuality", "createdAt", "updatedAt"]
+    },
+    "UserSyncCinema": {
+      "title": "UserSyncCinema",
+      "description": "Cross-device watchlist, watch progress, watch history, TV favorites, and sports favorites at /users/{userId}/sync/cinema.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "watchlist": { "type": "array" },
+        "progress": { "type": "array" },
+        "history": { "type": "array" },
+        "tvFavorites": { "type": "array" },
+        "sportsFavorites": { "type": "array", "items": { "type": "string" } },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "watchlist", "progress", "history", "tvFavorites", "sportsFavorites", "createdAt", "updatedAt"]
+    },
+    "UserSyncMusic": {
+      "title": "UserSyncMusic",
+      "description": "Cross-device music likes, recent tracks, and SoundCloud playlists at /users/{userId}/sync/music.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "likedTrackIds": { "type": "array", "items": { "type": "string" } },
+        "recentlyPlayed": { "type": "array" },
+        "soundcloudPlaylists": { "type": "array" },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "likedTrackIds", "recentlyPlayed", "soundcloudPlaylists", "createdAt", "updatedAt"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile. Owner read/write only."
+    },
+    "/users/{userId}/sync/prefs": {
+      "schema": { "$ref": "#/entities/UserSyncPrefs" },
+      "description": "Synced StreamHub appearance and playback preferences. Owner read/write only."
+    },
+    "/users/{userId}/sync/cinema": {
+      "schema": { "$ref": "#/entities/UserSyncCinema" },
+      "description": "Synced cinema watchlist, watch progress, history, Live TV favorites, and sports favorites. Owner read/write only."
+    },
+    "/users/{userId}/sync/music": {
+      "schema": { "$ref": "#/entities/UserSyncMusic" },
+      "description": "Synced music liked track IDs, recently played history, and SoundCloud playlists. Owner read/write only."
+    }
+  }
+}

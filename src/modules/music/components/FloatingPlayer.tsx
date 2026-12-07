@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Shuffle, SkipBack, Play, Pause, SkipForward, Repeat, Repeat1,
   Star, MoreHorizontal, MessageSquareQuote, List, Volume2, VolumeX,
-  Loader2, Menu, Plus, Disc, User, Compass, Share2, Check, Moon, ChevronRight, Users
+  Loader2, Menu, Plus, Disc, User, Compass, Share2, Check, Moon, ChevronRight, Users,
+  ArrowDownCircle, CheckCircle2, Trash2
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
@@ -11,6 +12,7 @@ import { resolveSoundCloudArtistId, findSoundCloudPlaylistForTrack } from '../ap
 import { ARTWORK_PLACEHOLDER } from '../api/ytmParse';
 import { useListenTogetherStore } from '../store/useListenTogetherStore';
 import { listenTogetherClient } from '../api/listenTogether';
+import { useOfflineCacheStore, cacheTrackOffline, removeOfflineTrack } from '../api/offlineCache';
 
 interface FloatingPlayerProps {
   onToggleMobileSidebar?: () => void;
@@ -147,6 +149,9 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
   const isPlaying = playbackStatus === 'playing';
   const isLoading = playbackStatus === 'loading';
   const isLiked = currentTrack ? likedTrackIds.includes(currentTrack.id) : false;
+  const isOfflineSaved = useOfflineCacheStore(state => Boolean(currentTrack && state.cachedIds[currentTrack.id]));
+  const isOfflineDownloading = useOfflineCacheStore(state => Boolean(currentTrack && state.downloadingIds[currentTrack.id]));
+  const offlineError = useOfflineCacheStore(state => (currentTrack ? state.errorById[currentTrack.id] : undefined));
 
   const sleepTimerLabel = (() => {
     if (sleepTimerMode === 'trackEnd') return 'End of Song';
@@ -454,6 +459,14 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                           E
                         </span>
                       )}
+                      {isOfflineSaved && (
+                        <span
+                          className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-mono font-bold border border-emerald-500/30 shrink-0"
+                          title="Cached on device for offline playback"
+                        >
+                          OFFLINE
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-1 text-[11px] text-[#98989d] w-full min-w-0 leading-snug">
                       <button
@@ -647,6 +660,41 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                       <Star className={`w-3.5 h-3.5 ${isLiked ? 'text-amber-400 fill-amber-400' : 'text-white/70'}`} />
                       <span>{isLiked ? 'Remove from Favorites' : 'Favorite'}</span>
                     </button>
+
+                    {!currentTrack.isLive && (
+                      <button
+                        type="button"
+                        disabled={isOfflineDownloading}
+                        onClick={() => {
+                          if (isOfflineSaved) {
+                            void removeOfflineTrack(currentTrack.id);
+                          } else {
+                            void cacheTrackOffline(currentTrack).catch(() => {});
+                          }
+                          setShowMoreMenu(false);
+                        }}
+                        className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 flex items-center justify-between gap-2 text-white/90 hover:text-white cursor-pointer transition-colors disabled:opacity-50"
+                        title={offlineError || undefined}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          {isOfflineDownloading ? (
+                            <Loader2 className="w-3.5 h-3.5 text-emerald-400 animate-spin shrink-0" />
+                          ) : isOfflineSaved ? (
+                            <Trash2 className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                          ) : (
+                            <ArrowDownCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          )}
+                          <span className="truncate">
+                            {isOfflineDownloading
+                              ? 'Saving Offline…'
+                              : isOfflineSaved
+                                ? 'Remove Offline Copy'
+                                : 'Save Offline'}
+                          </span>
+                        </span>
+                        {isOfflineSaved && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                      </button>
+                    )}
 
                     <button
                       type="button"

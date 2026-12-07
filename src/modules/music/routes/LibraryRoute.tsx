@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { 
   Heart, Clock, Play, Shuffle, Disc, Cloud, Loader2,
-  RefreshCw, Plus, X
+  RefreshCw, Plus, X, ArrowDownCircle, Trash2, WifiOff
 } from 'lucide-react';
 import { YouTubeMusicIcon } from '../../../components/BrandIcons';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
@@ -19,9 +19,15 @@ import {
 import { YouTubeAccountModal } from '../components/YouTubeAccountModal';
 import { getImportedSoundCloudTracks, importSoundCloud } from '../api/soundcloud';
 import { MusicTrack, Playlist } from '../types';
+import {
+  useOfflineCacheStore,
+  initOfflineCache,
+  clearAllOfflineTracks,
+  formatOfflineBytes,
+} from '../api/offlineCache';
 
 interface LibraryRouteProps {
-  defaultTab?: 'recent' | 'songs' | 'artists' | 'albums' | 'for-you' | 'liked';
+  defaultTab?: 'recent' | 'songs' | 'artists' | 'albums' | 'for-you' | 'liked' | 'offline';
 }
 
 export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
@@ -41,6 +47,15 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
   const [scStatus, setScStatus] = useState<string | null>(null);
   const [isScImporting, setIsScImporting] = useState(false);
   const [trackFilter, setTrackFilter] = useState('');
+  const [confirmClearOffline, setConfirmClearOffline] = useState(false);
+
+  const offlineEntries = useOfflineCacheStore(state => state.entries);
+  const offlineBytes = useOfflineCacheStore(state => state.totalBytes);
+  const isOnline = useOfflineCacheStore(state => state.isOnline);
+
+  useEffect(() => {
+    void initOfflineCache();
+  }, []);
 
   const handleSyncUpdate = () => {
     setYtAccount(getLinkedYouTubeAccount());
@@ -92,15 +107,17 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
   const path = location.pathname;
   const activeTab = defaultTab || (path.includes('/liked')
     ? 'liked'
-    : path.includes('/artists')
-      ? 'artists'
-      : path.includes('/albums')
-        ? 'albums'
-        : path.includes('/songs')
-          ? 'songs'
-          : path.includes('/for-you')
-            ? 'for-you'
-            : 'recent');
+    : path.includes('/offline')
+      ? 'offline'
+      : path.includes('/artists')
+        ? 'artists'
+        : path.includes('/albums')
+          ? 'albums'
+          : path.includes('/songs')
+            ? 'songs'
+            : path.includes('/for-you')
+              ? 'for-you'
+              : 'recent');
 
   // Live library sections (only fetched when their tab is open)
   const albumsQ = useQuery({
@@ -267,15 +284,17 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mt-2">
             {activeTab === 'liked'
               ? 'Liked Songs'
-              : activeTab === 'artists'
-                ? 'Artists'
-                : activeTab === 'albums'
-                  ? 'Albums'
-                  : activeTab === 'songs'
-                    ? 'All Songs'
-                    : activeTab === 'for-you'
-                      ? 'Made for You'
-                      : 'Recently Played'}
+              : activeTab === 'offline'
+                ? 'Offline Downloads'
+                : activeTab === 'artists'
+                  ? 'Artists'
+                  : activeTab === 'albums'
+                    ? 'Albums'
+                    : activeTab === 'songs'
+                      ? 'All Songs'
+                      : activeTab === 'for-you'
+                        ? 'Made for You'
+                        : 'Recently Played'}
           </h1>
         </div>
 
@@ -323,6 +342,15 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
             <span className="tabular-nums">Liked ({likedTrackIds.length})</span>
           </Link>
           <Link
+            to="/music/library/offline"
+            className={`px-3 py-1.5 rounded-xl transition-colors duration-150 flex items-center gap-1.5 shrink-0 ${
+              activeTab === 'offline' ? 'bg-[#282828] text-white shadow-sm' : 'text-[#b3b3b3] hover:text-white hover:bg-[#1a1a1a]'
+            }`}
+          >
+            <ArrowDownCircle className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="tabular-nums">Offline ({offlineEntries.length})</span>
+          </Link>
+          <Link
             to="/music/library/for-you"
             className={`px-3 py-1.5 rounded-xl transition-colors duration-150 shrink-0 ${
               activeTab === 'for-you' ? 'bg-[#282828] text-white shadow-sm' : 'text-[#b3b3b3] hover:text-white hover:bg-[#1a1a1a]'
@@ -336,15 +364,18 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
       {/* 3. Tab Contents */}
 
       {/* ========================================================================= */}
-      {/* TAB: RECENTLY PLAYED & SONGS (Full-width list view table layout)           */}
+      {/* TAB: RECENTLY PLAYED, SONGS, LIKED & OFFLINE DOWNLOADS                    */}
       {/* Columns: Track Info (Artwork, Play Overlay, Title, E badge), Artist, Album, Duration */}
       {/* ========================================================================= */}
-      {(activeTab === 'recent' || activeTab === 'songs' || activeTab === 'liked') && (() => {
+      {(activeTab === 'recent' || activeTab === 'songs' || activeTab === 'liked' || activeTab === 'offline') && (() => {
+        const offlineTracks = offlineEntries.map(e => e.track);
         const baseList = activeTab === 'recent' 
           ? recentlyPlayed 
           : activeTab === 'liked' 
             ? likedTracks 
-            : allKnownTracks;
+            : activeTab === 'offline'
+              ? offlineTracks
+              : allKnownTracks;
         const fq = trackFilter.trim().toLowerCase();
         const currentList = fq
           ? baseList.filter(t =>
@@ -355,6 +386,59 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
 
         return (
           <div className="space-y-4">
+            {activeTab === 'offline' && (
+              <div className="p-4 rounded-2xl bg-[#141414] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    isOnline ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
+                  }`}>
+                    {isOnline ? <ArrowDownCircle className="w-5 h-5" /> : <WifiOff className="w-5 h-5" />}
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-white">
+                      {offlineEntries.length} {offlineEntries.length === 1 ? 'track' : 'tracks'} cached · {formatOfflineBytes(offlineBytes)}
+                    </p>
+                    <p className="text-xs text-[#a3a3a3]">
+                      {isOnline
+                        ? 'Cached songs start instantly and keep playing even without internet.'
+                        : 'You are offline — cached songs play directly from browser storage.'}
+                    </p>
+                  </div>
+                </div>
+                {offlineEntries.length > 0 && (
+                  confirmClearOffline ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void clearAllOfflineTracks();
+                          setConfirmClearOffline(false);
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+                      >
+                        Confirm Clear
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearOffline(false)}
+                        className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs text-white/80 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearOffline(true)}
+                      className="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Clear All Downloads</span>
+                    </button>
+                  )
+                )}
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-3">
                 <span className="text-xs font-semibold text-[#b3b3b3] uppercase tracking-wider tabular-nums">
@@ -439,11 +523,23 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
               </div>
             ) : (
               <div className="py-20 text-center text-white/50 bg-[#121212] rounded-2xl border border-white/5 p-8 max-w-md mx-auto space-y-2">
-                <Clock className="w-8 h-8 text-white/20 mx-auto mb-2" />
-                <h3 className="text-base font-semibold text-white">No Tracks in this Shelf</h3>
-                <p className="text-xs text-[#b3b3b3]">
-                  Play tracks or synchronize your YouTube Music library to populate this list.
-                </p>
+                {activeTab === 'offline' ? (
+                  <>
+                    <ArrowDownCircle className="w-8 h-8 text-emerald-400/40 mx-auto mb-2" />
+                    <h3 className="text-base font-semibold text-white">No Offline Downloads Yet</h3>
+                    <p className="text-xs text-[#b3b3b3]">
+                      Use &ldquo;Save Offline&rdquo; on any song or playlist to cache audio on this device.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Clock className="w-8 h-8 text-white/20 mx-auto mb-2" />
+                    <h3 className="text-base font-semibold text-white">No Tracks in this Shelf</h3>
+                    <p className="text-xs text-[#b3b3b3]">
+                      Play tracks or synchronize your YouTube Music library to populate this list.
+                    </p>
+                  </>
+                )}
               </div>
             )}
           </div>
