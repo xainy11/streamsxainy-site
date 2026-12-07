@@ -11,9 +11,9 @@ import {
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { TrackRow } from '../components/TrackRow';
 import { MusicTrack } from '../types';
-import { ARTWORK_PLACEHOLDER } from '../api/ytmParse';
+import { getPlaylistArtwork, makePlaylistCoverSvg, PLAYLIST_ARTWORK_PLACEHOLDER } from '../api/ytmParse';
 
-const FALLBACK_ART = ARTWORK_PLACEHOLDER;
+const FALLBACK_ART = PLAYLIST_ARTWORK_PLACEHOLDER;
 
 export const SpotifyPlaylistRoute: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -50,7 +50,7 @@ export const SpotifyPlaylistRoute: React.FC = () => {
   const tracks: MusicTrack[] = tracksQuery.data || [];
   const info = infoQuery.data;
   const title = info?.name || (id === 'liked' ? 'Liked Songs' : 'Spotify Playlist');
-  const artwork = info?.imageUrl || FALLBACK_ART;
+  const artwork = getPlaylistArtwork(info?.imageUrl || undefined, tracks, title);
   const owner = info?.owner || 'Spotify';
   const totalCount = info?.total ?? tracks.length;
 
@@ -96,7 +96,7 @@ export const SpotifyPlaylistRoute: React.FC = () => {
           </p>
           <p className="text-xs text-[#b3b3b3] mt-1">
             {!extensionConnected
-              ? 'Install the Xainy Music companion extension to load Spotify playlists.'
+              ? 'Install the StreamHub Music companion extension to load Spotify playlists.'
               : 'Head to Spotify Playlists and sign in first.'}
           </p>
           <Link
@@ -119,7 +119,12 @@ export const SpotifyPlaylistRoute: React.FC = () => {
                 <img
                   src={artwork}
                   alt={title}
-                  onError={(e) => { (e.target as HTMLImageElement).src = FALLBACK_ART; }}
+                  onError={(e) => {
+                    const el = e.currentTarget;
+                    if (el.dataset.fallbackApplied) return;
+                    el.dataset.fallbackApplied = '1';
+                    el.src = makePlaylistCoverSvg(title) || FALLBACK_ART;
+                  }}
                   className="w-full h-full object-cover"
                 />
               )}

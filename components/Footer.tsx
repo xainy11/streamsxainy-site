@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-[var(--bg-main)] border-t border-[var(--glass-border)] pt-12 pb-24 lg:pb-8 mt-auto transition-colors duration-200">
+    <footer className="bg-[var(--bg-main)] border-t border-[var(--glass-border)] pt-12 pb-24 lg:pb-8 mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10">
 

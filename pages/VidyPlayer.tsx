@@ -970,12 +970,12 @@ export const VidyPlayer: React.FC = () => {
   const isPlaybackVerified = confirmedPlaybackFor.current === (isAnime ? `anime:${animeProvider}` : `${mediaScope}:${provider}`);
 
   return (
-    <main className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans selection:bg-[rgb(var(--primary-color))]/30 relative transition-colors duration-300">
+    <main className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans selection:bg-[rgb(var(--primary-color))]/30 relative pb-24 lg:pb-8 transition-colors duration-300">
       
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-main)] px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
-          <Check className="w-4 h-4 text-emerald-500" />
+        <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2.5 bg-[var(--bg-elevated)]/95 border border-[var(--border-subtle)] text-[var(--text-main)] px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
+          <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <span className="text-sm font-medium">{toastMessage}</span>
         </div>
       )}
@@ -1006,7 +1006,7 @@ export const VidyPlayer: React.FC = () => {
             )}
             <div className="min-w-0 flex-1">
               <h1 className="font-bold text-sm sm:text-base text-[var(--text-main)] truncate">{title}</h1>
-              <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-[var(--text-muted)] mt-0.5 min-w-0 overflow-hidden whitespace-nowrap">
+              <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-[var(--text-muted)] mt-0.5 min-w-0 overflow-hidden whitespace-nowrap tabular-nums">
                 <span className="text-[rgb(var(--primary-color))] font-semibold shrink-0">
                   {isAnime ? (
                     <>
@@ -1020,22 +1020,22 @@ export const VidyPlayer: React.FC = () => {
                     </>
                   ) : 'Feature Film'}
                 </span>
-                <span className="shrink-0">•</span>
-                <span className="inline-flex items-center gap-1 text-emerald-500 font-medium min-w-0 truncate">
+                <span className="shrink-0">·</span>
+                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium min-w-0 truncate">
                   <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isPlaybackVerified || isDirectPlayback ? 'bg-emerald-500' : 'bg-amber-400'}`} />
                   <span className="truncate">{isAnime ? animeServerName : currentProviderName}</span>
                 </span>
                 {progress && progress > 30 && (
                   <span className="hidden md:inline-flex items-center gap-1.5 shrink-0">
-                    <span>•</span>
-                    <span className="text-sky-500 font-medium">Resume {formatResumeTime(progress)}</span>
+                    <span>·</span>
+                    <span className="text-sky-600 dark:text-sky-400 font-medium">Resume {formatResumeTime(progress)}</span>
                   </span>
                 )}
                 {details?.vote_average ? (
                   <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
-                    <span>•</span>
-                    <span className="inline-flex items-center gap-1 text-amber-500 font-semibold">
-                      <Star className="w-3 h-3 fill-amber-500" />
+                    <span>·</span>
+                    <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+                      <Star className="w-3 h-3 fill-current" />
                       {details.vote_average.toFixed(1)}
                     </span>
                   </span>
@@ -1464,7 +1464,7 @@ export const VidyPlayer: React.FC = () => {
                 <ChevronLeft className="w-4 h-4" /> Prev Ep
               </button>
 
-              <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-[var(--bg-input)] text-[var(--text-main)] border border-[var(--border-color)]">
+              <span className="text-xs font-mono font-bold tabular-nums px-2.5 py-1 rounded-lg bg-[var(--bg-input)] text-[var(--text-main)] border border-[var(--border-color)]">
                 Ep {episode} / {totalEpisodesInSeason}
               </span>
 
@@ -1759,7 +1759,7 @@ export const VidyPlayer: React.FC = () => {
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                             />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-zinc-900 text-white/40 font-mono text-xs">
+                            <div className="w-full h-full flex items-center justify-center bg-[var(--bg-input)] text-[var(--text-muted)] font-mono text-xs tabular-nums">
                               Ep {epItem.episode_number}
                             </div>
                           )}
@@ -1846,9 +1846,9 @@ export const VidyPlayer: React.FC = () => {
                 )}
 
                 {/* Metadata Row */}
-                <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
-                  <div className="flex items-center gap-1 text-amber-500 font-bold">
-                    <Star className="w-3.5 h-3.5 fill-amber-500" />
+                <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)] tabular-nums">
+                  <div className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-bold">
+                    <Star className="w-3.5 h-3.5 fill-current" />
                     <span>{details.vote_average ? details.vote_average.toFixed(1) : '8.0'}</span>
                   </div>
                   <span>·</span>
@@ -2005,7 +2005,7 @@ export const VidyPlayer: React.FC = () => {
           onClick={() => setShowShortcutsModal(false)}
         >
           <div 
-            className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-6 max-w-md w-full shadow-2xl relative"
+            className="bg-[var(--bg-elevated)] border border-[var(--border-subtle)] rounded-2xl p-6 max-w-md w-full shadow-2xl relative"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)] mb-4">

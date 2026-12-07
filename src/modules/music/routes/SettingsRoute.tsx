@@ -205,11 +205,11 @@ export const SettingsRoute: React.FC = () => {
   const handleExportMusicData = () => {
     const data: Record<string, string | null> = {};
     for (const key of MUSIC_DATA_KEYS) data[key] = localStorage.getItem(key);
-    const blob = new Blob([JSON.stringify({ app: 'xainy-music', exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'streamhub-music', exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `xainy-music-backup-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `streamhub-music-backup-${new Date().toISOString().split('T')[0]}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -294,7 +294,7 @@ export const SettingsRoute: React.FC = () => {
       <Section
         icon={<Sliders className="w-4 h-4 text-purple-400" />}
         title="Playback & Audio"
-        desc="How Xainy Music sounds and behaves while playing"
+        desc="How StreamHub Music sounds and behaves while playing"
       >
         {/* Audio Quality */}
         <div className="p-5">
@@ -501,7 +501,7 @@ export const SettingsRoute: React.FC = () => {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="font-semibold text-sm text-white">Xainy Music Extension</h3>
+                <h3 className="font-semibold text-sm text-white">StreamHub Music Extension</h3>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${extensionConnected ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-white/10 text-[#a3a3a3]'}`}>
                   {extensionConnected ? 'Connected' : 'Not Detected'}
                 </span>

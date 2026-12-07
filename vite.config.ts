@@ -64,6 +64,7 @@ export default defineConfig(({ mode }) => {
           server.middlewares.use('/api/hires-stream', adaptAndCall('./api/hires-stream.js'));
           server.middlewares.use('/api/soundcloud', adaptAndCall('./api/soundcloud.js'));
           server.middlewares.use('/api/stream', adaptAndCall('./api/stream.js'));
+          server.middlewares.use('/api/anilist', adaptAndCall('./api/anilist.js'));
           server.middlewares.use('/api/youtubei', adaptAndCall('./api/youtubei.js'));
           server.middlewares.use('/api/paxsenix-lyrics', adaptAndCall('./api/paxsenix-lyrics.js'));
         },

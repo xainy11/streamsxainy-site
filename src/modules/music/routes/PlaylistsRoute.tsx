@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useReducer, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  RefreshCw, ThumbsUp, ListMusic, AlertCircle, Search, Play, Trash2,
-  Cloud, Loader2, Check, ChevronDown, Sparkles, Music2,
+  RefreshCw, ThumbsUp, AlertCircle, Search, Play, Trash2,
+  Cloud, Loader2, Check, ChevronDown, Sparkles, Music2, X,
 } from 'lucide-react';
 import { CardGridSkeleton } from '../components/Skeletons';
 import { getLibraryPlaylists } from '../api/innertube';
@@ -16,6 +16,7 @@ import type { MusicTrack } from '../types';
 import { useSessionStore } from '../store/useSessionStore';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import type { Playlist } from '../types';
+import { getPlaylistArtwork, makePlaylistCoverSvg } from '../api/ytmParse';
 
 type SortMode = 'recent' | 'az' | 'tracks';
 
@@ -44,75 +45,80 @@ const PlaylistCard: React.FC<{
   const sc = isSoundCloudPlaylist(pl);
   const count = pl.trackCount ?? pl.tracks?.length ?? 0;
   const playable = (pl.tracks?.length ?? 0) > 0;
+  const [imgError, setImgError] = useState(false);
+  const fallbackSvg = useMemo(() => makePlaylistCoverSvg(pl.title), [pl.title]);
+  const coverSrc = imgError ? fallbackSvg : getPlaylistArtwork(pl.artwork, pl.tracks, pl.title);
 
   return (
     <div className="group relative text-left">
-      <div
-        onClick={() => navigate(`/music/playlist/${pl.id}`)}
-        className="cursor-pointer"
-      >
-        <div className="relative aspect-square rounded-[10px] overflow-hidden bg-[#1e1e1e] mb-2.5 shadow-lg group-hover:shadow-2xl transition-all duration-300 border border-white/[0.06]">
+      <div className="relative aspect-square rounded-[10px] overflow-hidden bg-[#1e1e1e] mb-2.5 shadow-lg group-hover:shadow-2xl transition-all duration-300 border border-white/[0.06]">
+        <button
+          type="button"
+          onClick={() => navigate(`/music/playlist/${pl.id}`)}
+          aria-label={`Open playlist ${pl.title}`}
+          className="w-full h-full block cursor-pointer"
+        >
           {pl.id === 'LM' ? (
             <div className="w-full h-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 flex items-center justify-center">
               <ThumbsUp className="w-1/3 h-1/3 text-white fill-white" />
             </div>
-          ) : pl.artwork ? (
+          ) : (
             <img
-              src={pl.artwork}
+              src={coverSrc}
               alt={pl.title}
               loading="lazy"
+              referrerPolicy="no-referrer"
+              onError={() => setImgError(true)}
               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.06]"
             />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-white/25">
-              <ListMusic className="w-1/3 h-1/3" />
-            </div>
           )}
+        </button>
 
-          {/* Source badge */}
-          <span className={`absolute top-2 left-2 px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wide flex items-center gap-1 backdrop-blur-md ${
-            sc ? 'bg-[#ff5500]/80 text-white' : 'bg-black/50 text-white/80'
-          }`}>
-            {sc ? <Cloud className="w-2.5 h-2.5" /> : <Music2 className="w-2.5 h-2.5" />}
-            {sc ? 'SC' : 'YT'}
-          </span>
+        {/* Source badge */}
+        <span className={`pointer-events-none absolute top-2 left-2 px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wide flex items-center gap-1 backdrop-blur-md ${
+          sc ? 'bg-[#ff5500]/80 text-white' : 'bg-black/50 text-white/80'
+        }`}>
+          {sc ? <Cloud className="w-2.5 h-2.5" /> : <Music2 className="w-2.5 h-2.5" />}
+          {sc ? 'SC' : 'YT'}
+        </span>
 
-          {/* Hover play button */}
-          {playable && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                playTrack(pl.tracks[0], pl.tracks);
-              }}
-              className="absolute bottom-2 right-2 w-10 h-10 rounded-full bg-[#ff5500] hover:bg-[#ff6600] text-white flex items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 cursor-pointer"
-              title="Play playlist"
-            >
-              <Play className="w-4 h-4 fill-current ml-0.5" />
-            </button>
-          )}
-        </div>
+        {/* Hover play button */}
+        {playable && (
+          <button
+            type="button"
+            onClick={() => playTrack(pl.tracks[0], pl.tracks)}
+            aria-label={`Play ${pl.title}`}
+            className="absolute bottom-2 right-2 w-10 h-10 rounded-full bg-[#ff5500] hover:bg-[#ff6600] text-white flex items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 focus-visible:opacity-100 focus-visible:translate-y-0 transition-all duration-200 cursor-pointer"
+            title="Play playlist"
+          >
+            <Play className="w-4 h-4 fill-current ml-0.5" />
+          </button>
+        )}
       </div>
 
-      <h4 className="text-sm font-semibold text-white truncate group-hover:text-[#ff8c5a] transition-colors">
-        {pl.title}
-      </h4>
-      <p className="text-xs text-[#98989d] truncate mt-0.5">
-        {count} {count === 1 ? 'song' : 'songs'}{pl.curator ? ` · ${pl.curator}` : ''}
-      </p>
+      <button
+        type="button"
+        onClick={() => navigate(`/music/playlist/${pl.id}`)}
+        className="w-full text-left block cursor-pointer"
+      >
+        <h4 className="text-sm font-semibold text-white truncate group-hover:text-[#ff8c5a] transition-colors">
+          {pl.title}
+        </h4>
+        <p className="text-xs text-[#98989d] truncate mt-0.5 tabular-nums">
+          {count} {count === 1 ? 'song' : 'songs'}{pl.curator ? ` · ${pl.curator}` : ''}
+        </p>
+      </button>
 
       {/* Delete (SoundCloud playlists only) */}
       {onDelete && (
         <button
           type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete();
-          }}
+          onClick={onDelete}
+          aria-label={confirmingDelete ? `Confirm delete ${pl.title}` : `Delete ${pl.title}`}
           className={`absolute top-2 right-2 w-7 h-7 rounded-full flex items-center justify-center shadow-lg transition-all cursor-pointer ${
             confirmingDelete
               ? 'bg-red-500 text-white opacity-100'
-              : 'bg-black/60 text-white/70 hover:text-white opacity-0 group-hover:opacity-100'
+              : 'bg-black/60 text-white/70 hover:text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
           }`}
           title={confirmingDelete ? 'Click again to delete' : 'Delete playlist'}
         >
@@ -133,7 +139,7 @@ export const PlaylistsRoute: React.FC = () => {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortMode>('recent');
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
-  const [, forceUpdate] = useReducer((x: number) => x + 1, 0);
+  const [libTick, forceUpdate] = useReducer((x: number) => x + 1, 0);
 
   const recentlyPlayed = useMusicPlayerStore(state => state.recentlyPlayed);
   const [mixFlash, setMixFlash] = useState(false);
@@ -228,13 +234,13 @@ export const PlaylistsRoute: React.FC = () => {
   const scFiltered = useMemo(
     () => sortPlaylists(scPlaylists.filter(matches), sort),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scPlaylists, search, sort, forceUpdate],
+    [scPlaylists, search, sort, libTick],
   );
   const ytList = useMemo(() => {
     const all = [...(data ?? []), ...imported];
     return sortPlaylists(all.filter(matches), sort);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, imported, search, sort, forceUpdate]);
+  }, [data, imported, search, sort, libTick]);
 
   const totalCount = scFiltered.length + ytList.length;
 
@@ -256,7 +262,7 @@ export const PlaylistsRoute: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">All Playlists</h1>
-          <p className="text-xs text-[#98989d] mt-1.5">{totalCount} playlist{totalCount === 1 ? '' : 's'}</p>
+          <p className="text-xs text-[#98989d] mt-1.5 tabular-nums">{totalCount} playlist{totalCount === 1 ? '' : 's'}</p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
@@ -285,19 +291,31 @@ export const PlaylistsRoute: React.FC = () => {
       {/* Search + sort + SoundCloud quick import */}
       <div className="flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6a6a6a]" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6a6a6a] pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search playlists…"
-            className="w-full bg-[#141414] border border-white/10 rounded-full pl-10 pr-4 py-2.5 text-sm text-white placeholder:text-[#6a6a6a] focus:outline-none focus:border-white/30 transition-colors"
+            aria-label="Search playlists"
+            className="w-full bg-[#141414] border border-white/10 rounded-full pl-10 pr-10 py-2.5 text-sm text-white placeholder:text-[#6a6a6a] focus:outline-none focus:border-white/30 transition-colors"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear playlist search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
         <div className="relative">
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as SortMode)}
+            aria-label="Sort playlists"
             className="appearance-none bg-[#141414] border border-white/10 rounded-full pl-4 pr-9 py-2.5 text-sm text-white focus:outline-none focus:border-white/30 cursor-pointer"
           >
             {(Object.keys(SORT_LABELS) as SortMode[]).map(m => (
@@ -322,6 +340,7 @@ export const PlaylistsRoute: React.FC = () => {
             onChange={(e) => setScInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void handleScImport(); }}
             placeholder="https://soundcloud.com/artist/track-or-set"
+            aria-label="SoundCloud track or playlist URL"
             className="flex-1 bg-[#1e1e1e] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#6a6a6a] focus:outline-none focus:border-[#ff5500]/50 transition-colors"
           />
           <button

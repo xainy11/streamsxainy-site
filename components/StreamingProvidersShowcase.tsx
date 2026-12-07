@@ -235,6 +235,7 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
               <img
                 src={`https://image.tmdb.org/t/p/original${selectedProvider.logoPath}`}
                 alt={selectedProvider.name}
+                referrerPolicy="no-referrer"
                 className="w-full h-full object-contain rounded"
               />
             </div>
@@ -339,10 +340,18 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
               return (
                 <div
                   key={item.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => onSelect(item)}
-                  className="w-64 sm:w-80 shrink-0 group/card cursor-pointer snap-start flex flex-col"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelect(item);
+                    }
+                  }}
+                  className="w-64 sm:w-80 shrink-0 group/card cursor-pointer snap-start flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary-color))] rounded-xl"
                 >
-                  <div className="aspect-video w-full rounded-xl overflow-hidden relative bg-zinc-900 border border-[var(--border-subtle)] group-hover/card:border-[rgba(var(--primary-color),0.65)] transition-all duration-200 shadow-lg shadow-black/30">
+                  <div className="aspect-video w-full rounded-xl overflow-hidden relative bg-[var(--bg-elevated)] border border-[var(--border-subtle)] group-hover/card:border-[rgba(var(--primary-color),0.65)] transition-all duration-200 shadow-lg shadow-black/25">
                     {backdropUrl ? (
                       <img
                         src={backdropUrl}
@@ -352,7 +361,7 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                         loading="lazy"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-zinc-900 text-zinc-500 text-xs">
+                      <div className="w-full h-full flex items-center justify-center bg-[var(--bg-card)] text-[var(--text-muted)] text-xs">
                         No preview available
                       </div>
                     )}
@@ -369,7 +378,7 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                     <button
                       type="button"
                       onClick={(e) => handleQuickPlay(e, item)}
-                      className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-[rgb(var(--primary-color))] text-white flex items-center justify-center shadow-xl shadow-[rgb(var(--primary-color))]/40 opacity-0 group-hover/card:opacity-100 scale-90 group-hover/card:scale-100 transition-all duration-200 cursor-pointer"
+                      className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-[rgb(var(--primary-color))] text-white flex items-center justify-center shadow-xl shadow-[rgb(var(--primary-color))]/40 opacity-90 sm:opacity-0 sm:group-hover/card:opacity-100 scale-95 group-hover/card:scale-100 transition-all duration-200 cursor-pointer"
                       title="Play now"
                       aria-label={`Play ${title}`}
                     >

@@ -8,9 +8,9 @@ import {
   signInSpotify,
 } from '../data/spotify';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
-import { ARTWORK_PLACEHOLDER } from '../api/ytmParse';
+import { getPlaylistArtwork, makePlaylistCoverSvg, PLAYLIST_ARTWORK_PLACEHOLDER } from '../api/ytmParse';
 
-const FALLBACK_ART = ARTWORK_PLACEHOLDER;
+const FALLBACK_ART = PLAYLIST_ARTWORK_PLACEHOLDER;
 
 export const SpotifyRoute: React.FC = () => {
   const extensionConnected = useMusicPlayerStore(state => state.extensionConnected);
@@ -56,7 +56,7 @@ export const SpotifyRoute: React.FC = () => {
             Spotify Playlists
           </h1>
           <p className="text-xs text-[#98989d] mt-0.5">
-            Your Spotify library, played through Xainy Music
+            Your Spotify library, played through StreamHub Music
           </p>
         </div>
       </div>
@@ -67,7 +67,7 @@ export const SpotifyRoute: React.FC = () => {
           <AlertTriangle className="w-10 h-10 mx-auto mb-3 text-amber-400/70" />
           <p className="text-base font-semibold text-white">Extension required</p>
           <p className="text-xs text-[#b3b3b3] mt-1 max-w-sm mx-auto">
-            Spotify playlists load through the Xainy Music companion extension. Install it, then come back.
+            Spotify playlists load through the StreamHub Music companion extension. Install it, then come back.
           </p>
         </div>
       ) : authQuery.isLoading ? (
@@ -85,7 +85,7 @@ export const SpotifyRoute: React.FC = () => {
             <p className="text-xs text-[#b3b3b3] mt-1.5 leading-relaxed">
               {authQuery.data?.browserSignedIn
                 ? 'The extension can see your Spotify session — enable Spotify in the extension popup to load playlists.'
-                : 'Sign in to Spotify in this browser once — the extension reads your session to fetch your playlists. No password is stored by Xainy Music.'}
+                : 'Sign in to Spotify in this browser once — the extension reads your session to fetch your playlists. No password is stored by StreamHub Music.'}
             </p>
             {authQuery.data?.problem && (
               <p className="text-[11px] text-amber-400/80 mt-2">{authQuery.data.problem}</p>
@@ -125,7 +125,7 @@ export const SpotifyRoute: React.FC = () => {
           {playlists.map((pl: any) => {
             const id = pl.id || pl.uri?.split(':').pop();
             if (!id) return null;
-            const img = pl.imageUrl || pl.images?.[0]?.url || FALLBACK_ART;
+            const img = getPlaylistArtwork(pl.imageUrl || pl.images?.[0]?.url, undefined, pl.name);
             const count = pl.total ?? pl.tracks?.total;
             return (
               <Link
@@ -138,6 +138,12 @@ export const SpotifyRoute: React.FC = () => {
                     src={img}
                     alt={pl.name}
                     loading="lazy"
+                    onError={(e) => {
+                      const el = e.currentTarget;
+                      if (el.dataset.fallbackApplied) return;
+                      el.dataset.fallbackApplied = '1';
+                      el.src = makePlaylistCoverSvg(pl.name) || FALLBACK_ART;
+                    }}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                   {id === 'liked' && (

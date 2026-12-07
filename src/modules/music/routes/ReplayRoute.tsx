@@ -41,10 +41,10 @@ export const ReplayRoute: React.FC = () => {
     ctx.arc(540, 400, 350, 0, Math.PI * 2);
     ctx.fill();
 
-    // Top Xainy Music Replay Logo & Year
+    // Top StreamHub Music Replay Logo & Year
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 36px "DM Sans", sans-serif';
-    ctx.fillText('XAINY MUSIC REPLAY', 90, 160);
+    ctx.fillText('STREAMHUB MUSIC REPLAY', 90, 160);
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 120px "DM Sans", sans-serif';
@@ -108,14 +108,14 @@ export const ReplayRoute: React.FC = () => {
     // Footer
     ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
     ctx.font = '500 28px "DM Sans", sans-serif';
-    ctx.fillText('Xainy Music · Apple Music Web Experience', 90, 1820);
+    ctx.fillText('StreamHub Music · Audio Experience', 90, 1820);
 
     // Trigger download
     setTimeout(() => {
       const dataUrl = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = dataUrl;
-      a.download = `Xainy-Music-Replay-${stats.year}.png`;
+      a.download = `StreamHub-Music-Replay-${stats.year}.png`;
       a.click();
       setIsExporting(false);
     }, 200);

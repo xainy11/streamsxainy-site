@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { 
-  Heart, Clock, Play, Shuffle, Music2, Users, Disc, Cloud, Loader2,
-  Sparkles, RefreshCw, Plus, ExternalLink, Mic2, Compass
+  Heart, Clock, Play, Shuffle, Disc, Cloud, Loader2,
+  RefreshCw, Plus, X
 } from 'lucide-react';
 import { YouTubeMusicIcon } from '../../../components/BrandIcons';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { useQuery } from '@tanstack/react-query';
 import { getLibrarySection, getHomeShelves, getPlaylistDetails } from '../api/innertube';
+import { ARTWORK_PLACEHOLDER } from '../api/ytmParse';
 import { useSessionStore } from '../store/useSessionStore';
 import { MediaShelf } from '../components/MediaShelf';
 import { TrackRow } from '../components/TrackRow';
@@ -151,7 +152,7 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
       if (likedTrackIds.includes(t.id) && !seen.has(t.id)) { seen.add(t.id); out.push(t); }
     }
     return out;
-  }, [likedQ.data, likedTrackIds, importedTracks, recentlyPlayed]);
+  }, [likedQ.data, likedTrackIds, allKnownTracks]);
 
   const statusBox = (q: { isLoading: boolean; error: unknown }, empty: boolean, what: string) =>
     q.isLoading ? (
@@ -202,7 +203,7 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
             <p className="text-xs text-[#b3b3b3] mt-0.5 font-normal">
               {ytAccount.isLinked 
                 ? `${importedTracks.length} tracks & ${importedPlaylists.length} playlists synced from your YouTube account.`
-                : 'Import liked tracks, private playlists, and subscribed artists directly into Xainy Music.'}
+                : 'Import liked tracks, private playlists, and subscribed artists directly into StreamHub Music.'}
             </p>
           </div>
         </div>
@@ -237,6 +238,7 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
             onChange={(e) => setScInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void handleImportSoundCloud(); }}
             placeholder="https://soundcloud.com/artist/track-or-set"
+            aria-label="SoundCloud track or playlist URL"
             className="flex-1 bg-[#1e1e1e] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-[#6a6a6a] focus:outline-none focus:border-white/30 transition-colors"
           />
           <button
@@ -318,7 +320,7 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
             }`}
           >
             <Heart className="w-3.5 h-3.5" />
-            <span>Liked ({likedTrackIds.length})</span>
+            <span className="tabular-nums">Liked ({likedTrackIds.length})</span>
           </Link>
           <Link
             to="/music/library/for-you"
@@ -355,16 +357,29 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-3">
-                <span className="text-xs font-semibold text-[#b3b3b3] uppercase tracking-wider">
+                <span className="text-xs font-semibold text-[#b3b3b3] uppercase tracking-wider tabular-nums">
                   {currentList.length} Tracks
                 </span>
-                <input
-                  type="text"
-                  value={trackFilter}
-                  onChange={(e) => setTrackFilter(e.target.value)}
-                  placeholder="Filter songs…"
-                  className="bg-[#141414] border border-white/10 rounded-full px-3.5 py-1.5 text-xs text-white placeholder:text-[#6a6a6a] focus:outline-none focus:border-white/30 w-40"
-                />
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={trackFilter}
+                    onChange={(e) => setTrackFilter(e.target.value)}
+                    placeholder="Filter songs…"
+                    aria-label="Filter songs"
+                    className="bg-[#141414] border border-white/10 rounded-full pl-3.5 pr-8 py-1.5 text-xs text-white placeholder:text-[#6a6a6a] focus:outline-none focus:border-white/30 w-44"
+                  />
+                  {trackFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setTrackFilter('')}
+                      aria-label="Clear song filter"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-white/60 hover:text-white hover:bg-white/10 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
               </div>
               {currentList.length > 0 && (
                 <div className="flex items-center gap-2">
@@ -445,19 +460,28 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
             {statusBox(artistsQ, artists.length === 0, 'artists')}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
               {artists.map(a => (
-                <div
+                <button
+                  type="button"
                   key={a.id}
                   onClick={() => navigate(`/music/artist/${a.id}`)}
-                  className="group p-4 rounded-2xl bg-[#141414] hover:bg-[#1a1a1a] border border-white/5 cursor-pointer transition-colors duration-150 flex flex-col items-center text-center shadow-lg"
+                  className="w-full group p-4 rounded-2xl bg-[#141414] hover:bg-[#1a1a1a] border border-white/5 cursor-pointer transition-colors duration-150 flex flex-col items-center text-center shadow-lg"
                 >
                   <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-full overflow-hidden mb-3.5 bg-[#1e1e1e] shadow-xl ring-2 ring-white/10 group-hover:scale-105 transition-transform duration-300">
-                    {a.artwork && <img src={a.artwork} alt={a.name} className="w-full h-full object-cover" />}
+                    <img
+                      src={a.artwork || ARTWORK_PLACEHOLDER}
+                      alt={a.name}
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        if (e.currentTarget.src !== ARTWORK_PLACEHOLDER) e.currentTarget.src = ARTWORK_PLACEHOLDER;
+                      }}
+                      className="w-full h-full object-cover"
+                    />
                   </div>
                   <h4 className="text-sm font-semibold text-white group-hover:underline transition-colors truncate max-w-full">
                     {a.name}
                   </h4>
                   {a.subtitle && <p className="text-xs text-[#b3b3b3] mt-1 font-normal truncate max-w-full">{a.subtitle}</p>}
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -476,21 +500,31 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
               {albums.map(alb => (
                 <div
                   key={alb.id}
-                  onClick={() => navigate(`/music/album/${alb.id}`)}
-                  className="group p-2.5 rounded-[10px] bg-[#141414] hover:bg-[#1a1a1a] border border-white/5 cursor-pointer transition-colors duration-150 shadow-md text-left"
+                  className="group p-2.5 rounded-[10px] bg-[#141414] hover:bg-[#1a1a1a] border border-white/5 transition-colors duration-150 shadow-md text-left"
                 >
-                  <div className="relative aspect-square rounded-[8px] overflow-hidden mb-2 bg-[#1e1e1e] border border-white/5">
-                    {alb.artwork && (
-                      <img src={alb.artwork} alt={alb.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                    )}
-                  </div>
-                  <h4 className="font-semibold text-xs sm:text-sm text-white truncate text-left group-hover:underline">{alb.title}</h4>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/music/album/${alb.id}`)}
+                    className="w-full text-left block cursor-pointer"
+                  >
+                    <div className="relative aspect-square rounded-[8px] overflow-hidden mb-2 bg-[#1e1e1e] border border-white/5">
+                      <img
+                        src={alb.artwork || ARTWORK_PLACEHOLDER}
+                        alt={alb.title}
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          if (e.currentTarget.src !== ARTWORK_PLACEHOLDER) e.currentTarget.src = ARTWORK_PLACEHOLDER;
+                        }}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                    <h4 className="font-semibold text-xs sm:text-sm text-white truncate text-left group-hover:underline">{alb.title}</h4>
+                  </button>
                   <p className="text-xs text-[#98989d] truncate mt-0.5 text-left font-normal">
                     {alb.genre} •{' '}
                     {alb.artistId ? (
                       <Link
                         to={`/music/artist/${alb.artistId}`}
-                        onClick={(e) => e.stopPropagation()}
                         className="hover:text-white hover:underline"
                       >
                         {alb.artist}
@@ -533,16 +567,17 @@ export const LibraryRoute: React.FC<LibraryRouteProps> = ({ defaultTab }) => {
                 )}
               />
             ))}
-            <div
+            <button
+              type="button"
               onClick={() => navigate('/music/replay')}
-              className="p-5 rounded-2xl bg-[#141414] hover:bg-[#1a1a1a] border border-white/5 cursor-pointer group shadow-xl transition-colors duration-150 max-w-sm"
+              className="w-full text-left p-5 rounded-2xl bg-[#141414] hover:bg-[#1a1a1a] border border-white/5 cursor-pointer group shadow-xl transition-colors duration-150 max-w-sm block"
             >
               <div className="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mb-4">
                 <Disc className="w-5 h-5" />
               </div>
               <h3 className="text-base font-semibold text-white group-hover:underline">Replay '{String(new Date().getFullYear()).slice(-2)}</h3>
               <p className="text-xs text-[#b3b3b3] mt-1 font-normal">Your listening milestones and top songs.</p>
-            </div>
+            </button>
           </div>
         );
       })()}

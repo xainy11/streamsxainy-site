@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { resolveArtistId, resolveAlbumId } from '../api/innertube';
 import { resolveSoundCloudArtistId, findSoundCloudPlaylistForTrack } from '../api/soundcloud';
+import { ARTWORK_PLACEHOLDER } from '../api/ytmParse';
 import { useListenTogetherStore } from '../store/useListenTogetherStore';
 import { listenTogetherClient } from '../api/listenTogether';
 
@@ -116,9 +117,16 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
         setShowMoreMenu(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowMoreMenu(false);
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [showMoreMenu]);
 
@@ -264,8 +272,10 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 aria-label={`Open full-screen player for ${currentTrack.title}`}
               >
                 <img
-                  src={currentTrack.artwork}
+                  src={currentTrack.artwork || ARTWORK_PLACEHOLDER}
                   alt=""
+                  referrerPolicy="no-referrer"
+                  onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
                   className="w-10 h-10 rounded-[8px] object-cover shadow-md border border-white/10"
                 />
                 <div className="min-w-0 flex-1">
@@ -329,6 +339,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 className={`relative p-1.5 rounded-full transition-colors cursor-pointer hover:bg-white/10 ${
                   shuffle ? 'text-white' : 'text-[#98989d] hover:text-white'
                 }`}
+                aria-label={shuffle ? 'Shuffle On' : 'Shuffle Off'}
                 title={shuffle ? 'Shuffle On' : 'Shuffle Off'}
               >
                 <Shuffle className="w-3.5 h-3.5" />
@@ -343,6 +354,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 onClick={handleTransportPrev}
                 disabled={isGuestRestricted}
                 className="p-1.5 rounded-full text-[#98989d] hover:text-white hover:bg-white/10 disabled:opacity-40 transition-colors cursor-pointer"
+                aria-label="Previous track"
                 title={isGuestRestricted ? 'Host controls playback' : 'Previous Track'}
               >
                 <SkipBack className="w-4 h-4 fill-current" />
@@ -354,6 +366,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 onClick={handleTransportPlayPause}
                 disabled={isLoading || (isGuestRestricted && !canGuestSyncPlay)}
                 className="p-1 text-white hover:scale-105 active:scale-95 disabled:opacity-45 transition-transform cursor-pointer relative"
+                aria-label={canGuestSyncPlay ? 'Sync party audio' : isLoading ? 'Loading song' : isPlaying ? 'Pause' : 'Play'}
                 title={canGuestSyncPlay ? 'Tap to sync party audio' : isGuestRestricted ? 'Host controls playback' : isLoading ? 'Loading song...' : isPlaying ? 'Pause' : 'Play'}
               >
                 {isLoading ? (
@@ -377,6 +390,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 onClick={handleTransportNext}
                 disabled={isGuestRestricted}
                 className="p-1.5 rounded-full text-[#98989d] hover:text-white hover:bg-white/10 disabled:opacity-40 transition-colors cursor-pointer"
+                aria-label="Next track"
                 title={isGuestRestricted ? 'Host controls playback' : 'Next Track'}
               >
                 <SkipForward className="w-4 h-4 fill-current" />
@@ -389,6 +403,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 className={`relative p-1.5 rounded-full transition-colors cursor-pointer hover:bg-white/10 ${
                   repeatMode !== 'off' ? 'text-white' : 'text-[#98989d] hover:text-white'
                 }`}
+                aria-label={`Repeat: ${repeatMode}`}
                 title={`Repeat: ${repeatMode}`}
               >
                 {repeatMode === 'one' ? (
@@ -406,13 +421,21 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
             <div className="flex items-center gap-3 min-w-0 flex-initial">
               {currentTrack ? (
                 <div className="flex items-center gap-3 min-w-0">
-                  <img 
-                    src={currentTrack.artwork} 
-                    alt="" 
+                  <button
+                    type="button"
                     onClick={() => setShowLyrics(true)}
-                    className="w-10 h-10 rounded-lg object-cover shrink-0 shadow-md border border-white/10 cursor-pointer hover:opacity-85 transition-opacity" 
+                    aria-label="Expand full-screen player"
                     title="Expand Fullscreen Player"
-                  />
+                    className="shrink-0 rounded-lg overflow-hidden shadow-md border border-white/10 cursor-pointer hover:opacity-85 transition-opacity focus-visible:outline-2 focus-visible:outline-white"
+                  >
+                    <img 
+                      src={currentTrack.artwork || ARTWORK_PLACEHOLDER} 
+                      alt="" 
+                      referrerPolicy="no-referrer"
+                      onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
+                      className="w-10 h-10 object-cover block" 
+                    />
+                  </button>
                   
                   <div className="min-w-0 flex flex-col justify-center items-start pr-1 w-[236px]">
                     <div className="flex items-center gap-1.5 w-full">
@@ -529,8 +552,10 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                     {/* Mini track header */}
                     <div className="px-2.5 py-2 border-b border-white/10 mb-1 flex items-center gap-2.5">
                       <img
-                        src={currentTrack.artwork || '/default_cover.png'}
+                        src={currentTrack.artwork || ARTWORK_PLACEHOLDER}
                         alt={currentTrack.title}
+                        referrerPolicy="no-referrer"
+                        onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
                         className="w-8 h-8 rounded-lg object-cover shrink-0 shadow-md border border-white/10"
                       />
                       <div className="min-w-0 flex-1">
@@ -556,8 +581,10 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                         title={isGuestRestricted ? 'Host controls playback' : `Play next: ${upNextTrack.title}`}
                       >
                         <img
-                          src={upNextTrack.artwork}
+                          src={upNextTrack.artwork || ARTWORK_PLACEHOLDER}
                           alt=""
+                          referrerPolicy="no-referrer"
+                          onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
                           className="w-8 h-8 rounded-lg object-cover shrink-0 border border-white/10"
                         />
                         <div className="min-w-0 flex-1">
@@ -732,6 +759,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 className={`p-1.5 rounded-full transition-colors cursor-pointer hover:bg-white/10 ${
                   showLyrics ? 'text-white bg-white/15' : 'text-[#98989d] hover:text-white'
                 }`}
+                aria-label="Toggle Lyrics"
                 title="Lyrics"
               >
                 <MessageSquareQuote className="w-4 h-4" />
@@ -744,6 +772,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 className={`relative p-1.5 rounded-full transition-colors cursor-pointer hover:bg-white/10 ${
                   partyCode ? 'text-purple-300 bg-[rgba(var(--primary-color),0.18)]' : 'text-[#98989d] hover:text-white'
                 }`}
+                aria-label={partyCode ? `Listen Together (${partyCode})` : 'Listen Together'}
                 title={partyCode ? `Listen Together (${partyCode})` : 'Listen Together'}
               >
                 <Users className="w-4 h-4" />
@@ -759,6 +788,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 className={`p-1.5 rounded-full transition-colors cursor-pointer hover:bg-white/10 ${
                   showQueue ? 'text-white bg-white/15' : 'text-[#98989d] hover:text-white'
                 }`}
+                aria-label="Toggle Queue"
                 title="Queue"
               >
                 <List className="w-4 h-4" />
@@ -770,6 +800,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                   type="button"
                   onClick={() => setShowMoreMenu(true)}
                   className="p-1.5 rounded-full text-white hover:text-white transition-colors cursor-pointer"
+                  aria-label={`Sleep timer: ${sleepTimerLabel}`}
                   title={`Sleep timer: ${sleepTimerLabel}`}
                 >
                   <Moon className="w-3.5 h-3.5" />
@@ -786,6 +817,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                   type="button"
                   onClick={toggleMute}
                   className="p-1 rounded-full text-[#98989d] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  aria-label={isMuted ? 'Unmute' : 'Mute'}
                   title={isMuted ? 'Unmute' : 'Mute'}
                 >
                   {isMuted || volume === 0 ? (

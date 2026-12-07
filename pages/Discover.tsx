@@ -231,6 +231,15 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
     setRouletteError(null);
   };
 
+  useEffect(() => {
+    if (!isRouletteOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleRouletteClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isRouletteOpen]);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 min-h-screen animate-fade-in relative text-[var(--text-main)]">
       {/* Page Header */}
@@ -406,6 +415,55 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
           </div>
         </div>
 
+        {/* Quick Streaming Platform Strip */}
+        <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider shrink-0 pr-1">
+            Platforms
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedProvider(undefined);
+              setCurrentPage(1);
+            }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
+              !selectedProvider
+                ? 'bg-[rgb(var(--primary-color))] text-white shadow-sm'
+                : 'bg-[var(--bg-main)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+            }`}
+          >
+            All
+          </button>
+          {STREAMING_PROVIDERS.slice(0, 10).map((p) => {
+            const active = selectedProvider === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setSelectedProvider(active ? undefined : p.id);
+                  setCurrentPage(1);
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 border transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[rgba(var(--primary-color),0.16)] border-[rgb(var(--primary-color))] text-[var(--text-main)] shadow-sm'
+                    : 'bg-[var(--bg-main)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+                }`}
+              >
+                <span className="w-4 h-4 rounded bg-[#121216] p-0.5 flex items-center justify-center shrink-0">
+                  <img
+                    src={`https://image.tmdb.org/t/p/original${p.logoPath}`}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain"
+                  />
+                </span>
+                <span className="whitespace-nowrap">{p.name}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Active Filter Summary */}
         {(activeChips.length > 0 || keyword.trim().length > 0) && (
           <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3 flex-wrap text-xs">
@@ -463,7 +521,11 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
         {loading && currentPage === 1 ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
             {[...Array(18)].map((_, i) => (
-              <div key={i} className="aspect-[2/3] bg-[var(--bg-card)] rounded-2xl animate-pulse" />
+              <div key={i} className="space-y-2.5">
+                <div className="aspect-[2/3] skeleton-loader rounded-2xl border border-[var(--border-subtle)]" />
+                <div className="h-3.5 w-4/5 skeleton-loader rounded" />
+                <div className="h-3 w-1/2 skeleton-loader rounded" />
+              </div>
             ))}
           </div>
         ) : visibleItems.length === 0 ? (
@@ -513,28 +575,31 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
       {/* Movie Roulette Modal */}
       {isRouletteOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Random Title Roulette"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in"
           onClick={handleRouletteClose}
         >
           <div
-            className="bg-[#111114] border border-white/10 w-full max-w-md rounded-2xl p-6 relative shadow-2xl flex flex-col items-center text-white"
+            className="bg-[var(--bg-card)] border border-[var(--border-subtle)] w-full max-w-md rounded-2xl p-6 relative shadow-2xl flex flex-col items-center text-[var(--text-main)]"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={handleRouletteClose}
-              className="absolute top-4 right-4 p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-colors cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-lg bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
               aria-label="Close"
             >
               <X className="w-5 h-5" />
             </button>
 
             <div className="text-center mb-5">
-              <h3 className="font-display text-xl font-bold text-white flex items-center justify-center gap-2 tracking-tight">
+              <h3 className="font-display text-xl font-bold text-[var(--text-main)] flex items-center justify-center gap-2 tracking-tight">
                 <Dices className="w-5 h-5 text-[rgb(var(--primary-color))]" />
                 {spinning ? 'Picking a title...' : rouletteWinner ? 'Selected Title' : 'Random Pick'}
               </h3>
-              <p className="text-white/60 text-xs mt-1">
+              <p className="text-[var(--text-muted)] text-xs mt-1">
                 {spinning
                   ? 'Filtering matching releases...'
                   : rouletteWinner
@@ -544,13 +609,13 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
             </div>
 
             {rouletteError && (
-              <div className="w-full mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-xs flex items-center gap-2">
+              <div className="w-full mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{rouletteError}</span>
               </div>
             )}
 
-            <div className="w-full aspect-[2/3] max-h-[360px] bg-black/60 rounded-2xl mb-5 relative overflow-hidden border border-white/15 shadow-2xl flex items-center justify-center group">
+            <div className="w-full aspect-[2/3] max-h-[360px] bg-black/80 rounded-2xl mb-5 relative overflow-hidden border border-[var(--border-subtle)] shadow-2xl flex items-center justify-center group">
               {!spinning && !displayItem && !rouletteWinner && (
                 <div className="text-center p-6 opacity-70">
                   <Dices className="w-12 h-12 mx-auto mb-3 text-[rgb(var(--primary-color))]" />
@@ -612,7 +677,7 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
                   <button
                     type="button"
                     onClick={handleSpin}
-                    className="py-3 bg-white/10 hover:bg-white/15 text-white border border-white/10 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    className="py-3 bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <RefreshCw className="w-4 h-4" /> Spin Again
                   </button>

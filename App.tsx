@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useLayoutEffect, Suspense, lazy } from 'react';
 import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -73,8 +73,10 @@ const SplashScreen = () => (
 
 const ScrollToTop: React.FC = () => {
   const { pathname, search } = useLocation();
-  useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
   }, [pathname, search]);
   return null;
 };
@@ -90,6 +92,10 @@ const App: React.FC = () => {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', mode);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', mode === 'light' ? '#f8fafc' : '#000000');
+    }
   }, [mode]);
 
   useEffect(() => {
@@ -97,10 +103,15 @@ const App: React.FC = () => {
       setThemeColor(themeToRgb(getTheme()));
       setMode(getMode());
     };
+    const openSettingsHandler = () => setIsSettingsOpen(true);
     applyStored();
     // Settings modal applies changes live via this event — no reload needed
     window.addEventListener('streamhub:settings-changed', applyStored);
-    return () => window.removeEventListener('streamhub:settings-changed', applyStored);
+    window.addEventListener('streamhub:open-settings', openSettingsHandler);
+    return () => {
+      window.removeEventListener('streamhub:settings-changed', applyStored);
+      window.removeEventListener('streamhub:open-settings', openSettingsHandler);
+    };
   }, [isSettingsOpen]);
 
   useEffect(() => {
@@ -110,6 +121,7 @@ const App: React.FC = () => {
 
   const toggleMode = () => {
     const newMode = mode === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', newMode);
     setMode(newMode);
     setStorageMode(newMode);
   };
@@ -144,7 +156,7 @@ const App: React.FC = () => {
 
   return (
     <div 
-      className={`${isMusic ? 'h-screen h-[100dvh] overflow-hidden' : 'min-h-screen'} bg-[var(--bg-main)] text-[var(--text-main)] font-sans flex flex-col transition-colors duration-300`} 
+      className={`${isMusic ? 'h-screen h-[100dvh] overflow-hidden' : 'min-h-screen'} bg-[var(--bg-main)] text-[var(--text-main)] font-sans flex flex-col`} 
       style={({ '--primary-color': themeColor } as React.CSSProperties)}
     >
       <ScrollToTop />

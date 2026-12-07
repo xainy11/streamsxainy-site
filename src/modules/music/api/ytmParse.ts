@@ -45,6 +45,55 @@ export const ARTWORK_PLACEHOLDER =
     '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#1c1c1e"/><circle cx="300" cy="265" r="72" fill="#3a3a3c"/><path d="M300 385c-62 0-114-42-127-98h254c-13 56-65 98-127 98z" fill="#3a3a3c"/></svg>'
   );
 
+const PLAYLIST_COVER_PALETTES: Array<[string, string, string]> = [
+  ['#4c1d95', '#db2777', '#0f172a'],
+  ['#1e3a8a', '#06b6d4', '#09090b'],
+  ['#881337', '#f59e0b', '#18181b'],
+  ['#064e3b', '#10b981', '#09090b'],
+  ['#312e81', '#8b5cf6', '#0f172a'],
+  ['#7c2d12', '#f97316', '#18181b'],
+];
+
+const coverSvgCache = new Map<string, string>();
+
+export function makePlaylistCoverSvg(title?: string): string {
+  const key = (title || 'playlist').trim().toLowerCase() || 'playlist';
+  const cached = coverSvgCache.get(key);
+  if (cached) return cached;
+
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = ((hash << 5) - hash + key.charCodeAt(i)) | 0;
+  }
+  const [c1, c2, c3] = PLAYLIST_COVER_PALETTES[Math.abs(hash) % PLAYLIST_COVER_PALETTES.length];
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">` +
+    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+    `<stop offset="0%" stop-color="${c1}"/><stop offset="55%" stop-color="${c2}"/><stop offset="100%" stop-color="${c3}"/>` +
+    `</linearGradient></defs>` +
+    `<rect width="600" height="600" fill="url(#g)"/>` +
+    `<circle cx="300" cy="300" r="155" fill="rgba(0,0,0,0.28)" stroke="rgba(255,255,255,0.2)" stroke-width="4"/>` +
+    `<circle cx="300" cy="300" r="42" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.35)" stroke-width="3"/>` +
+    `<path d="M325 220v126a34 34 0 1 1-24-32v-94l82-22v34l-58 16z" fill="rgba(255,255,255,0.9)"/>` +
+    `</svg>`;
+  const uri = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+  coverSvgCache.set(key, uri);
+  return uri;
+}
+
+export const PLAYLIST_ARTWORK_PLACEHOLDER = makePlaylistCoverSvg('playlist');
+
+export function getPlaylistArtwork(
+  url?: string,
+  tracks?: Array<{ artwork?: string }>,
+  title?: string
+): string {
+  if (url && url.trim() && url !== ARTWORK_PLACEHOLDER) return url;
+  const trackArt = tracks?.find(t => t?.artwork && t.artwork.trim() && t.artwork !== ARTWORK_PLACEHOLDER)?.artwork;
+  if (trackArt) return trackArt;
+  return makePlaylistCoverSvg(title);
+}
+
 /** Never return an empty/broken artwork URL: prefer the source thumb, then the video's own thumbnail, then a placeholder. */
 export function artworkOr(url: string | undefined, videoId?: string): string {
   if (url) return url;
@@ -210,7 +259,7 @@ export function parsePlaylistCard(item: any): Playlist | null {
   const sub = txt(item.subtitle)
     .replace(/^Playlist\s*•\s*/i, '')
     .trim();
-  const artwork = artworkOr(thumbOf(item.thumbnail ?? item.thumbnails));
+  const artwork = getPlaylistArtwork(thumbOf(item.thumbnail ?? item.thumbnails), [], title);
   return {
     id,
     title,

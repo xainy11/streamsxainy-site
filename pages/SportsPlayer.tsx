@@ -309,7 +309,7 @@ export const SportsPlayer: React.FC = () => {
         <div className="w-12 h-12 rounded-2xl bg-[rgb(var(--primary-color))]/15 flex items-center justify-center mb-3">
           <Loader2 className="w-6 h-6 text-[rgb(var(--primary-color))] animate-spin" />
         </div>
-        <h2 className="text-base font-bold text-white mb-1">Locating Live Broadcast...</h2>
+        <h2 className="text-base font-bold text-[var(--text-main)] mb-1">Locating Live Broadcast...</h2>
         <p className="text-xs text-[var(--text-muted)] max-w-sm mb-4">
           Connecting to satellite broadcast feeds and scoreboards.
         </p>
@@ -333,7 +333,7 @@ export const SportsPlayer: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col transition-colors duration-300">
+    <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] pb-24 lg:pb-8 flex flex-col transition-colors duration-300">
       
       {/* Top Navigation & Toolbar (Matching VidyPlayer) */}
       <header className="sticky top-0 z-40 bg-[var(--bg-main)]/90 backdrop-blur-xl border-b border-[var(--border-subtle)] px-4 py-3 transition-colors duration-300">
@@ -489,7 +489,7 @@ export const SportsPlayer: React.FC = () => {
           {/* Upcoming State Card */}
           {isUpcoming ? (
             <div className="relative z-20 w-full h-full flex flex-col items-center justify-center p-6 sm:p-12 text-center bg-gradient-to-b from-zinc-950 via-zinc-900 to-black">
-              <div className="p-3 bg-amber-500/15 rounded-2xl border border-amber-500/30 text-amber-400 mb-4 animate-bounce">
+              <div className="p-3 bg-amber-500/15 rounded-2xl border border-amber-500/30 text-amber-400 mb-4">
                 <Clock className="w-8 h-8" />
               </div>
               <span className="text-xs uppercase font-black tracking-widest text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20 mb-3">
@@ -498,7 +498,7 @@ export const SportsPlayer: React.FC = () => {
               <h2 className="text-2xl sm:text-4xl font-black text-white max-w-xl leading-tight mb-2 drop-shadow-lg">
                 {match.title}
               </h2>
-              <div className="text-3xl sm:text-5xl font-mono font-black text-[rgb(var(--primary-color))] my-3 tracking-wider drop-shadow-md">
+              <div className="text-3xl sm:text-5xl font-mono font-black tabular-nums text-[rgb(var(--primary-color))] my-3 tracking-wider drop-shadow-md">
                 {timeToStart}
               </div>
               <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-md leading-relaxed mt-1">
@@ -585,21 +585,21 @@ export const SportsPlayer: React.FC = () => {
 
         {/* Live Scoreboard & Match Stats Ticker (Football / Sports) */}
         {scoreboard && (
-          <div className="bg-gradient-to-r from-zinc-950 via-zinc-900 to-zinc-950 border border-[var(--border-subtle)] rounded-2xl p-4 sm:p-5 shadow-xl relative overflow-hidden">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-2xl p-4 sm:p-5 shadow-xl relative overflow-hidden">
             <div className="absolute top-0 right-0 w-64 h-32 bg-[rgb(var(--primary-color))]/10 rounded-full blur-3xl pointer-events-none" />
 
             {/* Live Ticker Top Bar */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)] mb-4">
               <div className="flex items-center gap-2">
                 <span className="flex h-2 w-2 relative">
                   {matchIsLive && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />}
-                  <span className={`relative inline-flex rounded-full h-2 w-2 ${matchIsLive ? 'bg-red-500' : matchIsFinished ? 'bg-zinc-500' : 'bg-amber-400'}`} />
+                  <span className={`relative inline-flex rounded-full h-2 w-2 ${matchIsLive ? 'bg-red-500' : matchIsFinished ? 'bg-zinc-500' : 'bg-amber-500'}`} />
                 </span>
-                <span className={`text-xs font-black uppercase tracking-wider font-mono ${matchIsLive ? 'text-red-400' : matchIsFinished ? 'text-[var(--text-muted)]' : 'text-amber-400'}`}>
+                <span className={`text-xs font-black uppercase tracking-wider font-mono ${matchIsLive ? 'text-red-500' : matchIsFinished ? 'text-[var(--text-muted)]' : 'text-amber-600 dark:text-amber-400'}`}>
                   {matchIsLive ? 'LIVE SCOREBOARD' : matchIsFinished ? 'FINAL SCORE' : 'MATCH SCORE'}
                 </span>
                 <span className="text-xs text-[var(--text-muted)]">•</span>
-                <span className="text-xs font-bold text-white bg-white/10 px-2 py-0.5 rounded-md font-mono">
+                <span className="text-xs font-bold text-[var(--text-main)] bg-[var(--bg-input)] border border-[var(--border-subtle)] px-2 py-0.5 rounded-md font-mono tabular-nums">
                   {scoreboard.period}{scoreboard.minute ? ` · ${scoreboard.minute}` : ''}
                 </span>
               </div>
@@ -620,7 +620,7 @@ export const SportsPlayer: React.FC = () => {
             {/* Scoreboard Center Fixture */}
             <div className="flex items-center justify-between gap-4 max-w-2xl mx-auto py-2">
               <div className="flex items-center gap-3 flex-1 justify-end text-right min-w-0">
-                <span className="font-black text-sm sm:text-base text-white truncate max-w-[150px] sm:max-w-[200px]">
+                <span className="font-black text-sm sm:text-base text-[var(--text-main)] truncate max-w-[150px] sm:max-w-[200px]">
                   {match.teams?.home?.name || 'Home'}
                 </span>
                 {match.teams?.home?.name && (
@@ -636,22 +636,22 @@ export const SportsPlayer: React.FC = () => {
               </div>
 
               {match.score && (matchIsLive || matchIsFinished) ? (
-                <div className="px-5 py-1.5 rounded-2xl bg-black/60 border border-white/15 flex items-center gap-3 shadow-inner">
-                  <span className="text-2xl sm:text-4xl font-mono font-black text-white">
+                <div className="px-5 py-1.5 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] flex items-center gap-3 shadow-inner tabular-nums">
+                  <span className="text-2xl sm:text-4xl font-mono font-black text-[var(--text-main)]">
                     {scoreboard.homeScore}
                   </span>
-                  <span className="text-sm font-bold text-zinc-500">:</span>
-                  <span className="text-2xl sm:text-4xl font-mono font-black text-white">
+                  <span className="text-sm font-bold text-[var(--text-muted)]">:</span>
+                  <span className="text-2xl sm:text-4xl font-mono font-black text-[var(--text-main)]">
                     {scoreboard.awayScore}
                   </span>
                 </div>
               ) : matchIsLive ? (
-                <div className="px-4 py-1.5 rounded-2xl bg-black/60 border border-white/10 flex items-center gap-2">
+                <div className="px-4 py-1.5 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center gap-2">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
                   </span>
-                  <span className="text-xs font-black uppercase tracking-wider text-red-400 font-mono">
+                  <span className="text-xs font-black uppercase tracking-wider text-red-500 font-mono">
                     LIVE
                   </span>
                 </div>
@@ -670,7 +670,7 @@ export const SportsPlayer: React.FC = () => {
                     size="text-[10px]"
                   />
                 )}
-                <span className="font-black text-sm sm:text-base text-white truncate max-w-[150px] sm:max-w-[200px]">
+                <span className="font-black text-sm sm:text-base text-[var(--text-main)] truncate max-w-[150px] sm:max-w-[200px]">
                   {match.teams?.away?.name || 'Away'}
                 </span>
               </div>
@@ -678,18 +678,18 @@ export const SportsPlayer: React.FC = () => {
 
             {/* Live Possession Bar */}
             {scoreboard.possession && (
-              <div className="mt-4 pt-3 border-t border-white/5 space-y-1.5 max-w-xl mx-auto">
-                <div className="flex justify-between text-[11px] font-bold text-[var(--text-muted)] font-mono">
+              <div className="mt-4 pt-3 border-t border-[var(--border-subtle)] space-y-1.5 max-w-xl mx-auto">
+                <div className="flex justify-between text-[11px] font-bold text-[var(--text-muted)] font-mono tabular-nums">
                   <span>Possession: {scoreboard.possession.home}%</span>
                   <span>{scoreboard.possession.away}%</span>
                 </div>
-                <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden flex">
+                <div className="w-full h-1.5 bg-[var(--bg-input)] rounded-full overflow-hidden flex">
                   <div 
                     className="h-full bg-[rgb(var(--primary-color))]" 
                     style={{ width: `${scoreboard.possession.home}%` }} 
                   />
                   <div 
-                    className="h-full bg-cyan-400" 
+                    className="h-full bg-cyan-500" 
                     style={{ width: `${scoreboard.possession.away}%` }} 
                   />
                 </div>
@@ -698,14 +698,14 @@ export const SportsPlayer: React.FC = () => {
 
             {/* Collapsible Match Events Timeline */}
             {showEventsTimeline && scoreboard.events && scoreboard.events.length > 0 && (
-              <div className="mt-4 pt-4 border-t border-white/10 space-y-2 animate-in fade-in max-w-lg mx-auto">
+              <div className="mt-4 pt-4 border-t border-[var(--border-subtle)] space-y-2 animate-in fade-in max-w-lg mx-auto">
                 <span className="text-[10px] font-mono uppercase tracking-widest text-[var(--text-muted)] font-black block text-center mb-2">
                   Match Timeline & Key Incidents
                 </span>
                 {scoreboard.events.map((ev, i) => (
-                  <div key={i} className="flex items-center justify-between text-xs py-1.5 px-3 bg-black/40 rounded-xl border border-white/5">
-                    <span className="font-mono font-bold text-amber-400 w-8">{ev.minute}'</span>
-                    <span className="font-medium text-white flex-1 text-center">
+                  <div key={i} className="flex items-center justify-between text-xs py-1.5 px-3 bg-[var(--bg-input)] rounded-xl border border-[var(--border-subtle)]">
+                    <span className="font-mono font-bold text-amber-600 dark:text-amber-400 w-8 tabular-nums">{ev.minute}'</span>
+                    <span className="font-medium text-[var(--text-main)] flex-1 text-center">
                       {ev.type === 'goal' ? '⚽ Goal! ' : ev.type === 'yellow_card' ? '🟨 Card: ' : 'Inc: '}
                       {ev.player} {ev.description ? `(${ev.description})` : ''}
                     </span>
@@ -780,10 +780,10 @@ export const SportsPlayer: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleQuickAudioSwitch('all')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-all ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-all border ${
                   selectedLanguageFilter === 'all'
-                    ? 'bg-white/20 text-white font-bold'
-                    : 'text-[var(--text-muted)] hover:text-white bg-black/30'
+                    ? 'bg-[rgb(var(--primary-color))]/15 text-[rgb(var(--primary-color))] border-[rgb(var(--primary-color))]/30 font-bold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)] border-[var(--border-subtle)]'
                 }`}
               >
                 All Audio ({currentStreams.length})
@@ -793,10 +793,10 @@ export const SportsPlayer: React.FC = () => {
                   key={lang}
                   type="button"
                   onClick={() => handleQuickAudioSwitch(lang)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-all flex items-center gap-1 ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-all flex items-center gap-1 border ${
                     selectedLanguageFilter.toLowerCase().includes(lang.toLowerCase().replace(' ⚡', ''))
-                      ? 'bg-[rgb(var(--primary-color))] text-white font-bold shadow-sm'
-                      : 'text-[var(--text-muted)] hover:text-white bg-black/30 hover:bg-black/50'
+                      ? 'bg-[rgb(var(--primary-color))] text-white border-[rgb(var(--primary-color))] font-bold shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)] border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
                   {lang.toLowerCase().includes('english') && '🇬🇧 '}
@@ -952,13 +952,14 @@ export const SportsPlayer: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {otherLiveMatches.map(m => (
-                <div
+                <button
                   key={m.id}
+                  type="button"
                   onClick={() => {
                     navigate('/sports/watch', { state: { match: m } });
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[rgb(var(--primary-color))]/50 transition-all cursor-pointer flex items-center justify-between gap-3 group shadow-sm hover:shadow-md"
+                  className="w-full text-left p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[rgb(var(--primary-color))]/50 transition-all cursor-pointer flex items-center justify-between gap-3 group shadow-sm hover:shadow-md"
                 >
                   {m.teams?.home && m.teams?.away && (
                     <div className="flex items-center -space-x-1.5 shrink-0">
@@ -991,7 +992,7 @@ export const SportsPlayer: React.FC = () => {
                   <div className="p-2 rounded-lg bg-[rgb(var(--primary-color))]/10 text-[rgb(var(--primary-color))] group-hover:bg-[rgb(var(--primary-color))] group-hover:text-white transition-all shrink-0">
                     <Play className="w-3.5 h-3.5 fill-current" />
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </div>

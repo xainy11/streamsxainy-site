@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, Suspense, lazy } from 'react';
 import { Routes, Route, Navigate, useLocation, Link, useSearchParams } from 'react-router-dom';
-import { Home, LayoutGrid, Library, Search, User, Users } from 'lucide-react';
+import { Home, LayoutGrid, Library, Search, User, Users, Film } from 'lucide-react';
 import { useSessionStore } from './store/useSessionStore';
 import './styles/tokens.css';
 import { useMusicPlayerStore } from './store/useMusicPlayerStore';
@@ -1767,6 +1767,15 @@ export const MusicModule: React.FC = () => {
           </button>
 
           <div className="flex items-center gap-2">
+            <Link
+              to="/"
+              className="min-h-[38px] px-3 rounded-full bg-white/[0.06] border border-white/12 text-white/85 hover:text-white hover:bg-white/[0.12] flex items-center gap-1.5 text-xs font-semibold transition-colors"
+              aria-label="Back to StreamHub Cinema"
+            >
+              <Film className="w-3.5 h-3.5 text-[rgb(var(--primary-color))]" />
+              <span>Cinema</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => openListenTogetherModal()}

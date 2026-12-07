@@ -1,14 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { 
-  Search as SearchIcon, X, Play, Mic2, Compass, 
-  ChevronRight, ArrowUpRight, Music2, Cloud
+  Search as SearchIcon, X, Play, ArrowUpRight, Cloud
 } from 'lucide-react';
 import { 
   getSearchSuggestions, searchFullCatalog, 
   SearchSuggestionsResult, FullCatalogSearchResult 
 } from '../api/innertube';
-import { MusicTrack } from '../types';
+import { ARTWORK_PLACEHOLDER } from '../api/ytmParse';
 import { TrackRow } from '../components/TrackRow';
 import { CardGridSkeleton, TrackListSkeleton } from '../components/Skeletons';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
@@ -243,6 +242,7 @@ export const SearchRoute: React.FC = () => {
               }}
               onKeyDown={handleKeyDown}
               placeholder="Search songs, artists, albums, or playlists..."
+              aria-label="Search music catalog"
               className="w-full bg-transparent border-0 outline-none text-sm sm:text-base text-white placeholder-[#777777] font-normal"
             />
             {inputValue && (
@@ -268,16 +268,17 @@ export const SearchRoute: React.FC = () => {
                   {suggestions.textSuggestions
                     .filter(t => typeof t === 'string' && t.trim().length > 0 && t !== '[object Object]')
                     .map((text, i) => (
-                    <div
+                    <button
+                      type="button"
                       key={`sug-${i}`}
                       onClick={() => handleSelectTextSuggestion(text)}
-                      className="flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs sm:text-sm hover:bg-[#1a1a1a] cursor-pointer transition-colors"
+                      className="w-full text-left flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs sm:text-sm hover:bg-[#1a1a1a] cursor-pointer transition-colors"
                     >
                       <SearchIcon className="w-3.5 h-3.5 text-[#777777] shrink-0" />
                       <div className="truncate">
                         {renderHighlightedText(text, inputValue)}
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -289,15 +290,20 @@ export const SearchRoute: React.FC = () => {
                     Top Entities
                   </p>
                   {suggestions.entitySuggestions.map((item) => (
-                    <div
+                    <button
+                      type="button"
                       key={item.id}
                       onClick={() => handleSelectEntitySuggestion(item)}
-                      className="flex items-center justify-between px-3.5 py-2 rounded-xl hover:bg-[#1a1a1a] cursor-pointer transition-colors group"
+                      className="w-full text-left flex items-center justify-between px-3.5 py-2 rounded-xl hover:bg-[#1a1a1a] cursor-pointer transition-colors group"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <img 
-                          src={item.artwork} 
-                          alt="" 
+                          src={item.artwork || ARTWORK_PLACEHOLDER} 
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            if (e.currentTarget.src !== ARTWORK_PLACEHOLDER) e.currentTarget.src = ARTWORK_PLACEHOLDER;
+                          }}
                           className={`w-9 h-9 object-cover shrink-0 bg-[#222222] ${
                             item.type === 'artist' ? 'rounded-full' : 'rounded-lg'
                           }`}
@@ -312,7 +318,7 @@ export const SearchRoute: React.FC = () => {
                         </div>
                       </div>
                       <ArrowUpRight className="w-3.5 h-3.5 text-[#777777] group-hover:text-white shrink-0 ml-2" />
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -336,6 +342,17 @@ export const SearchRoute: React.FC = () => {
                   {term}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  try { localStorage.removeItem(RECENT_SEARCHES_KEY); } catch {}
+                  setRecentSearches([]);
+                }}
+                aria-label="Clear recent searches"
+                className="px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#777777] hover:text-white hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+              >
+                Clear
+              </button>
             </div>
           )}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-3 no-scrollbar scroll-smooth text-xs">
@@ -381,36 +398,49 @@ export const SearchRoute: React.FC = () => {
               {catalogResults.topResults.slice(0, 6).map((track) => (
                 <div
                   key={track.id}
-                  onClick={() => playTrack(track, catalogResults.topResults)}
-                  className="group flex items-center gap-4 p-3 rounded-2xl bg-[#181818] hover:bg-[#1f1f1f] border border-white/5 cursor-pointer transition-colors duration-150 shadow-lg relative"
+                  className="group flex items-center gap-4 p-3 rounded-2xl bg-[#181818] hover:bg-[#1f1f1f] border border-white/5 transition-colors duration-150 shadow-lg relative"
                 >
                   {/* Large image on left */}
-                  <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-[#242426] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => playTrack(track, catalogResults.topResults)}
+                    aria-label={`Play ${track.title}`}
+                    className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-[#242426] shrink-0 cursor-pointer"
+                  >
                     <img 
-                      src={track.artwork} 
-                      alt={track.title} 
+                      src={track.artwork || ARTWORK_PLACEHOLDER} 
+                      alt={track.title}
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        if (e.currentTarget.src !== ARTWORK_PLACEHOLDER) e.currentTarget.src = ARTWORK_PLACEHOLDER;
+                      }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
-                    <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <div className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center shadow-xl">
+                    <span className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <span className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center shadow-xl">
                         <Play className="w-4 h-4 fill-current ml-0.5" />
-                      </div>
-                    </div>
-                  </div>
+                      </span>
+                    </span>
+                  </button>
 
                   {/* Title & subtitle on right */}
                   <div className="min-w-0 flex-1">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-white/40 bg-white/5 px-2 py-0.5 rounded-full inline-block mb-1">
                       Song
                     </span>
-                    <h3 className="text-sm sm:text-base font-semibold text-white truncate group-hover:underline">
-                      {track.title}
-                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => playTrack(track, catalogResults.topResults)}
+                      className="w-full text-left block cursor-pointer"
+                    >
+                      <h3 className="text-sm sm:text-base font-semibold text-white truncate group-hover:underline">
+                        {track.title}
+                      </h3>
+                    </button>
                     <p className="text-xs text-[#b3b3b3] truncate mt-0.5">
                       {track.artistId ? (
                         <Link
                           to={`/music/artist/${track.artistId}`}
-                          onClick={(e) => e.stopPropagation()}
                           className="hover:text-white hover:underline transition-colors"
                         >
                           {track.artist}
@@ -437,7 +467,8 @@ export const SearchRoute: React.FC = () => {
 
               <div className="flex items-center gap-5 overflow-x-auto pb-4 pt-1 am-scrollbar">
                 {catalogResults.artists.map((artist) => (
-                  <div
+                  <button
+                    type="button"
                     key={artist.id}
                     onClick={() => {
                       if (artist.id) {
@@ -448,8 +479,12 @@ export const SearchRoute: React.FC = () => {
                   >
                     <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden mb-3 bg-[#1e1e1e] ring-2 ring-white/10 group-hover:scale-105 transition-transform duration-300 shadow-xl">
                       <img 
-                        src={artist.avatar} 
-                        alt={artist.name} 
+                        src={artist.avatar || ARTWORK_PLACEHOLDER} 
+                        alt={artist.name}
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          if (e.currentTarget.src !== ARTWORK_PLACEHOLDER) e.currentTarget.src = ARTWORK_PLACEHOLDER;
+                        }}
                         className="w-full h-full object-cover" 
                       />
                     </div>
@@ -459,7 +494,7 @@ export const SearchRoute: React.FC = () => {
                     <p className="text-[11px] text-[#b3b3b3] mt-0.5">
                       {artist.listeners || 'Artist'}
                     </p>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -476,30 +511,38 @@ export const SearchRoute: React.FC = () => {
                 {catalogResults.albums.map((alb) => (
                   <div
                     key={alb.id}
-                    onClick={() => navigate(`/music/album/${alb.id}`)}
-                    className="group flex-shrink-0 w-[170px] sm:w-[190px] bg-[#141414] hover:bg-[#1a1a1a] border border-white/5 rounded-[10px] p-2.5 transition-colors duration-150 cursor-pointer shadow-md text-left"
+                    className="group flex-shrink-0 w-[170px] sm:w-[190px] bg-[#141414] hover:bg-[#1a1a1a] border border-white/5 rounded-[10px] p-2.5 transition-colors duration-150 shadow-md text-left"
                   >
-                    <div className="relative aspect-square w-full rounded-[8px] overflow-hidden bg-[#242426] mb-2 border border-white/5">
-                      <img 
-                        src={alb.artwork} 
-                        alt={alb.title} 
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
-                      />
-                      <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <div className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center shadow-xl">
-                          <Play className="w-4 h-4 fill-current ml-0.5" />
-                        </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/music/album/${alb.id}`)}
+                      className="w-full text-left block cursor-pointer"
+                    >
+                      <div className="relative aspect-square w-full rounded-[8px] overflow-hidden bg-[#242426] mb-2 border border-white/5">
+                        <img 
+                          src={alb.artwork || ARTWORK_PLACEHOLDER} 
+                          alt={alb.title}
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            if (e.currentTarget.src !== ARTWORK_PLACEHOLDER) e.currentTarget.src = ARTWORK_PLACEHOLDER;
+                          }}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
+                        />
+                        <span className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <span className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center shadow-xl">
+                            <Play className="w-4 h-4 fill-current ml-0.5" />
+                          </span>
+                        </span>
                       </div>
-                    </div>
 
-                    <h4 className="font-semibold text-xs sm:text-sm text-white truncate text-left group-hover:underline">
-                      {alb.title}
-                    </h4>
+                      <h4 className="font-semibold text-xs sm:text-sm text-white truncate text-left group-hover:underline">
+                        {alb.title}
+                      </h4>
+                    </button>
                     <p className="text-xs text-[#98989d] truncate mt-0.5 text-left font-normal">
                       {(alb as any).artistId ? (
                         <Link
                           to={`/music/artist/${(alb as any).artistId}`}
-                          onClick={(e) => e.stopPropagation()}
                           className="hover:text-white hover:underline transition-colors"
                         >
                           {alb.artist}

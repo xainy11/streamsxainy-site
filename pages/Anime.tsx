@@ -2,13 +2,9 @@ import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { 
-  getTrendingAnime, 
-  getPopularAnime, 
-  getUpcomingAnime, 
-  getSeasonAnime, 
-  getTopRatedAnime,
+  getAnimeFeedsBundle,
+  clearAniListCache,
   getAnimeByGenre,
-  getAiringAnime,
   mapAniListToTMDB 
 } from '../services/anilist';
 import { searchMedia } from '../services/tmdb';
@@ -19,7 +15,8 @@ import { MediaCard } from '../components/MediaCard';
 import { 
   TrendingUp, Calendar, Star, Play, AlertTriangle, 
   RefreshCw, Loader2, ChevronLeft, ChevronRight, 
-  CheckCircle2, Info, Search, X, Clock, Flame, Award, Tv
+  CheckCircle2, Info, Search, X, Clock, Flame, Award, Tv,
+  Plus, Check, Pause
 } from 'lucide-react';
 import { RowSkeleton, Skeleton } from '../components/Skeleton';
 
@@ -216,6 +213,8 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
 
   const [selectedStudio, setSelectedStudio] = useState<typeof ANIME_STUDIOS[0] | null>(null);
   const [audioMode, setAudioMode] = useState<'all' | 'sub' | 'dub'>('all');
+  const [isHeroPaused, setIsHeroPaused] = useState(false);
+  const [heroInWatchlist, setHeroInWatchlist] = useState(false);
 
   const toastTimerRef = useRef<number | null>(null);
 
@@ -225,51 +224,40 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
     toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 2500);
   };
 
-  // Queries for AniList
-  const { data: airingRaw } = useQuery({
-    queryKey: ['anime', 'airing'],
-    queryFn: getAiringAnime,
-    staleTime: 1000 * 60 * 15
+  // Batched single-request AniList feed loader (avoids 6x parallel rate-limit hits)
+  const {
+    data: bundle,
+    isLoading: loading,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ['anime', 'feeds-bundle'],
+    queryFn: getAnimeFeedsBundle,
+    staleTime: 1000 * 60 * 15,
+    retry: 2,
+    retryDelay: (attempt) => Math.min(2000, 500 * (attempt + 1)),
   });
-  const { data: trendingRaw, isLoading: l1, isError: e1, refetch: r1 } = useQuery({ 
-    queryKey: ['anime', 'trending'], 
-    queryFn: getTrendingAnime,
-    staleTime: 1000 * 60 * 30 
-  });
-  const { data: popularRaw, isLoading: l2, isError: e2, refetch: r2 } = useQuery({ 
-    queryKey: ['anime', 'popular'], 
-    queryFn: getPopularAnime,
-    staleTime: 1000 * 60 * 30 
-  });
-  const { data: seasonRaw, isLoading: l3, isError: e3, refetch: r3 } = useQuery({ 
-    queryKey: ['anime', 'season'], 
-    queryFn: getSeasonAnime,
-    staleTime: 1000 * 60 * 30 
-  });
-  const { data: upcomingRaw, isLoading: l4, isError: e4, refetch: r4 } = useQuery({ 
-    queryKey: ['anime', 'upcoming'], 
-    queryFn: getUpcomingAnime,
-    staleTime: 1000 * 60 * 30 
-  });
-  const { data: topRatedRaw } = useQuery({
-    queryKey: ['anime', 'topRated'],
-    queryFn: getTopRatedAnime,
-    staleTime: 1000 * 60 * 60
-  });
+
+  const airingRaw = bundle?.airing;
+  const trendingRaw = bundle?.trending;
+  const popularRaw = bundle?.popular;
+  const seasonRaw = bundle?.season;
+  const upcomingRaw = bundle?.upcoming;
+  const topRatedRaw = bundle?.topRated;
 
   // Dynamic Genre Query
   const { data: genreRaw, isLoading: loadingGenre } = useQuery({
     queryKey: ['anime', 'genre', activeGenre],
     queryFn: () => getAnimeByGenre(activeGenre),
     enabled: activeGenre !== 'all',
-    staleTime: 1000 * 60 * 30
+    staleTime: 1000 * 60 * 30,
+    retry: 1,
   });
 
-  const loading = l1 || l2 || l3 || l4;
-  const isError = e1 || e2 || e3 || e4;
-
-  const handleRetry = () => {
-    r1(); r2(); r3(); r4();
+  const handleRetry = async () => {
+    clearAniListCache();
+    await refetch();
   };
 
   // Memoize mapped results
@@ -292,14 +280,33 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
   const featuredAnime = useMemo(() => trendingRaw?.slice(0, 5) || [], [trendingRaw]);
   const currentHero = featuredAnime[heroIndex] || trendingRaw?.[0] || null;
 
+  useEffect(() => {
+    if (currentHero) {
+      setHeroInWatchlist(isInWatchlist(currentHero.id));
+    }
+  }, [currentHero, heroIndex]);
+
+  const toggleHeroWatchlist = () => {
+    if (!currentHero) return;
+    if (heroInWatchlist) {
+      removeFromWatchlist(currentHero.id);
+      setHeroInWatchlist(false);
+      showToast('Removed from Watchlist');
+    } else {
+      addToWatchlist(mapAniListToTMDB(currentHero));
+      setHeroInWatchlist(true);
+      showToast('Added to Watchlist');
+    }
+  };
+
   // Auto-advance hero carousel
   useEffect(() => {
-    if (featuredAnime.length <= 1 || isHeroHovered) return;
+    if (featuredAnime.length <= 1 || isHeroHovered || isHeroPaused) return;
     const interval = setInterval(() => {
       setHeroIndex(prev => (prev + 1) % featuredAnime.length);
     }, 7000);
     return () => clearInterval(interval);
-  }, [featuredAnime.length, isHeroHovered]);
+  }, [featuredAnime.length, isHeroHovered, isHeroPaused]);
 
   // Clean HTML from AniList descriptions
   const cleanDescription = (html?: string) => {
@@ -438,7 +445,7 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
     return `Winter ${year}`;
   }, []);
 
-  if (isError) {
+  if (isError && trending.length === 0 && popular.length === 0) {
     return (
       <div className="min-h-screen bg-[var(--bg-main)] flex flex-col items-center justify-center p-6 text-center">
         <div className="w-16 h-16 bg-red-500/10 rounded-2xl flex items-center justify-center mb-4 border border-red-500/20">
@@ -449,10 +456,13 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
           Unable to synchronize anime feeds. This could be due to rate limits or connectivity.
         </p>
         <button 
+          type="button"
           onClick={handleRetry}
-          className="flex items-center gap-2 bg-[rgb(var(--primary-color))] text-white px-6 py-2.5 rounded-xl font-bold hover:brightness-110 transition-all shadow-lg"
+          disabled={isFetching}
+          className="flex items-center gap-2 bg-[rgb(var(--primary-color))] text-white px-6 py-2.5 rounded-xl font-bold hover:brightness-110 transition-all shadow-lg disabled:opacity-60 cursor-pointer"
         >
-          <RefreshCw className="w-4 h-4" /> Retry
+          <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
+          <span>{isFetching ? 'Retrying...' : 'Retry'}</span>
         </button>
       </div>
     );
@@ -461,15 +471,15 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
   if (loading) {
     return (
       <div className="min-h-screen pb-20 bg-[var(--bg-main)]">
-        <div className="h-[75vh] w-full bg-[var(--bg-card)] relative mb-12 animate-pulse">
+        <div className="h-[70vh] w-full bg-[var(--bg-card)] relative mb-12">
           <Skeleton className="w-full h-full" />
           <div className="absolute bottom-0 left-0 w-full px-6 pb-16 max-w-7xl mx-auto space-y-4">
-            <Skeleton width={180} height={32} className="rounded-full" />
-            <Skeleton width="55%" height={64} className="rounded-xl" />
-            <Skeleton width="40%" height={24} className="rounded-md" />
+            <Skeleton width={180} height={22} className="rounded-md" />
+            <Skeleton width="55%" height={58} className="rounded-xl" />
+            <Skeleton width="40%" height={20} className="rounded-md" />
             <div className="flex gap-4 pt-2">
-              <Skeleton width={160} height={48} variant="rectangular" className="rounded-xl" />
-              <Skeleton width={140} height={48} variant="rectangular" className="rounded-xl" />
+              <Skeleton width={160} height={46} variant="rectangular" className="rounded-xl" />
+              <Skeleton width={140} height={46} variant="rectangular" className="rounded-xl" />
             </div>
           </div>
         </div>
@@ -482,12 +492,12 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
   }
 
   return (
-    <div className="min-h-screen pb-24 bg-[var(--bg-main)] text-[var(--text-main)] overflow-x-hidden transition-colors duration-300 relative selection:bg-pink-500/30">
+    <div className="min-h-screen pb-24 bg-[var(--bg-main)] text-[var(--text-main)] overflow-x-clip relative selection:bg-[rgb(var(--primary-color))]/30">
       
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-[#18181b] border border-white/15 text-white px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
-          <CheckCircle2 className="w-4 h-4 text-pink-500" />
+        <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2.5 bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-main)] px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
+          <CheckCircle2 className="w-4 h-4 text-[rgb(var(--primary-color))]" />
           <span className="text-sm font-medium">{toastMessage}</span>
         </div>
       )}
@@ -519,44 +529,47 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[60vh] overflow-y-auto custom-scrollbar pr-1">
               {matchCandidateDialog.candidates.map(candidate => (
-                <div
+                <button
+                  type="button"
                   key={candidate.id}
                   onClick={() => {
                     setMatchCandidateDialog(null);
                     onSelect({ ...candidate, anilist_id: matchCandidateDialog.aniListId });
                   }}
-                  className="flex items-center gap-3 p-2.5 bg-[var(--bg-main)] hover:bg-[var(--bg-hover)] rounded-xl border border-[var(--border-subtle)] cursor-pointer transition-all hover:border-pink-500/50 group"
+                  className="flex items-center gap-3 p-2.5 bg-[var(--bg-main)] hover:bg-[var(--bg-hover)] rounded-xl border border-[var(--border-subtle)] cursor-pointer transition-all hover:border-[rgb(var(--primary-color))]/50 group text-left"
                 >
                   <img 
                     src={candidate.poster_path ? `${TMDB_POSTER_BASE}${candidate.poster_path}` : POSTER_FALLBACK_SVG} 
                     alt="" 
+                    referrerPolicy="no-referrer"
                     className="w-12 h-16 object-cover rounded-lg shrink-0 group-hover:scale-105 transition-transform" 
                   />
                   <div className="min-w-0">
-                    <h4 className="text-xs font-bold text-[var(--text-main)] group-hover:text-pink-400 transition-colors truncate">
+                    <h4 className="text-xs font-bold text-[var(--text-main)] group-hover:text-[rgb(var(--primary-color))] transition-colors truncate">
                       {candidate.title || candidate.name}
                     </h4>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
                       {(candidate.first_air_date || candidate.release_date)?.split('-')[0]} · {candidate.media_type === 'movie' ? 'Movie' : 'TV'}
                     </p>
                     {candidate.vote_average ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-400 mt-1">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-400 mt-1 tabular-nums">
                         <Star className="w-2.5 h-2.5 fill-current" /> {candidate.vote_average.toFixed(1)}
                       </span>
                     ) : null}
                   </div>
-                </div>
+                </button>
               ))}
             </div>
 
             <div className="mt-4 pt-3 border-t border-[var(--border-subtle)] flex justify-end">
               <button
+                type="button"
                 onClick={() => {
                   const q = matchCandidateDialog.query;
                   setMatchCandidateDialog(null);
                   navigate(`/search?q=${encodeURIComponent(q)}`);
                 }}
-                className="text-xs font-semibold text-pink-400 hover:underline inline-flex items-center gap-1"
+                className="text-xs font-semibold text-[rgb(var(--primary-color))] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <Search className="w-3.5 h-3.5" /> Search manually instead
               </button>
@@ -567,8 +580,9 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
 
       {/* Cinematic Anime Hero Carousel */}
       {currentHero && (
-        <div 
-          className="relative h-[80vh] min-h-[560px] max-h-[800px] w-full mb-10 group/hero bg-[#09090b]"
+        <section 
+          aria-label="Featured Anime"
+          className="relative h-[clamp(440px,70vh,620px)] lg:h-[clamp(490px,74vh,660px)] w-full mb-10 group/hero overflow-hidden bg-black"
           onMouseEnter={() => setIsHeroHovered(true)}
           onMouseLeave={() => setIsHeroHovered(false)}
         >
@@ -584,80 +598,119 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                 <img 
                   src={item.bannerImage || item.coverImage.extraLarge} 
                   alt={item.title.english || item.title.romaji} 
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover object-center transform scale-100 group-hover/hero:scale-105 transition-transform duration-[12s] ease-out filter brightness-90"
                 />
               </div>
             ))}
 
-            {/* Top Scrim */}
-            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#09090b]/80 via-[#09090b]/35 to-transparent pointer-events-none z-10" />
-
-            {/* Left Scrim for Contrast */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#09090b]/95 via-[#09090b]/70 to-transparent w-full lg:w-3/5 z-10" />
-
-            {/* Bottom Scrim */}
-            <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#09090b] via-[#09090b]/75 to-transparent pointer-events-none z-10" />
+            {/* Layered Contrast Scrims */}
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 via-black/35 to-transparent pointer-events-none z-10" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/68 to-transparent w-full lg:w-3/5 z-10 pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[var(--bg-main)] via-[var(--bg-main)]/45 to-transparent pointer-events-none z-10" />
           </div>
+
+          {/* Desktop Hero Chevrons */}
+          {featuredAnime.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={() => setHeroIndex((prev) => (prev - 1 + featuredAnime.length) % featuredAnime.length)}
+                aria-label="Previous anime spotlight"
+                className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 text-white items-center justify-center opacity-0 group-hover/hero:opacity-100 backdrop-blur-md transition-all cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setHeroIndex((prev) => (prev + 1) % featuredAnime.length)}
+                aria-label="Next anime spotlight"
+                className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 text-white items-center justify-center opacity-0 group-hover/hero:opacity-100 backdrop-blur-md transition-all cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </>
+          )}
 
           {/* Hero Content Body */}
           <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex flex-col justify-end pb-14 sm:pb-18">
-            <div className="max-w-2xl flex flex-col gap-3">
+            <div className="max-w-2xl flex flex-col gap-2.5 sm:gap-3">
               
-              {/* Editorial Eyebrow with Native Kanji */}
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wider uppercase animate-fade-in">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[rgb(var(--primary-color))] text-white shadow-md shadow-[rgb(var(--primary-color))]/35">
-                  <Flame className="w-3 h-3 fill-current" />
-                  <span>Featured Anime</span>
+              {/* Clean Editorial Eyebrow */}
+              <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold tracking-[0.16em] uppercase text-white/80">
+                <span className="inline-flex items-center gap-1.5 text-[rgb(var(--primary-color))] font-bold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[rgb(var(--primary-color))]" />
+                  <span>Anime Spotlight · #{heroIndex + 1}</span>
                 </span>
                 {currentHero.title.native && (
-                  <span className="px-2.5 py-1 rounded-md bg-black/55 backdrop-blur-md border border-white/15 text-white/90 normal-case tracking-wide">
-                    {currentHero.title.native}
-                  </span>
+                  <>
+                    <span aria-hidden="true" className="text-white/35">·</span>
+                    <span className="text-white/75 normal-case tracking-wide font-medium">
+                      {currentHero.title.native}
+                    </span>
+                  </>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setIsHeroPaused((p) => !p)}
+                  className="p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  title={isHeroPaused ? 'Resume spotlight rotation' : 'Pause spotlight rotation'}
+                  aria-label={isHeroPaused ? 'Resume spotlight rotation' : 'Pause spotlight rotation'}
+                >
+                  {isHeroPaused ? <Play className="w-3 h-3 fill-current" /> : <Pause className="w-3 h-3 fill-current" />}
+                </button>
               </div>
 
               {/* Main Title */}
-              <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-[1.06] tracking-tight animate-fade-in line-clamp-2 drop-shadow-[0_6px_24px_rgba(0,0,0,0.75)]" style={{ textWrap: 'balance' }}>
+              <h1
+                className="font-display font-extrabold text-white leading-[1.05] tracking-tight line-clamp-2 max-w-2xl drop-shadow-[0_8px_28px_rgba(0,0,0,0.85)]"
+                style={{ fontSize: 'clamp(2rem, 4.4vw, 3.65rem)', textWrap: 'balance' }}
+              >
                 {currentHero.title.english || currentHero.title.romaji}
               </h1>
 
-              {/* Metadata Pills */}
-              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-white/90 animate-fade-in tabular-nums">
+              {/* Clean Zero-Pill Inline Metadata */}
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-medium text-white/85 tabular-nums">
                 {currentHero.averageScore && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-300 backdrop-blur-md">
-                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
+                  <span className="inline-flex items-center gap-1 text-amber-400 font-semibold font-mono">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 shrink-0" />
                     <span>{(currentHero.averageScore / 10).toFixed(1)}</span>
                   </span>
                 )}
                 {currentHero.nextAiringEpisode && (
-                  <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 backdrop-blur-md">
-                    Ep {currentHero.nextAiringEpisode.episode} in {formatCountdown(currentHero.nextAiringEpisode.airingAt)}
-                  </span>
+                  <>
+                    <span aria-hidden="true" className="text-white/35">·</span>
+                    <span className="text-emerald-400 font-semibold">
+                      Ep {currentHero.nextAiringEpisode.episode} in {formatCountdown(currentHero.nextAiringEpisode.airingAt)}
+                    </span>
+                  </>
                 )}
-                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 backdrop-blur-md text-white">
-                  {currentHero.status || 'Anime'}
-                </span>
-                {currentHero.genres?.slice(0, 3).map(genre => (
-                  <span
-                    key={genre}
-                    className="px-2.5 py-1 rounded-lg bg-black/45 border border-white/15 backdrop-blur-md text-white/85"
-                  >
-                    {genre}
-                  </span>
-                ))}
+                {currentHero.status && (
+                  <>
+                    <span aria-hidden="true" className="text-white/35">·</span>
+                    <span className="capitalize">{currentHero.status.replace(/_/g, ' ').toLowerCase()}</span>
+                  </>
+                )}
+                {currentHero.genres && currentHero.genres.length > 0 && (
+                  <>
+                    <span aria-hidden="true" className="text-white/35">·</span>
+                    <span>{currentHero.genres.slice(0, 3).join(', ')}</span>
+                  </>
+                )}
               </div>
 
               {/* Synopsis */}
-              <p className="text-zinc-200/90 text-sm sm:text-base line-clamp-3 max-w-xl font-normal leading-relaxed animate-fade-in drop-shadow">
+              <p className="text-zinc-200/90 text-xs sm:text-sm line-clamp-2 max-w-xl font-normal leading-relaxed drop-shadow">
                 {cleanDescription(currentHero.description)}
               </p>
 
               {/* CTA Action Buttons */}
-              <div className="flex flex-wrap items-center gap-3 pt-2 animate-fade-in">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 pt-2 relative z-30">
                 <button
+                  type="button"
                   onClick={() => handleAnimeSelect(mapAniListToTMDB(currentHero))}
                   disabled={loadingHero}
-                  className="flex items-center gap-2 bg-[rgb(var(--primary-color))] hover:brightness-110 hover:scale-[1.02] active:scale-[0.98] text-white px-6 py-3 rounded-xl font-bold text-sm shadow-xl shadow-[rgb(var(--primary-color))]/40 transition-all disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-2 bg-[rgb(var(--primary-color))] hover:brightness-110 active:scale-[0.98] text-white px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-xs sm:text-sm shadow-xl shadow-[rgb(var(--primary-color))]/40 ring-1 ring-inset ring-white/25 transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   {loadingHero ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -668,34 +721,50 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => handleAnimeSelect(mapAniListToTMDB(currentHero))}
-                  className="flex items-center gap-2 bg-white/15 hover:bg-white/25 border border-white/20 text-white px-5 py-3 rounded-xl font-semibold text-sm backdrop-blur-md transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 border border-white/20 text-white px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl font-semibold text-xs sm:text-sm backdrop-blur-md transition-all cursor-pointer whitespace-nowrap"
                 >
                   <Info className="w-4 h-4" />
                   <span>Details</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleHeroWatchlist}
+                  aria-label={heroInWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
+                  title={heroInWatchlist ? 'In Watchlist' : 'Add to Watchlist'}
+                  className={`p-2.5 sm:p-3 rounded-xl border backdrop-blur-xl transition-all inline-flex items-center justify-center cursor-pointer shrink-0 ${
+                    heroInWatchlist
+                      ? 'bg-[rgb(var(--primary-color))]/35 border-[rgb(var(--primary-color))] text-white'
+                      : 'bg-white/12 hover:bg-white/20 border-white/20 text-white/90 hover:text-white'
+                  }`}
+                >
+                  {heroInWatchlist ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
             {/* Desktop Carousel Thumbnail Switcher */}
-            <div className="hidden lg:flex items-center gap-2.5 absolute bottom-16 right-8 z-20 bg-black/50 p-2 rounded-2xl border border-white/15 backdrop-blur-md">
+            <div className="hidden lg:flex items-center gap-2 absolute bottom-16 right-8 z-20 bg-black/55 p-1.5 rounded-2xl border border-white/15 backdrop-blur-xl">
               {featuredAnime.map((item, idx) => (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => setHeroIndex(idx)}
-                  className={`relative w-20 h-12 rounded-xl overflow-hidden border-2 transition-all group cursor-pointer ${
+                  className={`relative w-16 h-10 rounded-lg overflow-hidden border transition-all group cursor-pointer ${
                     idx === heroIndex 
-                      ? 'border-[rgb(var(--primary-color))] scale-105 shadow-lg shadow-[rgb(var(--primary-color))]/30' 
-                      : 'border-transparent opacity-60 hover:opacity-100'
+                      ? 'border-white opacity-100' 
+                      : 'border-transparent opacity-55 hover:opacity-95'
                   }`}
                   title={item.title.english || item.title.romaji}
                 >
                   <img 
                     src={item.coverImage.large || item.bannerImage} 
                     alt="" 
+                    referrerPolicy="no-referrer"
                     className="w-full h-full object-cover" 
                   />
-                  <div className="absolute inset-0 bg-black/30 group-hover:bg-transparent transition-colors" />
                   {idx === heroIndex && (
                     <div className="absolute inset-x-0 bottom-0 h-0.5 bg-[rgb(var(--primary-color))]" />
                   )}
@@ -704,21 +773,22 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
             </div>
 
             {/* Mobile Pager Dots */}
-            <div className="flex lg:hidden items-center justify-center gap-1.5 pt-4">
+            <div className="flex lg:hidden items-center justify-start gap-1.5 pt-4">
               {featuredAnime.map((_, idx) => (
                 <button
                   key={idx}
+                  type="button"
                   onClick={() => setHeroIndex(idx)}
                   aria-label={`Go to slide ${idx + 1}`}
-                  className={`h-1.5 rounded-full transition-all ${
-                    idx === heroIndex ? 'w-6 bg-pink-500' : 'w-2 bg-white/40'
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    idx === heroIndex ? 'w-6 bg-[rgb(var(--primary-color))]' : 'w-2 bg-white/40'
                   }`}
                 />
               ))}
             </div>
 
           </div>
-        </div>
+        </section>
       )}
 
       {/* Main Anime Content Container */}
@@ -855,36 +925,31 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {ANIME_STUDIOS.map((studio, idx) => {
+            {ANIME_STUDIOS.map((studio) => {
               const isSelected = selectedStudio?.name === studio.name;
-              const studioAccents = [
-                'from-rose-600/20 to-red-900/25 border-rose-500/25',
-                'from-violet-600/20 to-purple-900/25 border-violet-500/25',
-                'from-sky-600/20 to-blue-900/25 border-sky-500/25',
-                'from-amber-500/20 to-orange-900/25 border-amber-500/25',
-                'from-emerald-600/20 to-teal-900/25 border-emerald-500/25',
-                'from-fuchsia-600/20 to-pink-900/25 border-fuchsia-500/25',
-              ];
               return (
-                <div
+                <button
+                  type="button"
                   key={studio.name}
                   onClick={() => setSelectedStudio(isSelected ? null : studio)}
-                  className={`p-4 rounded-xl bg-gradient-to-br ${studioAccents[idx % studioAccents.length]} border transition-all cursor-pointer group hover:-translate-y-0.5 hover:shadow-lg ${
-                    isSelected ? 'ring-2 ring-[rgb(var(--primary-color))] shadow-lg shadow-[rgb(var(--primary-color))]/20' : ''
+                  className={`p-4 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border text-left transition-all cursor-pointer group hover:-translate-y-0.5 ${
+                    isSelected
+                      ? 'border-[rgb(var(--primary-color))] ring-1 ring-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.08)] shadow-lg shadow-[rgb(var(--primary-color))]/15'
+                      : 'border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.45)]'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
-                    <h4 className="font-display text-base font-bold text-[var(--text-main)] group-hover:text-[rgb(var(--primary-color))] transition-colors">
+                    <h4 className={`font-display text-base font-bold transition-colors ${isSelected ? 'text-[rgb(var(--primary-color))]' : 'text-[var(--text-main)] group-hover:text-[rgb(var(--primary-color))]'}`}>
                       {studio.name}
                     </h4>
-                    <span className="text-[11px] font-mono font-semibold tabular-nums px-2 py-0.5 rounded-md bg-[var(--bg-main)]/75 text-[var(--text-main)] border border-[var(--border-subtle)]">
+                    <span className="text-[11px] font-mono font-semibold tabular-nums px-2 py-0.5 rounded-md bg-[var(--bg-main)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
                       {studio.masterpieces.length} titles
                     </span>
                   </div>
                   <p className="text-xs text-[var(--text-muted)] line-clamp-2">
                     {studio.badge}
                   </p>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -906,6 +971,7 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                 </div>
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => navigate(`/search?q=${encodeURIComponent(selectedStudio.name)}`)}
                     className="px-3 py-1.5 rounded-lg bg-[var(--bg-hover)] text-[var(--text-main)] border border-[var(--border-subtle)] text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer"
                   >
@@ -913,7 +979,9 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => setSelectedStudio(null)}
+                    aria-label="Close studio showcase"
                     className="p-1.5 rounded-lg bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                     title="Close"
                   >
@@ -924,15 +992,17 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
 
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
                 {selectedStudio.masterpieces.map((anime: any) => (
-                  <div
+                  <button
+                    type="button"
                     key={anime.id}
                     onClick={() => onSelect(anime as TMDBResult)}
-                    className="group cursor-pointer flex flex-col gap-1.5"
+                    className="group text-left cursor-pointer flex flex-col gap-1.5"
                   >
-                    <div className="aspect-[2/3] rounded-xl overflow-hidden bg-[var(--bg-main)] border border-[var(--border-subtle)] group-hover:border-[var(--text-muted)] transition-colors relative">
+                    <div className="aspect-[2/3] w-full rounded-xl overflow-hidden bg-[var(--bg-main)] border border-[var(--border-subtle)] group-hover:border-[rgba(var(--primary-color),0.6)] transition-colors relative">
                       <img 
                         src={`https://image.tmdb.org/t/p/w342${anime.poster_path}`} 
                         alt={anime.title}
+                        referrerPolicy="no-referrer"
                         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                         loading="lazy"
                         decoding="async"
@@ -941,14 +1011,14 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                           e.currentTarget.src = 'data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22300%22%20height%3D%22450%22%20viewBox%3D%220%200%20300%20450%22%3E%3Crect%20fill%3D%22%2318181b%22%20width%3D%22300%22%20height%3D%22450%22%2F%3E%3Ctext%20fill%3D%22%23a1a1aa%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%20font-weight%3D%22bold%22%20x%3D%2250%25%22%20y%3D%2250%25%22%20text-anchor%3D%22middle%22%3E' + encodeURIComponent(anime.title) + '%3C%2Ftext%3E%3C%2Fsvg%3E';
                         }}
                       />
-                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-sm text-[11px] font-semibold text-amber-400 tabular-nums">
+                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-sm text-[11px] font-semibold text-amber-400 font-mono tabular-nums">
                         ★ {anime.vote_average}
                       </span>
                     </div>
-                    <p className="text-xs font-semibold text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
+                    <p className="text-xs font-semibold text-[var(--text-main)] truncate w-full group-hover:text-[rgb(var(--primary-color))] transition-colors">
                       {anime.title}
                     </p>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>

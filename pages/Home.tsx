@@ -113,7 +113,7 @@ const PLATFORM_PILLARS = [
   },
   {
     path: '/music',
-    title: 'Xainy Music',
+    title: 'StreamHub Music',
     subtitle: 'Hi-res playback, lyrics & Listen Together',
     icon: Music2,
   },
@@ -615,6 +615,10 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
 
   useEffect(() => {
     const handleHeroKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && selectedTrailerKey) {
+        setSelectedTrailerKey(null);
+        return;
+      }
       const activeTag = document.activeElement?.tagName;
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
       if (window.scrollY < 450) {
@@ -627,7 +631,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
     };
     window.addEventListener('keydown', handleHeroKeyDown);
     return () => window.removeEventListener('keydown', handleHeroKeyDown);
-  }, [featuredList.length]);
+  }, [featuredList.length, selectedTrailerKey]);
 
   const handleSelect = (item: TMDBResult) => {
     if (onSelect) {
@@ -749,10 +753,10 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
   }
 
   return (
-    <div className="min-h-screen pb-24 bg-[var(--bg-main)] text-[var(--text-main)] overflow-x-hidden transition-colors duration-300 relative selection:bg-[rgb(var(--primary-color))]/30">
+    <div className="min-h-screen pb-24 bg-[var(--bg-main)] text-[var(--text-main)] overflow-x-clip relative selection:bg-[rgb(var(--primary-color))]/30">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2.5 bg-[#18181b] border border-white/15 text-white px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
+        <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2.5 bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-main)] px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
           <CheckCircle2 className="w-4 h-4 text-[rgb(var(--primary-color))]" />
           <span className="text-sm font-medium">{toastMessage}</span>
         </div>
@@ -833,7 +837,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
             {/* Layered Contrast Scrims */}
             <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 via-black/35 to-transparent pointer-events-none z-10" />
             <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/65 to-transparent w-full lg:w-3/5 z-10 pointer-events-none" />
-            <div className="absolute inset-x-0 bottom-0 h-44 sm:h-52 bg-gradient-to-t from-[var(--bg-main)] via-black/80 to-transparent pointer-events-none z-10" />
+            <div className="absolute inset-x-0 bottom-0 h-44 sm:h-52 bg-gradient-to-t from-[var(--bg-main)] via-[var(--bg-main)]/45 to-transparent pointer-events-none z-10" />
           </div>
 
           {/* Desktop Direct Hero Chevrons */}
@@ -1019,7 +1023,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 space-y-8 relative z-20">
         {/* Clean Segmented Category Bar */}
         <div className="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar edge-fade-x pr-6">
+          <div className="inline-flex items-center gap-1 apple-glass-pill p-1 rounded-2xl overflow-x-auto no-scrollbar max-w-full">
             {[
               { id: 'all', label: 'All', icon: LayoutGrid },
               { id: 'movies', label: 'Movies', icon: Film },
@@ -1034,10 +1038,10 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                   key={cat.id}
                   type="button"
                   onClick={() => setActiveCategory(cat.id)}
-                  className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+                  className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                     isActive
                       ? 'bg-[rgb(var(--primary-color))] text-white shadow-md shadow-[rgb(var(--primary-color))]/30 ring-1 ring-inset ring-white/20'
-                      : 'bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]/70'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -1051,7 +1055,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
         {/* Continue Watching Row (Fixed AniList URL resolution + Keyboard Accessible) */}
         {continueWatchingList.length > 0 && activeCategory === 'all' && (
           <Reveal className="mb-10 animate-fade-in cv-row">
-            <div className="flex items-end justify-between mb-4 px-4 sm:px-6">
+            <div className="flex items-end justify-between mb-4 px-4 sm:px-6 gap-3">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block mb-0.5">
                   Pick Up Where You Left Off
@@ -1060,12 +1064,22 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                   Continue Watching
                 </h2>
               </div>
-              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
-                {continueWatchingList.length} saved
-              </span>
+              <div className="flex items-center gap-3 shrink-0">
+                <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
+                  {continueWatchingList.length} saved
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/library')}
+                  className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                >
+                  <span>Library</span>
+                  <ArrowRight className="w-3 h-3 text-[rgb(var(--primary-color))]" />
+                </button>
+              </div>
             </div>
 
-            <div className="flex overflow-x-auto space-x-4 px-4 sm:px-6 pb-4 custom-scrollbar scroll-smooth">
+            <div className="flex overflow-x-auto space-x-4 px-4 sm:px-6 pb-4 custom-scrollbar scroll-smooth snap-x snap-proximity">
               {continueWatchingList.map((cw) => {
                 const percent = computeWatchProgressPercent(cw.progress, cw.currentTime, cw.duration);
                 const timeText = formatPlaybackClock(cw.currentTime);
@@ -1084,9 +1098,9 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                         handleResumeContinueWatching(cw);
                       }
                     }}
-                    className="relative w-64 sm:w-72 shrink-0 bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.6)] rounded-2xl overflow-hidden group cursor-pointer transition-all duration-300 shadow-lg hover:-translate-y-1 flex flex-col"
+                    className="snap-start relative w-64 sm:w-72 shrink-0 bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary-color))] rounded-2xl overflow-hidden group cursor-pointer transition-all duration-300 shadow-lg hover:-translate-y-1 flex flex-col"
                   >
-                    <div className="relative aspect-video w-full bg-zinc-900 overflow-hidden">
+                    <div className="relative aspect-video w-full bg-[var(--bg-elevated)] overflow-hidden">
                       <img
                         src={thumbSrc}
                         alt={cw.title}

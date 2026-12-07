@@ -1,7 +1,7 @@
 import { MusicTrack, Playlist } from '../types';
 import { getInnertube, resetInnertube, getPlaylistDetails, getLibraryPlaylists } from './innertube';
 import { extensionBridge } from '../extension/bridge';
-import { artworkOr } from './ytmParse';
+import { artworkOr, getPlaylistArtwork } from './ytmParse';
 
 const STORAGE_KEY_YT_ACCOUNT = 'bitchord_yt_account_v1';
 const STORAGE_KEY_YT_TRACKS = 'bitchord_yt_imported_tracks_v1';
@@ -75,9 +75,10 @@ export function getImportedYouTubePlaylists(): Playlist[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_YT_PLAYLISTS);
     if (raw) {
-      return (JSON.parse(raw) as Playlist[]).map(p =>
-        p.artwork ? p : { ...p, artwork: artworkOr(undefined) }
-      );
+      return (JSON.parse(raw) as Playlist[]).map(p => ({
+        ...p,
+        artwork: getPlaylistArtwork(p.artwork, p.tracks, p.title),
+      }));
     }
   } catch {}
   return [];
@@ -136,7 +137,7 @@ export async function importPlaylistFromYouTube(urlOrId: string): Promise<{ titl
     id: `yt-pl-${playlistId}`,
     title: playlistTitle,
     subtitle: `${tracks.length} Songs · YouTube Music`,
-    artwork: artworkOr(tracks[0]?.artwork || undefined),
+    artwork: getPlaylistArtwork(tracks[0]?.artwork, tracks, playlistTitle),
     trackCount: tracks.length,
     tracks,
   };
@@ -185,7 +186,7 @@ export async function syncUserYouTubeMusicLibrary(_account?: LinkedYouTubeAccoun
   const auth = await extensionBridge.getAuthState(true);
   if (auth.error) {
     const hint = auth.error.code === 'forbidden'
-      ? `The Xainy Music extension refused this site's origin (${window.location.origin}). Update the extension's allowed origins and reload it.`
+      ? `The StreamHub Music extension refused this site's origin (${window.location.origin}). Update the extension's allowed origins and reload it.`
       : auth.error.message;
     throw new YouTubeSyncError(auth.error.code, hint);
   }
@@ -193,7 +194,7 @@ export async function syncUserYouTubeMusicLibrary(_account?: LinkedYouTubeAccoun
     throw new YouTubeSyncError('not-signed-in', 'This browser is not signed in to YouTube Music. Sign in at music.youtube.com, then try again.');
   }
   if (!auth.connected) {
-    throw new YouTubeSyncError('disabled', 'YouTube is switched off in the Xainy Music extension popup.');
+    throw new YouTubeSyncError('disabled', 'YouTube is switched off in the StreamHub Music extension popup.');
   }
   if (!auth.signedIn || !auth.active) {
     throw new YouTubeSyncError('session-rejected', auth.problem || 'YouTube did not accept the signed-in session.');

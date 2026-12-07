@@ -99,8 +99,8 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
 
         <div
           aria-hidden="true"
-          className={`absolute inset-0 bg-zinc-900 transition-opacity duration-300 pointer-events-none ${
-            isImageLoaded ? 'opacity-0' : 'opacity-100 animate-pulse'
+          className={`absolute inset-0 skeleton-loader transition-opacity duration-300 pointer-events-none ${
+            isImageLoaded ? 'opacity-0' : 'opacity-100'
           }`}
         />
 
@@ -141,10 +141,10 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
             onClick={handleToggleWatchlist}
             aria-label={inWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
             title={inWatchlist ? 'In Watchlist' : 'Add to Watchlist'}
-            className={`absolute top-2 left-2 p-1.5 rounded-xl backdrop-blur-xl border border-white/15 transition-opacity duration-150 ${
+            className={`absolute top-2 left-2 p-2 rounded-xl backdrop-blur-xl border border-white/15 transition-all duration-150 hover:scale-105 active:scale-95 ${
               inWatchlist
-                ? 'bg-[rgb(var(--primary-color))] text-white opacity-100'
-                : 'bg-black/60 text-white/90 hover:text-white hover:bg-black/85 opacity-85 sm:opacity-0 sm:group-hover:opacity-100'
+                ? 'bg-[rgb(var(--primary-color))] text-white opacity-100 shadow-md'
+                : 'bg-black/65 text-white/90 hover:text-white hover:bg-black/85 opacity-90 sm:opacity-0 sm:group-hover:opacity-100'
             }`}
           >
             {inWatchlist ? <Check className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}

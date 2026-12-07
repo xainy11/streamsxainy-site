@@ -97,8 +97,9 @@ export const NewRoute: React.FC = () => {
         <div className="relative z-10 flex flex-col md:flex-row items-center gap-6 text-center md:text-left">
           <div className="w-40 h-40 sm:w-48 sm:h-48 rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/10 shrink-0 bg-[#1e1e1e]">
             <img 
-              src={featured.artwork} 
+              src={featured.artwork || ARTWORK_PLACEHOLDER} 
               alt={featured.title} 
+              referrerPolicy="no-referrer"
               onError={(e) => {
                 (e.target as HTMLImageElement).src = ARTWORK_PLACEHOLDER;
               }}
@@ -151,6 +152,7 @@ export const NewRoute: React.FC = () => {
             <button
               type="button"
               onClick={() => scrollShelf(albumsScrollRef, 'left')}
+              aria-label="Scroll new albums left"
               className="p-1.5 rounded-full bg-[#1a1a1a] hover:bg-[#252525] text-white/70 hover:text-white transition-colors cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -158,6 +160,7 @@ export const NewRoute: React.FC = () => {
             <button
               type="button"
               onClick={() => scrollShelf(albumsScrollRef, 'right')}
+              aria-label="Scroll new albums right"
               className="p-1.5 rounded-full bg-[#1a1a1a] hover:bg-[#252525] text-white/70 hover:text-white transition-colors cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
@@ -166,30 +169,24 @@ export const NewRoute: React.FC = () => {
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 animate-pulse">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="space-y-2">
-                <div className="aspect-square bg-[#1a1a1a] rounded-xl" />
-                <div className="h-4 bg-[#1a1a1a] rounded w-3/4" />
-                <div className="h-3 bg-[#1a1a1a] rounded w-1/2" />
-              </div>
-            ))}
-          </div>
+          <CardGridSkeleton count={6} cols="grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4" />
         ) : (
           <div 
             ref={albumsScrollRef}
             className="flex gap-4 overflow-x-auto no-scrollbar scroll-smooth pb-2"
           >
             {albums.map((album) => (
-              <div
+              <button
+                type="button"
                 key={album.id}
                 onClick={() => navigate(`/music/album/${album.id}`)}
                 className="w-40 sm:w-44 shrink-0 group p-2.5 rounded-[10px] bg-[#141414] hover:bg-[#1a1a1a] border border-white/5 cursor-pointer transition-colors shadow-md select-none text-left"
               >
                 <div className="relative aspect-square rounded-[8px] overflow-hidden mb-2 bg-[#1e1e1e] border border-white/5">
                   <img 
-                    src={album.artwork} 
+                    src={album.artwork || ARTWORK_PLACEHOLDER} 
                     alt={album.title} 
+                    referrerPolicy="no-referrer"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = ARTWORK_PLACEHOLDER;
                     }}
@@ -208,10 +205,10 @@ export const NewRoute: React.FC = () => {
                 <p className="text-[11px] text-[#98989d] truncate mt-0.5 text-left font-normal">
                   {album.artist}
                 </p>
-                <span className="text-[10px] text-[#666666] block mt-0.5 text-left">
+                <span className="text-[10px] text-[#666666] block mt-0.5 text-left tabular-nums">
                   {album.year || 'Album'}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         )}
@@ -234,6 +231,7 @@ export const NewRoute: React.FC = () => {
             <button
               type="button"
               onClick={() => scrollShelf(videosScrollRef, 'left')}
+              aria-label="Scroll music videos left"
               className="p-1.5 rounded-full bg-[#1a1a1a] hover:bg-[#252525] text-white/70 hover:text-white transition-colors cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -241,6 +239,7 @@ export const NewRoute: React.FC = () => {
             <button
               type="button"
               onClick={() => scrollShelf(videosScrollRef, 'right')}
+              aria-label="Scroll music videos right"
               className="p-1.5 rounded-full bg-[#1a1a1a] hover:bg-[#252525] text-white/70 hover:text-white transition-colors cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
@@ -257,15 +256,17 @@ export const NewRoute: React.FC = () => {
             const isLoadingThis = currentTrack?.id === video.id && playbackStatus === 'loading';
 
             return (
-              <div
+              <button
+                type="button"
                 key={video.id}
                 onClick={() => handlePlayVideoAsTrack(video)}
-                className="w-64 sm:w-72 shrink-0 group p-3 rounded-2xl bg-[#141414] hover:bg-[#1a1a1a] border border-white/5 cursor-pointer transition-colors shadow-md select-none"
+                className="w-64 sm:w-72 shrink-0 group p-3 rounded-2xl bg-[#141414] hover:bg-[#1a1a1a] border border-white/5 cursor-pointer transition-colors shadow-md select-none text-left"
               >
                 <div className="relative aspect-video rounded-xl overflow-hidden mb-3 bg-[#1e1e1e]">
                   <img 
-                    src={video.artwork} 
+                    src={video.artwork || ARTWORK_PLACEHOLDER} 
                     alt={video.title} 
+                    referrerPolicy="no-referrer"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = ARTWORK_PLACEHOLDER;
                     }}
@@ -290,7 +291,7 @@ export const NewRoute: React.FC = () => {
                 <p className="text-[11px] text-[#a3a3a3] truncate mt-0.5">
                   {video.artist}
                 </p>
-              </div>
+              </button>
             );
           })}
         </div>

@@ -7,7 +7,7 @@ import { TrackRow } from '../components/TrackRow';
 import { getPlaylistDetails } from '../api/innertube';
 import { getImportedSoundCloudPlaylist, deleteSoundCloudPlaylist, removeTrackFromSoundCloudPlaylist, updateSoundCloudPlaylist } from '../api/soundcloud';
 import { MusicTrack, Playlist } from '../types';
-import { ARTWORK_PLACEHOLDER } from '../api/ytmParse';
+import { getPlaylistArtwork, makePlaylistCoverSvg } from '../api/ytmParse';
 
 export const PlaylistRoute: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -87,7 +87,7 @@ export const PlaylistRoute: React.FC = () => {
   const handleShare = async () => {
     if (!id) return;
     const url = `${window.location.origin}/music/playlist/${id}`;
-    const payload = { title: playlist?.title || 'Playlist', text: `Listen to ${playlist?.title || 'this playlist'} on Xainy Music`, url };
+    const payload = { title: playlist?.title || 'Playlist', text: `Listen to ${playlist?.title || 'this playlist'} on StreamHub Music`, url };
     try {
       if (navigator.share) {
         await navigator.share(payload);
@@ -236,10 +236,13 @@ export const PlaylistRoute: React.FC = () => {
             {/* Large 1:1 Artwork */}
             <div className="relative w-48 h-48 sm:w-56 sm:h-56 lg:w-60 lg:h-60 rounded-xl overflow-hidden shadow-[0_16px_36px_rgba(0,0,0,0.8)] border border-white/10 shrink-0 bg-[#121212]">
               <img 
-                src={playlist.artwork} 
+                src={getPlaylistArtwork(playlist.artwork, tracks, playlist.title)} 
                 alt={playlist.title} 
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = ARTWORK_PLACEHOLDER;
+                  const img = e.currentTarget;
+                  if (img.dataset.fallbackApplied) return;
+                  img.dataset.fallbackApplied = '1';
+                  img.src = makePlaylistCoverSvg(playlist.title);
                 }}
                 className="w-full h-full object-cover" 
               />

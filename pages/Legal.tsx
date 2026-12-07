@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Shield, Lock, FileText, AlertTriangle } from 'lucide-react';
 
 const CONTACT_EMAIL = 'contact@xainy.me';
@@ -124,7 +125,7 @@ export const Privacy: React.FC = () => (
     </p>
     <ul className="list-disc pl-5 space-y-2">
       <li><strong>Local storage:</strong> watchlist, viewing history, playback progress, settings, theme, and provider preferences — stored entirely in your browser and never transmitted to us.</li>
-      <li><strong>Companion extension data:</strong> if you install the Xainy Music extension, it reads your YouTube/Spotify session cookies <em>locally in your browser</em> to enable account features. Credentials are not sent to StreamHub servers.</li>
+      <li><strong>Companion extension data:</strong> if you install the StreamHub Music companion extension, it reads your YouTube/Spotify session cookies <em>locally in your browser</em> to enable account features. Credentials are not sent to StreamHub servers.</li>
       <li><strong>Listen Together rooms:</strong> if you join a sync room, room state (track, position, chat messages) is stored via our Supabase backend and visible to other participants in that room.</li>
       <li><strong>Server logs:</strong> like any website, our hosting provider (Vercel) processes standard request metadata (IP address, user agent, timestamps) for delivery, security, and abuse prevention.</li>
     </ul>
@@ -193,7 +194,7 @@ export const Terms: React.FC = () => (
     <p>
       Metadata, artwork, and listings are sourced from TMDB and similar providers and remain the property of
       their respective owners. If you believe content on StreamHub infringes your rights, see our{' '}
-      <a href="/dmca" className="text-[rgb(var(--primary-color))] hover:underline">DMCA Policy</a> for the
+      <Link to="/dmca" className="text-[rgb(var(--primary-color))] hover:underline">DMCA Policy</Link> for the
       takedown process. We terminate access for repeat infringers where applicable.
     </p>
 
