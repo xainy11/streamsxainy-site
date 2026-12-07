@@ -9,6 +9,9 @@ import { getTheme, getMode, setMode as setStorageMode, themeToRgb } from './serv
 import { Film, Loader2 } from 'lucide-react';
 import { TMDBResult } from './types';
 import { warmIdleRoutes } from './services/routePreloader';
+import { initCloudSync } from './services/cloudSync';
+import { useMusicPlayerStore } from './src/modules/music/store/useMusicPlayerStore';
+import { useListenTogetherStore } from './src/modules/music/store/useListenTogetherStore';
 
 // Retry lazy chunk loads once if a transient network/stale-chunk error occurs
 const lazyWithRetry = <T extends React.ComponentType<any>>(
@@ -42,6 +45,8 @@ const Privacy = lazyWithRetry(() => import('./pages/Legal').then(m => ({ default
 const Terms = lazyWithRetry(() => import('./pages/Legal').then(m => ({ default: m.Terms })));
 const NotFound = lazyWithRetry(() => import('./pages/NotFound').then(m => ({ default: m.NotFound })));
 const AppHome = lazyWithRetry(() => import('./pages/AppHome').then(m => ({ default: m.AppHome })));
+const GlobalMusicRuntime = lazyWithRetry(() => import('./src/modules/music/components/GlobalMusicRuntime'));
+const SiteMusicPlayerBar = lazyWithRetry(() => import('./components/SiteMusicPlayerBar'));
 
 const PageLoadingFallback = () => (
   <div className="min-h-[70vh] w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-fade-in">
@@ -89,6 +94,25 @@ const App: React.FC = () => {
   
   const location = useLocation();
   const navigate = useNavigate();
+
+  const hasCurrentTrack = useMusicPlayerStore((s) => Boolean(s.currentTrack));
+  const musicActiveNow = useMusicPlayerStore(
+    (s) => s.playbackStatus === 'playing' || s.playbackStatus === 'loading' || s.trackPlayNonce > 0
+  );
+  const partyActive = useListenTogetherStore((s) => Boolean(s.activeCode));
+  const [hasActivatedMusic, setHasActivatedMusic] = useState(
+    () => typeof window !== 'undefined' && window.location.pathname.startsWith('/music')
+  );
+
+  useEffect(() => {
+    if (location.pathname.startsWith('/music') || musicActiveNow || partyActive) {
+      setHasActivatedMusic(true);
+    }
+  }, [location.pathname, musicActiveNow, partyActive]);
+
+  useEffect(() => {
+    initCloudSync();
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', mode);
@@ -200,6 +224,16 @@ const App: React.FC = () => {
       </main>
 
       {!hideSiteChrome && <Footer />}
+      {!hideSiteChrome && hasCurrentTrack && (
+        <Suspense fallback={null}>
+          <SiteMusicPlayerBar />
+        </Suspense>
+      )}
+      {hasActivatedMusic && (
+        <Suspense fallback={null}>
+          <GlobalMusicRuntime />
+        </Suspense>
+      )}
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
     </div>
   );

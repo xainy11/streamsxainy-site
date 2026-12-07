@@ -18,6 +18,7 @@ import { fetchSubtitles, cueIndexAt, SUBTITLE_LANGUAGES, SubtitleTrack } from '.
 import { fetchScraperStreams, ScraperEmbed } from '../services/scraperStreams';
 import { MediaType, TMDBResult, Stream } from '../types';
 import { TMDB_POSTER_BASE, TMDB_IMAGE_BASE, TMDB_PROFILE_BASE, TMDB_BACKDROP_W1280 } from '../constants';
+import { pauseMusicForVideo } from '../services/musicAutoPause';
 
 const getThemeHex = () => {
   const colors: Record<string, string> = {
@@ -80,6 +81,10 @@ export const VidyPlayer: React.FC = () => {
       window.removeEventListener('storage', syncAddons);
     };
   }, []);
+
+  useEffect(() => {
+    pauseMusicForVideo();
+  }, [mediaTypeParam, idParam, seasonParam, episodeParam]);
 
   const availableProviders = useMemo(() => {
     void addonVersion;

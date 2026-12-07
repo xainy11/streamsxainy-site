@@ -1,6 +1,6 @@
 import React from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Play, Shuffle, Heart, Music2, Share2, Sparkles, ArrowLeft, Disc, Loader2, Check, Cloud, Trash2, Search, Pencil, Download, Link2, GripVertical, X } from 'lucide-react';
+import { Play, Shuffle, Heart, Music2, Share2, Sparkles, ArrowLeft, Disc, Loader2, Check, Cloud, Trash2, Search, Pencil, Download, Link2, GripVertical, X, ArrowDownCircle, CheckCircle2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { TrackRow } from '../components/TrackRow';
@@ -8,6 +8,7 @@ import { getPlaylistDetails } from '../api/innertube';
 import { getImportedSoundCloudPlaylist, deleteSoundCloudPlaylist, removeTrackFromSoundCloudPlaylist, updateSoundCloudPlaylist } from '../api/soundcloud';
 import { MusicTrack, Playlist } from '../types';
 import { getPlaylistArtwork, makePlaylistCoverSvg } from '../api/ytmParse';
+import { useOfflineCacheStore, cachePlaylistOffline } from '../api/offlineCache';
 
 export const PlaylistRoute: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -42,6 +43,35 @@ export const PlaylistRoute: React.FC = () => {
   const [shareFlash, setShareFlash] = React.useState(false);
   const [dragIdx, setDragIdx] = React.useState<number | null>(null);
   const [dropIdx, setDropIdx] = React.useState<number | null>(null);
+  const cachedIds = useOfflineCacheStore(state => state.cachedIds);
+  const [batchDownload, setBatchDownload] = React.useState<{ done: number; total: number; failed: number } | null>(null);
+  const [batchSummary, setBatchSummary] = React.useState<string | null>(null);
+
+  const downloadableCount = React.useMemo(
+    () => tracks.filter(t => !t.isLive).length,
+    [tracks]
+  );
+  const cachedCount = React.useMemo(
+    () => tracks.filter(t => !t.isLive && Boolean(cachedIds[t.id])).length,
+    [tracks, cachedIds]
+  );
+  const allSavedOffline = downloadableCount > 0 && cachedCount >= downloadableCount;
+
+  const handleSaveAllOffline = async () => {
+    if (batchDownload || downloadableCount === 0) return;
+    setBatchSummary(null);
+    setBatchDownload({ done: 0, total: downloadableCount, failed: 0 });
+    const res = await cachePlaylistOffline(tracks, (done, total, failed) => {
+      setBatchDownload({ done, total, failed });
+    });
+    setBatchDownload(null);
+    if (res.failed > 0) {
+      setBatchSummary(`Saved ${res.cached + res.skipped}/${downloadableCount} offline (${res.failed} skipped/unavailable).`);
+    } else {
+      setBatchSummary(`All ${res.cached + res.skipped} tracks ready for offline playback.`);
+    }
+    window.setTimeout(() => setBatchSummary(null), 4000);
+  };
 
   const filteredTracks = React.useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -355,7 +385,42 @@ export const PlaylistRoute: React.FC = () => {
                 >
                   <Download className="w-4 h-4" />
                 </button>
+
+                {/* Save All Offline */}
+                <button
+                  type="button"
+                  onClick={() => void handleSaveAllOffline()}
+                  disabled={tracks.length === 0 || Boolean(batchDownload)}
+                  className={`px-3.5 h-10 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-all hover:scale-105 active:scale-95 cursor-pointer shadow-lg disabled:opacity-60 ${
+                    allSavedOffline
+                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                      : 'bg-white/10 hover:bg-white/20 text-white/85 border-white/10'
+                  }`}
+                  title={allSavedOffline ? 'All tracks saved offline' : 'Download all tracks for offline listening'}
+                >
+                  {batchDownload ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+                      <span className="tabular-nums">
+                        {batchDownload.done}/{batchDownload.total}
+                      </span>
+                    </>
+                  ) : allSavedOffline ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="hidden md:inline">Saved Offline</span>
+                    </>
+                  ) : (
+                    <>
+                      <ArrowDownCircle className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="hidden md:inline">Save Offline</span>
+                    </>
+                  )}
+                </button>
               </div>
+              {batchSummary && (
+                <p className="text-xs text-emerald-300 mt-1">{batchSummary}</p>
+              )}
             </div>
           </div>
 

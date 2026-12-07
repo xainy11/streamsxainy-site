@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { MusicTrack, LyricsData } from '../types';
 import { artworkOr } from '../api/ytmParse';
+import type { SteeredClock } from '../player/SteeredClock';
 
 /** Repair tracks persisted before artwork fallbacks existed (empty artwork strings). */
 const fixTrackArt = (t: MusicTrack): MusicTrack =>
@@ -19,6 +20,27 @@ const STORAGE_QUALITY = 'bitchord_music_quality';
 const STORAGE_RATE = 'bitchord_music_playback_rate';
 const STORAGE_CROSSFADE = 'bitchord_music_crossfade';
 const STORAGE_DISCORD_RPC = 'xainy_music_discord_rpc';
+
+const emitMusicSyncDirty = (reason: string) => {
+  try {
+    window.dispatchEvent(new CustomEvent('bitchord:sync-dirty', { detail: { reason } }));
+  } catch {}
+};
+
+export interface MusicEngineControls {
+  seek: (seconds: number) => void;
+  unlockAudio: () => void;
+  unlockForAutoplay: () => void;
+  getSteeredClock: () => SteeredClock | null;
+}
+
+let registeredEngineControls: MusicEngineControls | null = null;
+
+export const registerMusicEngineControls = (controls: MusicEngineControls | null) => {
+  registeredEngineControls = controls;
+};
+
+export const getMusicEngineControls = (): MusicEngineControls | null => registeredEngineControls;
 
 interface StoredSession { currentTrack: MusicTrack | null; queue: MusicTrack[]; queueIndex: number; }
 
@@ -303,6 +325,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
       recentlyPlayed: updatedRecent,
       trackPlayNonce: Date.now(),
     });
+    emitMusicSyncDirty('recent');
   },
 
   playTrack: (track, newQueue) => {
@@ -376,7 +399,9 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
   },
 
   seek: (seconds) => {
-    set({ currentTime: Math.max(0, seconds) });
+    const clamped = Math.max(0, seconds);
+    registeredEngineControls?.seek(clamped);
+    set({ currentTime: clamped });
   },
 
   setVolume: (vol) => {
@@ -386,6 +411,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
     } catch {}
     set({ volume: clamped, isMuted: clamped === 0 });
     saveMuted(clamped === 0);
+    emitMusicSyncDirty('volume');
   },
 
   toggleMute: () => {
@@ -402,6 +428,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
       localStorage.setItem(STORAGE_RATE, String(clamped));
     } catch {}
     set({ playbackRate: clamped });
+    emitMusicSyncDirty('playbackRate');
   },
 
   toggleShuffle: () => {
@@ -455,6 +482,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
       } catch {}
       return { likedTrackIds: updated };
     });
+    emitMusicSyncDirty('likes');
   },
 
   isLiked: (trackId) => {
@@ -500,11 +528,13 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
   setAutoplayRadio: (on) => {
     try { localStorage.setItem(STORAGE_AUTOPLAY, on ? '1' : '0'); } catch {}
     set({ autoplayRadio: on });
+    emitMusicSyncDirty('autoplayRadio');
   },
 
   setCrossfade: (on) => {
     try { localStorage.setItem(STORAGE_CROSSFADE, on ? '1' : '0'); } catch {}
     set({ crossfade: on });
+    emitMusicSyncDirty('crossfade');
   },
 
   setSleepTimer: (mode, minutes) => {
@@ -545,6 +575,54 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
   setAudioQuality: (quality) => {
     try { localStorage.setItem(STORAGE_QUALITY, quality); } catch {}
     set({ audioQuality: quality });
+    emitMusicSyncDirty('audioQuality');
   },
   setActiveStreamInfo: (info) => set({ activeStreamInfo: info }),
 }));
+
+export const replaceMusicSyncData = (data: {
+  likedTrackIds?: string[];
+  recentlyPlayed?: MusicTrack[];
+  audioQuality?: 'auto' | 'high' | 'lossless';
+  autoplayRadio?: boolean;
+  crossfade?: boolean;
+  playbackRate?: number;
+  volume?: number;
+}) => {
+  const patch: Partial<MusicPlayerState> = {};
+  if (Array.isArray(data.likedTrackIds)) {
+    const clean = data.likedTrackIds.slice(0, 500);
+    try { localStorage.setItem(STORAGE_LIKES, JSON.stringify(clean)); } catch {}
+    patch.likedTrackIds = clean;
+  }
+  if (Array.isArray(data.recentlyPlayed)) {
+    const clean = data.recentlyPlayed.slice(0, 40).map(fixTrackArt);
+    try { localStorage.setItem(STORAGE_RECENT, JSON.stringify(clean)); } catch {}
+    patch.recentlyPlayed = clean;
+  }
+  if (data.audioQuality === 'auto' || data.audioQuality === 'high' || data.audioQuality === 'lossless') {
+    try { localStorage.setItem(STORAGE_QUALITY, data.audioQuality); } catch {}
+    patch.audioQuality = data.audioQuality;
+  }
+  if (typeof data.autoplayRadio === 'boolean') {
+    try { localStorage.setItem(STORAGE_AUTOPLAY, data.autoplayRadio ? '1' : '0'); } catch {}
+    patch.autoplayRadio = data.autoplayRadio;
+  }
+  if (typeof data.crossfade === 'boolean') {
+    try { localStorage.setItem(STORAGE_CROSSFADE, data.crossfade ? '1' : '0'); } catch {}
+    patch.crossfade = data.crossfade;
+  }
+  if (typeof data.playbackRate === 'number' && Number.isFinite(data.playbackRate)) {
+    const clamped = Math.min(2, Math.max(0.25, data.playbackRate));
+    try { localStorage.setItem(STORAGE_RATE, String(clamped)); } catch {}
+    patch.playbackRate = clamped;
+  }
+  if (typeof data.volume === 'number' && Number.isFinite(data.volume)) {
+    const clamped = Math.min(1, Math.max(0, data.volume));
+    try { localStorage.setItem(STORAGE_VOLUME, String(clamped)); } catch {}
+    patch.volume = clamped;
+  }
+  if (Object.keys(patch).length > 0) {
+    useMusicPlayerStore.setState(patch);
+  }
+};

@@ -8,6 +8,7 @@ import { getStreams, getEpisodeStreams } from '../services/addonService';
 import { isInWatchlist, addToWatchlist, removeFromWatchlist, addToHistory, saveProgress, getProgressForId, getDefaultServer } from '../services/storage';
 import { TMDB_IMAGE_BASE, TMDB_POSTER_BASE, TMDB_IMAGE_ORIGINAL, TMDB_BACKDROP_W1280, TMDB_BACKDROP_W780 } from '../constants';
 import { getAvailableProviders, isProviderAvailable, getHealthBook, healthDotClass } from '../services/streamProviders';
+import { pauseMusicForVideo } from '../services/musicAutoPause';
 import { StreamList } from '../components/StreamList';
 import { DirectVideoPlayer, isDirectPlayableStream } from '../components/DirectVideoPlayer';
 import { MediaCard } from '../components/MediaCard';
@@ -420,10 +421,14 @@ export const Details: React.FC = () => {
       season: type === MediaType.TV ? targetSeason : undefined,
       episode: type === MediaType.TV ? targetEpisode : undefined,
     });
+    pauseMusicForVideo();
     navigate(`${playerPath}${query}`);
   };
 
   const activateSection = (section: 'none' | 'player') => {
+    if (section === 'player') {
+      pauseMusicForVideo();
+    }
     if (section === 'player' && detail) {
       saveProgress({
         id: detail.id,
@@ -1292,6 +1297,7 @@ export const Details: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
+                      pauseMusicForVideo();
                       setSelectedTrailer(primaryTrailer);
                       setShowTrailerModal(true);
                     }}
@@ -2262,6 +2268,7 @@ export const Details: React.FC = () => {
                     type="button"
                     key={video.id}
                     onClick={() => {
+                      pauseMusicForVideo();
                       setSelectedTrailer(video);
                       setShowTrailerModal(true);
                     }}

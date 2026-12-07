@@ -14,6 +14,7 @@ import {
   removeFavoriteSportsMatch,
   getFavoriteSportsMatches
 } from '../services/storage';
+import { pauseMusicForVideo } from '../services/musicAutoPause';
 import { REGIONS, RegionOption } from '../constants/regions';
 import {
   getSyncedNow,
@@ -195,6 +196,10 @@ export const SportsPlayer: React.FC = () => {
       loadSource({ source: 'streamfree', id: match.id || match.title });
     }
   }, [match, navigate, isLoadingAllMatches, paramId, allMatches.length]);
+
+  useEffect(() => {
+    if (activeStream) pauseMusicForVideo();
+  }, [activeStream]);
 
   const loadSource = async (source: SportsMatchSource) => {
     const key = `${source.source}-${source.id}`;

@@ -11,6 +11,7 @@ import { getRecentChannels, addRecentChannel, isFavoriteChannel, toggleFavoriteC
 import { initializeIPTVOrgData, getCountryInfo, enrichChannelMetadata, fetchIPTVOrgChannels } from '../services/iptv';
 import type { IPTVOrgChannel } from '../services/iptv';
 import { Skeleton } from '../components/Skeleton';
+import { pauseMusicForVideo } from '../services/musicAutoPause';
 
 const parseCategoryTags = (raw?: string, existing?: string[]): string[] => {
   const seen = new Map<string, string>();
@@ -298,6 +299,7 @@ export const LiveTV: React.FC = () => {
     const video = videoRef.current;
     if (!video || !activeChannel) return;
 
+    pauseMusicForVideo();
     setStreamError(null);
     addRecentChannel(activeChannel);
     setRecentChannels(getRecentChannels());
@@ -470,6 +472,7 @@ export const LiveTV: React.FC = () => {
                   className="w-full h-full"
                   autoPlay
                   playsInline
+                  onPlay={() => pauseMusicForVideo()}
                   onError={() => setStreamError('Stream playback encountered an error. Try another channel or retry.')}
                 />
 

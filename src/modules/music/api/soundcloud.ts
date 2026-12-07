@@ -259,6 +259,44 @@ function savePlaylists(playlists: Playlist[]): boolean {
   return true;
 }
 
+function compactScTrack(t: MusicTrack, playlistId?: string): MusicTrack {
+  return {
+    id: t.id,
+    title: t.title,
+    artist: t.artist,
+    album: t.album || 'SoundCloud',
+    artwork: t.artwork || '',
+    duration: Number.isFinite(t.duration) ? t.duration : 0,
+    ...(t.youtubeId ? { youtubeId: t.youtubeId } : {}),
+    ...(t.soundcloudUrl ? { soundcloudUrl: t.soundcloudUrl } : {}),
+    ...(t.soundcloudArtistId ? { soundcloudArtistId: t.soundcloudArtistId } : {}),
+    ...(t.soundcloudArtistUrl ? { soundcloudArtistUrl: t.soundcloudArtistUrl } : {}),
+    ...(playlistId || t.soundcloudPlaylistId ? { soundcloudPlaylistId: playlistId || t.soundcloudPlaylistId } : {}),
+    ...(t.source ? { source: t.source } : {}),
+  };
+}
+
+/** Bulk-replace SoundCloud playlists from Cloud Sync without stripping existing local tracks. */
+export async function replaceSoundCloudPlaylists(playlists: Playlist[]): Promise<void> {
+  await ensureSoundCloudStorageLoaded();
+  const normalized = playlists.slice(0, 30).map((pl) => ({
+    id: pl.id,
+    title: pl.title || 'SoundCloud Playlist',
+    subtitle: pl.subtitle || `${Array.isArray(pl.tracks) ? pl.tracks.length : 0} Songs · SoundCloud`,
+    ...(pl.curator ? { curator: pl.curator } : {}),
+    artwork: pl.artwork || pl.tracks?.[0]?.artwork || '',
+    trackCount: Array.isArray(pl.tracks) ? pl.tracks.length : (pl.trackCount || 0),
+    tracks: Array.isArray(pl.tracks) ? pl.tracks.slice(0, 200).map((t) => compactScTrack(t, pl.id)) : [],
+    ...(typeof pl.addedAt === 'number' ? { addedAt: pl.addedAt } : {}),
+    ...(typeof pl.description === 'string' && pl.description ? { description: pl.description.slice(0, 400) } : {}),
+  }));
+  const allTracks = normalized.flatMap((pl) => pl.tracks);
+  memPlaylists = normalized;
+  memTracks = mergeTracks(getImportedSoundCloudTracks(), allTracks);
+  persist();
+  notifyLibraryUpdated();
+}
+
 function mergeTracks(existing: MusicTrack[], incoming: MusicTrack[]): MusicTrack[] {
   const map = new Map<string, MusicTrack>();
   [...existing, ...incoming].forEach(t => map.set(t.id, t));

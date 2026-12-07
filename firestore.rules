@@ -1,0 +1,191 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // DEFAULT DENY
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // HELPER FUNCTIONS
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isAuthenticated() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 3 && email.size() <= 320 && email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidEmail(data.email)
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncPrefs(data, userId) {
+      return data.keys().hasAll(['ownerId', 'theme', 'mode', 'audioQuality', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'theme', 'mode', 'defaultServer', 'autoplayNext',
+          'audioQuality', 'autoplayRadio', 'crossfade', 'playbackRate',
+          'volume', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.theme is string && data.theme.size() >= 1 && data.theme.size() <= 32
+        && data.mode in ['dark', 'light']
+        && (!('defaultServer' in data) || (data.defaultServer is string && data.defaultServer.size() <= 64))
+        && (!('autoplayNext' in data) || data.autoplayNext is bool)
+        && data.audioQuality in ['auto', 'high', 'lossless']
+        && (!('autoplayRadio' in data) || data.autoplayRadio is bool)
+        && (!('crossfade' in data) || data.crossfade is bool)
+        && (!('playbackRate' in data) || (data.playbackRate is number && data.playbackRate >= 0.25 && data.playbackRate <= 2))
+        && (!('volume' in data) || (data.volume is number && data.volume >= 0 && data.volume <= 1))
+        && (!('clientUpdatedAt' in data) || data.clientUpdatedAt is number)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncCinema(data, userId) {
+      return data.keys().hasAll(['ownerId', 'watchlist', 'progress', 'history', 'tvFavorites', 'sportsFavorites', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'watchlist', 'progress', 'history', 'tvFavorites',
+          'sportsFavorites', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.watchlist is list && data.watchlist.size() <= 150
+        && data.progress is list && data.progress.size() <= 50
+        && data.history is list && data.history.size() <= 40
+        && data.tvFavorites is list && data.tvFavorites.size() <= 100
+        && data.sportsFavorites is list && data.sportsFavorites.size() <= 100
+        && (!('clientUpdatedAt' in data) || data.clientUpdatedAt is number)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncMusic(data, userId) {
+      return data.keys().hasAll(['ownerId', 'likedTrackIds', 'recentlyPlayed', 'soundcloudPlaylists', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'likedTrackIds', 'recentlyPlayed', 'soundcloudPlaylists',
+          'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.likedTrackIds is list && data.likedTrackIds.size() <= 500
+        && data.recentlyPlayed is list && data.recentlyPlayed.size() <= 40
+        && data.soundcloudPlaylists is list && data.soundcloudPlaylists.size() <= 30
+        && (!('clientUpdatedAt' in data) || data.clientUpdatedAt is number)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // USER PROFILE & PRIVATE SYNC STATE
+    // ===============================================================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId) && isVerifiedUser();
+
+      match /sync/prefs {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && isOwner(userId)
+          && isVerifiedUser()
+          && isValidSyncPrefs(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isOwner(userId)
+          && isVerifiedUser()
+          && isValidSyncPrefs(request.resource.data, userId)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'theme', 'mode', 'defaultServer', 'autoplayNext', 'audioQuality',
+            'autoplayRadio', 'crossfade', 'playbackRate', 'volume', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isOwner(userId) && isVerifiedUser();
+      }
+
+      match /sync/cinema {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && isOwner(userId)
+          && isVerifiedUser()
+          && isValidSyncCinema(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isOwner(userId)
+          && isVerifiedUser()
+          && isValidSyncCinema(request.resource.data, userId)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'watchlist', 'progress', 'history', 'tvFavorites', 'sportsFavorites', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isOwner(userId) && isVerifiedUser();
+      }
+
+      match /sync/music {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && isOwner(userId)
+          && isVerifiedUser()
+          && isValidSyncMusic(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isOwner(userId)
+          && isVerifiedUser()
+          && isValidSyncMusic(request.resource.data, userId)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'likedTrackIds', 'recentlyPlayed', 'soundcloudPlaylists', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isOwner(userId) && isVerifiedUser();
+      }
+    }
+  }
+}

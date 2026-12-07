@@ -3,12 +3,14 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   Search, Home, LayoutGrid, Clock, Mic2, Disc, Music2, Heart,
   UserCheck, History, Settings, ExternalLink, ChevronsUpDown,
-  Film, Users, Radio, LogOut, Check, Music, Terminal, ListMusic, LayoutList, Puzzle
+  Film, Users, Radio, LogOut, Check, Music, Terminal, ListMusic, LayoutList, Puzzle,
+  Cloud, ArrowDownCircle
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { extensionBridge } from '../extension/bridge';
 import { useListenTogetherStore } from '../store/useListenTogetherStore';
+import { useCloudSyncStore, signInWithCloudGoogle } from '../../../../services/cloudSync';
 
 import { useSessionStore } from '../store/useSessionStore';
 import { resetInnertube } from '../api/innertube';
@@ -39,6 +41,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const partyCode = useListenTogetherStore(state => state.activeCode);
   const partyMembers = useListenTogetherStore(state => state.members);
   const unreadChatCount = useListenTogetherStore(state => state.unreadChatCount);
+  const cloudUser = useCloudSyncStore(state => state.user);
+  const cloudSyncing = useCloudSyncStore(state => state.isSyncing);
+  const cloudSigningIn = useCloudSyncStore(state => state.isSigningIn);
   
   // Connect to unified session store for alt channels & YouTube identity
   const channels = useSessionStore(state => state.channels);
@@ -164,6 +169,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const libraryLinks = [
     { path: '/music/library/liked', label: 'Liked Songs', icon: Heart },
     { path: '/music/library/recent', label: 'Recently Played', icon: Clock },
+    { path: '/music/library/offline', label: 'Offline Downloads', icon: ArrowDownCircle },
     { path: '/music/library/artists', label: 'Artists', icon: Mic2 },
     { path: '/music/library/albums', label: 'Albums', icon: Disc },
     { path: '/music/library/songs', label: 'Songs', icon: Music2 },
@@ -541,13 +547,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </a>
         )}
 
-        {/* Settings & Debug */}
-        <div className="flex items-center justify-end px-2 pt-1">
-          <div className="flex items-center gap-1">
+        {/* Cloud Profile Sync + Debug */}
+        <div className="flex items-center justify-between gap-2 px-1 pt-1">
+          {cloudUser ? (
+            <Link
+              to="/music/settings"
+              onClick={onCloseMobile}
+              className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/20 text-[11px] font-medium text-emerald-300 transition-colors"
+              title={`Cloud Synced as ${cloudUser.email || cloudUser.displayName || 'User'}`}
+            >
+              <Cloud className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{cloudSyncing ? 'Syncing…' : 'Cloud Synced'}</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void signInWithCloudGoogle()}
+              disabled={cloudSigningIn}
+              className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#161616] hover:bg-[#1e1e1e] border border-white/5 text-[11px] font-medium text-[#a3a3a3] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+              title="Sign in with Google to sync Desktop & Phone"
+            >
+              <Cloud className="w-3.5 h-3.5 shrink-0 text-sky-400" />
+              <span className="truncate">{cloudSigningIn ? 'Connecting…' : 'Cloud Sync'}</span>
+            </button>
+          )}
+          <div className="flex items-center gap-1 shrink-0">
             <Link 
               to="/music/debug"
               onClick={onCloseMobile}
-              className="p-1 rounded-lg text-[#777777] hover:text-white transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-[#777777] hover:text-white transition-colors cursor-pointer"
               title="Extension Debug Inspector"
             >
               <Terminal className="w-3.5 h-3.5" />

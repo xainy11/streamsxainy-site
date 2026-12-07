@@ -292,6 +292,7 @@ export const toggleFavoriteChannel = (channel: IPTVChannel) => {
         updated = [channel, ...list];
     }
     safeSetItem(TV_FAVORITES_KEY, JSON.stringify(updated));
+    emitStorageChange(TV_FAVORITES_KEY);
     return !exists; // Returns true if added, false if removed
 };
 
@@ -318,6 +319,7 @@ export const addFavoriteSportsMatch = (id: string) => {
     if (!list.includes(id)) {
         const updated = [id, ...list];
         safeSetItem(SPORTS_FAVORITES_KEY, JSON.stringify(updated));
+        emitStorageChange(SPORTS_FAVORITES_KEY);
     }
 };
 
@@ -325,11 +327,42 @@ export const removeFavoriteSportsMatch = (id: string) => {
     const list = getFavoriteSportsMatches();
     const updated = list.filter(i => i !== id);
     safeSetItem(SPORTS_FAVORITES_KEY, JSON.stringify(updated));
+    emitStorageChange(SPORTS_FAVORITES_KEY);
 };
 
 export const isFavoriteSportsMatch = (id: string): boolean => {
     const list = getFavoriteSportsMatches();
     return list.includes(id);
+};
+
+// --- Bulk Sync Helpers (used by Cloud Sync) ---
+export const replaceCinemaSyncData = (data: {
+  watchlist?: TMDBResult[];
+  history?: TMDBResult[];
+  progress?: ContinueWatchingItem[];
+  tvFavorites?: IPTVChannel[];
+  sportsFavorites?: string[];
+}) => {
+  if (Array.isArray(data.watchlist)) {
+    safeSetItem(WATCHLIST_KEY, JSON.stringify(data.watchlist.slice(0, 150).map(compactMediaItem)));
+    emitStorageChange(WATCHLIST_KEY);
+  }
+  if (Array.isArray(data.history)) {
+    safeSetItem(HISTORY_KEY, JSON.stringify(data.history.slice(0, 20).map(compactMediaItem)));
+    emitStorageChange(HISTORY_KEY);
+  }
+  if (Array.isArray(data.progress)) {
+    safeSetItem(PROGRESS_KEY, JSON.stringify(data.progress.slice(0, 25)));
+    emitStorageChange(PROGRESS_KEY);
+  }
+  if (Array.isArray(data.tvFavorites)) {
+    safeSetItem(TV_FAVORITES_KEY, JSON.stringify(data.tvFavorites.slice(0, 100)));
+    emitStorageChange(TV_FAVORITES_KEY);
+  }
+  if (Array.isArray(data.sportsFavorites)) {
+    safeSetItem(SPORTS_FAVORITES_KEY, JSON.stringify(data.sportsFavorites.slice(0, 100)));
+    emitStorageChange(SPORTS_FAVORITES_KEY);
+  }
 };
 
 // --- Sports Match Reminders (Kickoff notifications) ---
@@ -396,7 +429,11 @@ export const getTheme = (): string => {
     return 'purple';
   }
 };
-export const setTheme = (color: string) => safeSetItem(THEME_KEY, color);
+export const setTheme = (color: string) => {
+  const ok = safeSetItem(THEME_KEY, color);
+  emitStorageChange(THEME_KEY);
+  return ok;
+};
 
 /** Preset id or "#rrggbb" custom hex → "r, g, b" string for rgb(var(--primary-color)) */
 export const THEME_RGB: Record<string, string> = {
@@ -423,7 +460,11 @@ export const getMode = (): 'dark' | 'light' => {
     return 'dark';
   }
 };
-export const setMode = (mode: 'dark' | 'light') => safeSetItem(MODE_KEY, mode);
+export const setMode = (mode: 'dark' | 'light') => {
+  const ok = safeSetItem(MODE_KEY, mode);
+  emitStorageChange(MODE_KEY);
+  return ok;
+};
 
 const DEFAULT_SERVER_KEY = 'streamhub_default_server';
 const AUTOPLAY_NEXT_KEY = 'streamhub_autoplay_next';
@@ -435,7 +476,11 @@ export const getDefaultServer = (): string => {
     return 'ishowstream';
   }
 };
-export const setDefaultServer = (server: string) => safeSetItem(DEFAULT_SERVER_KEY, server);
+export const setDefaultServer = (server: string) => {
+  const ok = safeSetItem(DEFAULT_SERVER_KEY, server);
+  emitStorageChange(DEFAULT_SERVER_KEY);
+  return ok;
+};
 
 export const getAutoplayNext = (): boolean => {
   try {
@@ -444,7 +489,11 @@ export const getAutoplayNext = (): boolean => {
     return true;
   }
 };
-export const setAutoplayNext = (val: boolean) => safeSetItem(AUTOPLAY_NEXT_KEY, val ? 'true' : 'false');
+export const setAutoplayNext = (val: boolean) => {
+  const ok = safeSetItem(AUTOPLAY_NEXT_KEY, val ? 'true' : 'false');
+  emitStorageChange(AUTOPLAY_NEXT_KEY);
+  return ok;
+};
 
 export const clearAllWatchData = () => {
   try {

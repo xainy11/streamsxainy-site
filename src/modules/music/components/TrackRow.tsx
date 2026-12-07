@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Play, Pause, Heart, MoreHorizontal, Plus, Disc, Loader2, ListPlus, Moon, Link2, User, Disc3, MinusCircle } from 'lucide-react';
+import { Play, Pause, Heart, MoreHorizontal, Plus, Disc, Loader2, ListPlus, Moon, Link2, User, Disc3, MinusCircle, ArrowDownCircle, CheckCircle2, Trash2 } from 'lucide-react';
 import { MusicTrack } from '../types';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { prefetchStreamUrl } from '../api/innertube';
 import { prefetchSoundCloudStream } from '../api/soundcloud';
+import { useOfflineCacheStore, cacheTrackOffline, removeOfflineTrack } from '../api/offlineCache';
 
 interface TrackRowProps {
   track: MusicTrack;
@@ -35,6 +36,9 @@ export const TrackRow: React.FC<TrackRowProps> = ({
   const setSleepTimer = useMusicPlayerStore(state => state.setSleepTimer);
 
   const [showMenu, setShowMenu] = useState(false);
+  const isOfflineSaved = useOfflineCacheStore(state => Boolean(state.cachedIds[track.id]));
+  const isOfflineDownloading = useOfflineCacheStore(state => Boolean(state.downloadingIds[track.id]));
+  const offlineError = useOfflineCacheStore(state => state.errorById[track.id]);
 
   const isCurrent = currentTrack?.id === track.id;
   const isPlaying = isCurrent && playbackStatus === 'playing';
@@ -134,6 +138,11 @@ export const TrackRow: React.FC<TrackRowProps> = ({
               LIVE
             </span>
           )}
+          {isOfflineDownloading ? (
+            <Loader2 className="w-3.5 h-3.5 text-emerald-400 animate-spin shrink-0" aria-label="Downloading offline" />
+          ) : isOfflineSaved ? (
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-label="Available offline" />
+          ) : null}
           {/* Duration on mobile (the actions cell is hidden below sm) */}
           <span className="sm:hidden ml-auto text-[11px] text-[#98989d] font-mono shrink-0">
             {track.isLive ? 'LIVE' : formatTime(track.duration)}
@@ -283,6 +292,37 @@ export const TrackRow: React.FC<TrackRowProps> = ({
                 >
                   <MinusCircle className="w-3.5 h-3.5" />
                   <span>Remove from Playlist</span>
+                </button>
+              )}
+              {!track.isLive && (
+                <button
+                  type="button"
+                  disabled={isOfflineDownloading}
+                  onClick={() => {
+                    if (isOfflineSaved) {
+                      void removeOfflineTrack(track.id);
+                    } else {
+                      void cacheTrackOffline(track).catch(() => {});
+                    }
+                    setShowMenu(false);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-white/10 flex items-center gap-2 text-white/80 hover:text-white cursor-pointer disabled:opacity-50"
+                  title={offlineError || (isOfflineSaved ? 'Remove offline copy' : 'Download track for offline playback')}
+                >
+                  {isOfflineDownloading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+                  ) : isOfflineSaved ? (
+                    <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+                  ) : (
+                    <ArrowDownCircle className="w-3.5 h-3.5 text-emerald-400" />
+                  )}
+                  <span>
+                    {isOfflineDownloading
+                      ? 'Saving Offline…'
+                      : isOfflineSaved
+                        ? 'Remove Offline'
+                        : 'Save Offline'}
+                  </span>
                 </button>
               )}
               <button
