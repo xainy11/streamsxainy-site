@@ -41,8 +41,36 @@ export const getNowPlayingMovies = async (): Promise<TMDBResult[]> => {
 
 export const getUpcomingMovies = async (): Promise<TMDBResult[]> => {
   try {
-    const data = await fetchTMDB('/movie/upcoming');
-    return data.results.map((m: any) => ({ ...m, media_type: MediaType.MOVIE }));
+    const today = new Date();
+    const todayISO = today.toISOString().split('T')[0];
+    const tomorrow = new Date(today.getTime() + 86400000);
+    const tomorrowISO = tomorrow.toISOString().split('T')[0];
+
+    let results: any[] = [];
+    try {
+      const discover = await fetchTMDB('/discover/movie', {
+        'primary_release_date.gte': tomorrowISO,
+        sort_by: 'popularity.desc',
+        region: 'US',
+        include_adult: 'false',
+        include_video: 'false',
+        page: '1',
+      });
+      if (Array.isArray(discover?.results)) {
+        results = discover.results;
+      }
+    } catch {
+      // fallback below
+    }
+
+    if (results.length === 0) {
+      const data = await fetchTMDB('/movie/upcoming', { region: 'US' });
+      results = Array.isArray(data?.results) ? data.results : [];
+    }
+
+    return results
+      .filter((m: any) => typeof m?.release_date === 'string' && m.release_date > todayISO)
+      .map((m: any) => ({ ...m, media_type: MediaType.MOVIE }));
   } catch (e) {
     return [];
   }

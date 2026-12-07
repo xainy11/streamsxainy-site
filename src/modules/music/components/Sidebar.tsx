@@ -90,18 +90,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
     staleTime: 1000 * 60 * 5,
   });
 
-  // Click outside to dismiss popover
+  // Click outside or Escape to dismiss popover
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
         setShowAccountPopover(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowAccountPopover(false);
+      }
+    };
     if (showAccountPopover) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [showAccountPopover]);
 
@@ -180,19 +187,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Top Section */}
       <div className="p-4 space-y-4 overflow-y-auto no-scrollbar">
         
-        {/* Xainy Music Brand Header with 3-curve wavy equalizer icon */}
-        <div className="flex items-center justify-between px-1 pt-1 pb-1">
+        {/* StreamHub Music Brand Header */}
+        <div className="flex items-center justify-between px-1 pt-1 pb-1 gap-2">
           <Link 
             to="/music" 
-            className="flex items-center gap-2.5 group cursor-pointer"
+            className="flex items-center gap-2 group cursor-pointer min-w-0"
             onClick={onCloseMobile}
           >
-            <div className="flex items-center justify-center w-7 h-7 rounded-xl bg-gradient-to-br from-rose-500 via-fuchsia-600 to-violet-600 shadow-lg shadow-rose-500/25 ring-1 ring-white/20">
+            <div className="flex items-center justify-center w-7 h-7 rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] via-fuchsia-600 to-violet-700 shadow-lg shadow-[rgb(var(--primary-color))]/25 ring-1 ring-white/20 shrink-0">
               <Music2 className="w-4 h-4 text-white" strokeWidth={2.4} />
             </div>
-            <span className="font-bold text-lg text-white tracking-tight">
-              Xainy Music
-            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-bold text-[15px] text-white tracking-tight truncate">
+                StreamHub
+              </span>
+              <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-[9px] font-bold uppercase tracking-wider text-white/80 shrink-0">
+                Music
+              </span>
+            </div>
+          </Link>
+          <Link
+            to="/"
+            onClick={onCloseMobile}
+            title="Switch to StreamHub Cinema"
+            className="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-[10px] font-semibold text-white/75 hover:text-white flex items-center gap-1 transition-colors shrink-0"
+          >
+            <Film className="w-3 h-3" />
+            <span>Cinema</span>
           </Link>
         </div>
 
@@ -250,13 +271,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             </div>
             {partyCode ? (
-              <span className="flex items-center gap-1 shrink-0">
+              <span className="flex items-center gap-1 shrink-0 tabular-nums">
                 {unreadChatCount > 0 && (
                   <span className="px-1.5 py-0.2 rounded-full bg-[rgb(var(--primary-color))] text-white text-[9px] font-bold">
                     {unreadChatCount > 9 ? '9+' : unreadChatCount}
                   </span>
                 )}
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
               </span>
             ) : (
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[rgba(var(--primary-color),0.2)] text-purple-200 border border-[rgba(var(--primary-color),0.3)]">
@@ -400,15 +421,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="relative" ref={popoverRef}>
           
           {/* Profile Trigger Button */}
-          <div 
+          <button
+            type="button"
             onClick={handleOpenAccountPopover}
-            className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#1a1a1a] hover:bg-[#242424] text-xs font-medium text-white cursor-pointer transition-colors shadow-sm"
+            aria-expanded={showAccountPopover}
+            aria-haspopup="menu"
+            className="w-full text-left flex items-center justify-between px-3 py-2 rounded-xl bg-[#1a1a1a] hover:bg-[#242424] text-xs font-medium text-white cursor-pointer transition-colors shadow-sm"
             title="Switch YouTube Music Account"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <img 
                 src={activeUser.avatar} 
                 alt={activeUser.name} 
+                referrerPolicy="no-referrer"
+                onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
                 className="w-7 h-7 rounded-full object-cover ring-1 ring-white/20 shrink-0"
               />
               <div className="flex flex-col min-w-0">
@@ -417,7 +443,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             </div>
             <ChevronsUpDown className="w-3.5 h-3.5 text-[#a3a3a3] shrink-0 ml-1" />
-          </div>
+          </button>
 
           {/* Popover Card */}
           {showAccountPopover && (
@@ -438,10 +464,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     const isSelected = activeUser.id === channel.id;
 
                     return (
-                      <div 
+                      <button
+                        type="button"
                         key={channel.id} 
                         onClick={() => handleAccountSelect(channel.id)}
-                        className={`flex items-center justify-between gap-3 p-2.5 hover:bg-[#282828] cursor-pointer rounded-xl transition-colors ${
+                        className={`w-full text-left flex items-center justify-between gap-3 p-2.5 hover:bg-[#282828] cursor-pointer rounded-xl transition-colors ${
                           isSelected ? 'bg-white/10' : ''
                         }`}
                       >
@@ -449,6 +476,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           <img 
                             src={channel.avatarUrl || channel.photoUrl || ARTWORK_PLACEHOLDER} 
                             alt={channel.name} 
+                            referrerPolicy="no-referrer"
+                            onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
                             className="w-8 h-8 rounded-full object-cover shrink-0" 
                           />
                           <div className="flex flex-col min-w-0">
@@ -457,7 +486,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           </div>
                         </div>
                         {isSelected && <Check className="w-3.5 h-3.5 text-white shrink-0" />}
-                      </div>
+                      </button>
                     );
                   })
                 ) : (
@@ -475,7 +504,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#a3a3a3] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span>Disconnect from Xainy Music</span>
+                  <span>Disconnect</span>
                 </button>
               </div>
 
@@ -484,27 +513,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         </div>
 
-        {/* Xainy Music Extension Status */}
-        <div 
-          onClick={() => {
-            if (!extensionConnected) {
-              window.open('https://chromewebstore.google.com/detail/bitchord-companion/pkddffeebcmhhanjcigilehaeonkkfih', '_blank');
-            }
-          }}
-          className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium bg-[#161616] hover:bg-[#1a1a1a] text-[#a3a3a3] hover:text-white transition-colors cursor-pointer"
-          title={extensionConnected ? 'Xainy Music Extension Active (Full YouTube Engine)' : 'Click to install Xainy Music Companion Extension'}
-        >
-          <div className="flex items-center gap-2.5">
-            <Puzzle className="w-4 h-4 text-white/60" />
-            <span className="text-xs">Companion Extension</span>
+        {/* StreamHub Music Extension Status */}
+        {extensionConnected ? (
+          <div 
+            className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium bg-[#161616] text-[#a3a3a3]"
+            title="StreamHub Music Extension Active (Full YouTube Engine)"
+          >
+            <div className="flex items-center gap-2.5">
+              <Puzzle className="w-4 h-4 text-white/60" />
+              <span className="text-xs">Companion Extension</span>
+            </div>
+            <span className="w-2 h-2 rounded-full bg-emerald-400" title="Connected" />
           </div>
-          <span 
-            className={`w-2 h-2 rounded-full ${
-              extensionConnected ? 'bg-emerald-400' : 'bg-zinc-600'
-            }`} 
-            title={extensionConnected ? 'Connected' : 'Not connected'}
-          />
-        </div>
+        ) : (
+          <a 
+            href="https://chromewebstore.google.com/detail/bitchord-companion/pkddffeebcmhhanjcigilehaeonkkfih"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium bg-[#161616] hover:bg-[#1a1a1a] text-[#a3a3a3] hover:text-white transition-colors cursor-pointer"
+            title="Click to install StreamHub Music Companion Extension"
+          >
+            <div className="flex items-center gap-2.5">
+              <Puzzle className="w-4 h-4 text-white/60" />
+              <span className="text-xs">Companion Extension</span>
+            </div>
+            <span className="w-2 h-2 rounded-full bg-zinc-600" title="Not connected" />
+          </a>
+        )}
 
         {/* Settings & Debug */}
         <div className="flex items-center justify-end px-2 pt-1">

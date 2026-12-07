@@ -784,7 +784,7 @@ export const Details: React.FC = () => {
 
   if (showSkeleton) {
     return (
-      <div className="min-h-screen bg-[var(--bg-main)] p-4 sm:p-8 animate-pulse">
+      <div className="min-h-screen bg-[var(--bg-main)] p-4 sm:p-8">
         <div className="max-w-7xl mx-auto space-y-8">
           <Skeleton className="w-full h-[400px] rounded-3xl" />
           <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-8">
@@ -805,11 +805,11 @@ export const Details: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] font-sans transition-colors duration-300 flex flex-col relative selection:bg-[rgb(var(--primary-color))]/30">
+    <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] font-sans transition-colors duration-300 flex flex-col relative pb-20 lg:pb-8 selection:bg-[rgb(var(--primary-color))]/30">
       
       {/* Toast Notification Container */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-[#18181b] border border-white/15 text-white px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
+        <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2.5 bg-[var(--bg-elevated)]/95 border border-[var(--border-subtle)] text-[var(--text-main)] px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
           <CheckCircle2 className="w-4 h-4 text-[rgb(var(--primary-color))]" />
           <span className="text-sm font-medium">{toastMessage}</span>
         </div>
@@ -832,9 +832,9 @@ export const Details: React.FC = () => {
             />
             <div className="min-w-0">
               <h4 className="text-sm font-bold text-[var(--text-main)] truncate">{title}</h4>
-              <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                <span className="flex items-center gap-1 text-amber-400 font-semibold">
-                  <Star className="w-3 h-3 fill-amber-400" /> {rating}
+              <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] tabular-nums">
+                <span className="flex items-center gap-1 text-amber-500 dark:text-amber-400 font-semibold">
+                  <Star className="w-3 h-3 fill-current" /> {rating}
                 </span>
                 <span>·</span>
                 <span>{releaseYear}</span>
@@ -850,7 +850,7 @@ export const Details: React.FC = () => {
 
           <div className="flex items-center gap-2 shrink-0">
             {isShowUnreleased ? (
-              <div className="bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+              <div className="bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5" />
                 <span>Upcoming</span>
               </div>
@@ -891,7 +891,7 @@ export const Details: React.FC = () => {
                 href={`https://www.imdb.com/title/${imdbId}/`}
                 target="_blank"
                 rel="noreferrer"
-                className="p-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] text-amber-400 hover:text-amber-300 transition-colors"
+                className="p-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] text-amber-600 dark:text-amber-400 hover:brightness-110 transition-colors"
                 title={`Open on IMDb (${imdbId})`}
                 aria-label={`Open on IMDb (${imdbId})`}
               >
@@ -1033,6 +1033,7 @@ export const Details: React.FC = () => {
                       <img 
                         src={`${TMDB_IMAGE_BASE}${officialLogo}`} 
                         alt={title} 
+                        referrerPolicy="no-referrer"
                         onError={() => setLogoLoadFailed(true)}
                         className="max-h-14 w-auto object-contain filter drop-shadow-md" 
                       />
@@ -1100,6 +1101,7 @@ export const Details: React.FC = () => {
                       <img 
                         src={`${TMDB_IMAGE_BASE}${officialLogo}`} 
                         alt={title} 
+                        referrerPolicy="no-referrer"
                         onError={() => setLogoLoadFailed(true)}
                         className="max-h-24 xl:max-h-28 w-auto object-contain filter drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]" 
                       />
@@ -1377,7 +1379,7 @@ export const Details: React.FC = () => {
                 <Tv className="w-4 h-4" />
                 <span>Episodes</span>
                 {seasonData?.episodes && (
-                  <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-mono ${
+                  <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-mono tabular-nums ${
                     activeTab === 'episodes' ? 'bg-white/20 text-white' : 'bg-[var(--bg-hover)] text-[var(--text-muted)]'
                   }`}>
                     {seasonData.episodes.length}
@@ -1398,7 +1400,7 @@ export const Details: React.FC = () => {
               <Download className="w-4 h-4" />
               <span>Torrents & Streams</span>
               {streams.length > 0 && (
-                <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-mono ${
+                <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-mono tabular-nums ${
                   activeTab === 'streams' ? 'bg-white/20 text-white' : 'bg-[var(--bg-hover)] text-[var(--text-muted)]'
                 }`}>
                   {streams.length}
@@ -1417,7 +1419,7 @@ export const Details: React.FC = () => {
                 }`}
               >
                 <Youtube className="w-4 h-4 text-red-500" />
-                <span>Trailers ({trailerCount})</span>
+                <span className="tabular-nums">Trailers ({trailerCount})</span>
               </button>
             )}
 
@@ -1431,9 +1433,9 @@ export const Details: React.FC = () => {
                     : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)]/40'
                 }`}
               >
-                <Image className="w-4 h-4 text-purple-400" />
+                <Image className="w-4 h-4 text-purple-500 dark:text-purple-400" />
                 <span>Wallpapers & Logos</span>
-                <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-mono ${
+                <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-mono tabular-nums ${
                   activeTab === 'photos' ? 'bg-white/20 text-white' : 'bg-[var(--bg-hover)] text-[var(--text-muted)]'
                 }`}>
                   {allGalleryAssets.length}
@@ -1649,6 +1651,8 @@ export const Details: React.FC = () => {
                                   <img 
                                     src={`https://image.tmdb.org/t/p/w92${p.logo_path}`} 
                                     alt={p.provider_name} 
+                                    referrerPolicy="no-referrer"
+                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
                                     className="w-5 h-5 rounded-lg object-contain shadow-sm" 
                                   />
                                 )}
@@ -1674,6 +1678,8 @@ export const Details: React.FC = () => {
                                   <img 
                                     src={`https://image.tmdb.org/t/p/w92${p.logo_path}`} 
                                     alt={p.provider_name} 
+                                    referrerPolicy="no-referrer"
+                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
                                     className="w-4 h-4 rounded object-contain" 
                                   />
                                 )}
@@ -1703,8 +1709,10 @@ export const Details: React.FC = () => {
                     {/* Release Date */}
                     {date && (
                       <div className="flex justify-between items-center text-sm">
-                        <span className="text-[var(--text-muted)]">Original Air Date</span>
-                        <span className="font-semibold text-[var(--text-main)]">{date}</span>
+                        <span className="text-[var(--text-muted)]">
+                          {type === MediaType.TV ? 'Original Air Date' : 'Release Date'}
+                        </span>
+                        <span className="font-semibold text-[var(--text-main)] tabular-nums">{date}</span>
                       </div>
                     )}
 
@@ -1722,7 +1730,7 @@ export const Details: React.FC = () => {
                     {fetchedDetail?.budget && fetchedDetail.budget > 0 ? (
                       <div className="flex justify-between items-center text-sm">
                         <span className="text-[var(--text-muted)]">Budget</span>
-                        <span className="font-semibold text-emerald-400">{formatCurrency(fetchedDetail.budget)}</span>
+                        <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">{formatCurrency(fetchedDetail.budget)}</span>
                       </div>
                     ) : null}
 
@@ -1730,7 +1738,7 @@ export const Details: React.FC = () => {
                     {fetchedDetail?.revenue && fetchedDetail.revenue > 0 ? (
                       <div className="flex justify-between items-center text-sm">
                         <span className="text-[var(--text-muted)]">Box Office</span>
-                        <span className="font-semibold text-emerald-400">{formatCurrency(fetchedDetail.revenue)}</span>
+                        <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">{formatCurrency(fetchedDetail.revenue)}</span>
                       </div>
                     ) : null}
 
@@ -1742,7 +1750,7 @@ export const Details: React.FC = () => {
                           href={`https://www.imdb.com/title/${imdbId}`} 
                           target="_blank" 
                           rel="noreferrer"
-                          className="text-amber-400 hover:underline flex items-center gap-1 font-semibold"
+                          className="text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1 font-semibold tabular-nums"
                         >
                           <span>{imdbId}</span>
                           <ExternalLink className="w-3 h-3" />
@@ -1844,14 +1852,17 @@ export const Details: React.FC = () => {
                     <input
                       type="text"
                       placeholder="Search episodes..."
+                      aria-label="Search episodes"
                       value={episodeSearchQuery}
                       onChange={(e) => setEpisodeSearchQuery(e.target.value)}
                       className="w-full bg-[var(--bg-input)] text-xs text-[var(--text-main)] pl-8 pr-7 py-2 rounded-xl border border-[var(--border-color)] outline-none focus:border-[rgb(var(--primary-color))] transition-colors"
                     />
                     {episodeSearchQuery && (
                       <button
+                        type="button"
                         onClick={() => setEpisodeSearchQuery('')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                        aria-label="Clear episode search"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -2022,7 +2033,7 @@ export const Details: React.FC = () => {
                               <div>
                                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                                   <div className="flex items-center gap-2 flex-wrap">
-                                    <span className={`text-xs font-bold font-mono ${isEpUpcoming ? 'text-amber-400' : 'text-[rgb(var(--primary-color))]'}`}>
+                                    <span className={`text-xs font-bold font-mono tabular-nums ${isEpUpcoming ? 'text-amber-600 dark:text-amber-400' : 'text-[rgb(var(--primary-color))]'}`}>
                                       E{ep.episode_number}
                                     </span>
                                     <h4 className="text-base font-bold text-[var(--text-main)] truncate max-w-md">
@@ -2031,32 +2042,32 @@ export const Details: React.FC = () => {
 
                                     {/* Progress Badges */}
                                     {isThisEpProgress && (
-                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[rgba(var(--primary-color),0.2)] text-[rgb(var(--primary-color))] border border-[rgba(var(--primary-color),0.35)]">
+                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[rgba(var(--primary-color),0.15)] text-[rgb(var(--primary-color))] border border-[rgba(var(--primary-color),0.35)] tabular-nums">
                                         Resume ({epProgressPct}%)
                                       </span>
                                     )}
                                     {isPastEpisode && !isThisEpProgress && (
-                                      <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
+                                      <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
                                         <Check className="w-3 h-3" /> Watched
                                       </span>
                                     )}
                                     {isNextUpEpisode && !isThisEpProgress && (
-                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
                                         Up Next
                                       </span>
                                     )}
                                   </div>
 
-                                  <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
+                                  <div className="flex items-center gap-3 text-xs text-[var(--text-muted)] tabular-nums">
                                     {isEpUpcoming ? (
-                                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                                         {ep.air_date ? `Airs ${ep.air_date}` : 'Upcoming'}
                                       </span>
                                     ) : (
                                       <>
                                         {typeof ep.vote_average === 'number' && ep.vote_average > 0 && (
-                                          <span className="flex items-center gap-1 text-amber-400 font-semibold">
-                                            <Star className="w-3 h-3 fill-amber-400" /> {ep.vote_average.toFixed(1)}
+                                          <span className="flex items-center gap-1 text-amber-500 dark:text-amber-400 font-semibold">
+                                            <Star className="w-3 h-3 fill-current" /> {ep.vote_average.toFixed(1)}
                                           </span>
                                         )}
                                         {ep.air_date && <span>{ep.air_date}</span>}
@@ -2078,14 +2089,14 @@ export const Details: React.FC = () => {
                                     </span>
                                   )}
                                   {isEpUpcoming && (
-                                    <span className="text-[11px] font-semibold text-amber-400 flex items-center gap-1">
+                                    <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
                                       <Clock className="w-3 h-3" /> Not yet broadcasted
                                     </span>
                                   )}
                                 </div>
                                 <div className="flex items-center gap-2">
                                   {isEpUpcoming ? (
-                                    <div className="text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/25 px-3 py-1.5 rounded-lg flex items-center gap-1.5 cursor-not-allowed">
+                                    <div className="text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 px-3 py-1.5 rounded-lg flex items-center gap-1.5 cursor-not-allowed">
                                       <Clock className="w-3.5 h-3.5" />
                                       <span>Not Aired Yet</span>
                                     </div>

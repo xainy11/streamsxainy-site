@@ -238,6 +238,7 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
             <button
               type="button"
               onClick={() => playTrack(tracks[0], tracks)}
+              aria-label={`Play all in ${shelf.title}`}
               className="w-9 h-9 rounded-full bg-white/10 hover:bg-[#ff5500] text-white flex items-center justify-center transition-colors cursor-pointer"
               title="Play all"
             >
@@ -259,6 +260,8 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
                   alt={t.title}
                   loading="lazy"
                   decoding="async"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
@@ -294,6 +297,7 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
             <button
               type="button"
               onClick={() => playTrack(tracks[0], tracks)}
+              aria-label={`Play all in ${shelf.title}`}
               className="w-9 h-9 rounded-full bg-white/10 hover:bg-[#ff5500] text-white flex items-center justify-center transition-colors cursor-pointer"
               title="Play all"
             >
@@ -345,6 +349,8 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
           <img
             src={currentTrack.artwork}
             alt=""
+            referrerPolicy="no-referrer"
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
             className="w-full h-full object-cover opacity-[0.12] lg:opacity-[0.28] blur-[100px] scale-110"
             style={{
               maskImage:
@@ -376,7 +382,7 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
             </h1>
             <p className="hidden lg:block text-xs text-[#b3b3b3] mt-1">
               {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
-              {activeChannel ? ` • Picks for ${activeChannel.name}` : ' • Xainy Music'}
+              {activeChannel ? ` • Picks for ${activeChannel.name}` : ' • StreamHub Music'}
             </p>
           </div>
           <div className="hidden lg:flex items-center gap-2 shrink-0">
@@ -480,6 +486,8 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
                 src={hero.artwork}
                 alt=""
                 aria-hidden="true"
+                referrerPolicy="no-referrer"
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
                 className="absolute inset-0 w-full h-full object-cover opacity-40 blur-2xl scale-125 pointer-events-none"
               />
             )}
@@ -487,6 +495,8 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
               <img
                 src={hero.artwork || ARTWORK_PLACEHOLDER}
                 alt={hero.title}
+                referrerPolicy="no-referrer"
+                onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
                 className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shadow-2xl shrink-0"
               />
               <div className="flex-1 min-w-0">
@@ -640,7 +650,7 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
           <div className="space-y-2">
             <p className="text-sm text-white font-semibold">Couldn't load the YouTube Music home feed</p>
             <p className="text-xs text-[#b3b3b3]">
-              {(error as Error)?.message || 'YouTube returned no shelves.'} Make sure the Xainy Music extension is installed,
+              {(error as Error)?.message || 'YouTube returned no shelves.'} Make sure the StreamHub Music extension is installed,
               allowed for this site, and you're signed in at music.youtube.com.
             </p>
             <button

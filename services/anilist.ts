@@ -3,69 +3,233 @@
 import { AniListResult, TMDBResult, TMDBDetail, MediaType } from '../types';
 
 const GRAPHQL_URL = 'https://graphql.anilist.co';
+const PROXY_URL = '/api/anilist';
+const CACHE_TTL_MS = 10 * 60 * 1000;
+
+const memCache = new Map<string, { at: number; data: any }>();
+const inFlightRequests = new Map<string, Promise<any>>();
+
+const cacheKey = (query: string, variables: Record<string, any>) =>
+  `anilist_v2:${query.replace(/\s+/g, ' ').trim().slice(0, 140)}:${JSON.stringify(variables || {})}`;
+
+export const clearAniListCache = () => {
+  memCache.clear();
+  inFlightRequests.clear();
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith('anilist_v2:')) sessionStorage.removeItem(k);
+    }
+  } catch {}
+};
+
+const readSessionCache = (key: string) => {
+  const mem = memCache.get(key);
+  if (mem && Date.now() - mem.at < CACHE_TTL_MS) return mem.data;
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && Date.now() - parsed.at < CACHE_TTL_MS) {
+      memCache.set(key, parsed);
+      return parsed.data;
+    }
+  } catch {}
+  return null;
+};
+
+const writeSessionCache = (key: string, data: any) => {
+  const entry = { at: Date.now(), data };
+  memCache.set(key, entry);
+  try {
+    sessionStorage.setItem(key, JSON.stringify(entry));
+  } catch {}
+};
+
+const postGraphQL = async (endpoint: string, query: string, variables: Record<string, any>, timeoutMs = 10000) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify({ query, variables }),
+      signal: controller.signal,
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      throw new Error(`Unexpected response type (${response.status})`);
+    }
+
+    const json = await response.json();
+    if (!response.ok) {
+      const msg = json?.error || json?.errors?.[0]?.message || `AniList API Error: ${response.status}`;
+      const err: any = new Error(response.status === 429 ? 'Rate limit exceeded. Retrying...' : msg);
+      err.status = response.status;
+      throw err;
+    }
+
+    if (json?.errors?.length && !json?.data) {
+      throw new Error(json.errors[0]?.message || 'Unknown AniList Error');
+    }
+
+    return json?.data ?? null;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const executeAniListGraphQL = async (query: string, variables: Record<string, any> = {}) => {
+  const key = cacheKey(query, variables);
+  const cached = readSessionCache(key);
+  if (cached) return cached;
+
+  const existing = inFlightRequests.get(key);
+  if (existing) return existing;
+
+  const work = (async () => {
+    const endpoints = [PROXY_URL, GRAPHQL_URL];
+    let lastError: any = null;
+
+    for (const endpoint of endpoints) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const data = await postGraphQL(endpoint, query, variables);
+          if (data) {
+            writeSessionCache(key, data);
+            return data;
+          }
+        } catch (err: any) {
+          lastError = err;
+          if (err?.status === 429 && attempt === 0) {
+            await new Promise((r) => setTimeout(r, 900));
+            continue;
+          }
+          break;
+        }
+      }
+    }
+    throw lastError || new Error('Unable to reach AniList');
+  })();
+
+  inFlightRequests.set(key, work);
+  try {
+    return await work;
+  } finally {
+    inFlightRequests.delete(key);
+  }
+};
 
 const fetchAniList = async (query: string, variables: any = {}) => {
-  const options = {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    },
-    body: JSON.stringify({
-      query,
-      variables
-    })
-  };
-
-  const response = await fetch(GRAPHQL_URL, options);
-  
-  if (!response.ok) {
-      if (response.status === 429) {
-          throw new Error("Rate limit exceeded. Please wait a moment.");
-      }
-      throw new Error(`AniList API Error: ${response.status}`);
-  }
-
-  const json = await response.json();
-  
-  if (json.errors) {
-      console.error("AniList GraphQL Errors:", json.errors);
-      throw new Error(json.errors[0]?.message || "Unknown AniList Error");
-  }
-
-  return json.data ? json.data.Page.media : [];
+  const data = await executeAniListGraphQL(query, variables);
+  return data?.Page?.media ?? [];
 };
+
+const ANIME_MEDIA_FIELDS = `
+  id
+  title {
+    romaji
+    english
+    native
+  }
+  coverImage {
+    large
+    extraLarge
+  }
+  bannerImage
+  description
+  averageScore
+  popularity
+  format
+  status
+  seasonYear
+  genres
+  nextAiringEpisode {
+    airingAt
+    timeUntilAiring
+    episode
+  }
+`;
 
 const ANIME_QUERY = `
 query ($page: Int, $perPage: Int, $sort: [MediaSort], $status: MediaStatus, $season: MediaSeason, $seasonYear: Int, $genre: String) {
   Page (page: $page, perPage: $perPage) {
     media (type: ANIME, sort: $sort, status: $status, season: $season, seasonYear: $seasonYear, genre: $genre) {
-      id
-      title {
-        romaji
-        english
-        native
-      }
-      coverImage {
-        large
-        extraLarge
-      }
-      bannerImage
-      description
-      averageScore
-      format
-      status
-      seasonYear
-      genres
-      nextAiringEpisode {
-        airingAt
-        timeUntilAiring
-        episode
-      }
+      ${ANIME_MEDIA_FIELDS}
     }
   }
 }
 `;
+
+const getCurrentSeasonInfo = () => {
+  const month = new Date().getMonth();
+  let season = 'WINTER';
+  if (month >= 2 && month <= 4) season = 'SPRING';
+  else if (month >= 5 && month <= 7) season = 'SUMMER';
+  else if (month >= 8 && month <= 10) season = 'FALL';
+  return { season, seasonYear: new Date().getFullYear() };
+};
+
+export interface AnimeFeedsBundle {
+  airing: AniListResult[];
+  trending: AniListResult[];
+  popular: AniListResult[];
+  season: AniListResult[];
+  upcoming: AniListResult[];
+  topRated: AniListResult[];
+}
+
+export const getAnimeFeedsBundle = async (): Promise<AnimeFeedsBundle> => {
+  const { season, seasonYear } = getCurrentSeasonInfo();
+  const bundleQuery = `
+    query ($season: MediaSeason, $seasonYear: Int) {
+      airing: Page(page: 1, perPage: 16) {
+        media(type: ANIME, status: RELEASING, sort: POPULARITY_DESC) {
+          ${ANIME_MEDIA_FIELDS}
+        }
+      }
+      trending: Page(page: 1, perPage: 12) {
+        media(type: ANIME, sort: TRENDING_DESC) {
+          ${ANIME_MEDIA_FIELDS}
+        }
+      }
+      popular: Page(page: 1, perPage: 20) {
+        media(type: ANIME, sort: POPULARITY_DESC) {
+          ${ANIME_MEDIA_FIELDS}
+        }
+      }
+      season: Page(page: 1, perPage: 20) {
+        media(type: ANIME, season: $season, seasonYear: $seasonYear, sort: POPULARITY_DESC) {
+          ${ANIME_MEDIA_FIELDS}
+        }
+      }
+      upcoming: Page(page: 1, perPage: 12) {
+        media(type: ANIME, status: NOT_YET_RELEASED, sort: POPULARITY_DESC) {
+          ${ANIME_MEDIA_FIELDS}
+        }
+      }
+      topRated: Page(page: 1, perPage: 20) {
+        media(type: ANIME, sort: SCORE_DESC) {
+          ${ANIME_MEDIA_FIELDS}
+        }
+      }
+    }
+  `;
+
+  const data = await executeAniListGraphQL(bundleQuery, { season, seasonYear });
+  return {
+    airing: data?.airing?.media ?? [],
+    trending: data?.trending?.media ?? [],
+    popular: data?.popular?.media ?? [],
+    season: data?.season?.media ?? [],
+    upcoming: data?.upcoming?.media ?? [],
+    topRated: data?.topRated?.media ?? [],
+  };
+};
 
 export const getTrendingAnime = async (): Promise<AniListResult[]> => {
   return fetchAniList(ANIME_QUERY, {
@@ -110,20 +274,14 @@ export const getUpcomingAnime = async (): Promise<AniListResult[]> => {
 };
 
 export const getSeasonAnime = async (): Promise<AniListResult[]> => {
-    // Rough season calculation
-    const month = new Date().getMonth();
-    let season = 'WINTER';
-    if (month >= 2 && month <= 4) season = 'SPRING';
-    else if (month >= 5 && month <= 7) season = 'SUMMER';
-    else if (month >= 8 && month <= 10) season = 'FALL';
-
-    return fetchAniList(ANIME_QUERY, {
-        page: 1,
-        perPage: 20,
-        season: season,
-        seasonYear: new Date().getFullYear(),
-        sort: 'POPULARITY_DESC'
-    });
+  const { season, seasonYear } = getCurrentSeasonInfo();
+  return fetchAniList(ANIME_QUERY, {
+    page: 1,
+    perPage: 20,
+    season,
+    seasonYear,
+    sort: 'POPULARITY_DESC'
+  });
 };
 
 export const getAiringAnime = async (): Promise<AniListResult[]> => {
@@ -256,20 +414,8 @@ export const searchAnimeByTitle = async (title: string): Promise<number | null> 
   `;
   try {
     for (const t of titlesToTry) {
-      const response = await fetch(GRAPHQL_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: JSON.stringify({
-          query,
-          variables: { search: t }
-        })
-      });
-      if (!response.ok) continue;
-      const json = await response.json();
-      const id = json?.data?.Media?.id;
+      const data = await executeAniListGraphQL(query, { search: t });
+      const id = data?.Media?.id;
       if (id) return id;
     }
     return null;
@@ -313,20 +459,8 @@ export const getAnimeById = async (id: number): Promise<AniListResult | null> =>
     }
   `;
   try {
-    const response = await fetch(GRAPHQL_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify({
-        query,
-        variables: { id }
-      })
-    });
-    if (!response.ok) return null;
-    const json = await response.json();
-    return json?.data?.Media || null;
+    const data = await executeAniListGraphQL(query, { id });
+    return data?.Media || null;
   } catch {
     return null;
   }

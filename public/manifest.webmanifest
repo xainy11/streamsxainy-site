@@ -1,7 +1,7 @@
 {
-  "name": "Streamsxainy — Movies, Sports, Live TV & Music",
-  "short_name": "Streamsxainy",
-  "description": "Stream movies & TV, live sports, live TV, and Xainy Music — all in one place.",
+  "name": "StreamHub — Movies, Sports, Live TV & Music",
+  "short_name": "StreamHub",
+  "description": "Stream movies & TV, live sports, live TV, and StreamHub Music — all in one place.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

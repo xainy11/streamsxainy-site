@@ -134,6 +134,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
   ];
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent || '');
+  const normalizedPath = (() => {
+    const raw = location.pathname === '/index.html' ? '/' : location.pathname;
+    if (!raw || raw === '/') return '/';
+    return raw.replace(/\/+$/, '') || '/';
+  })();
+  const isNavActive = (path: string) =>
+    path === '/' ? normalizedPath === '/' : normalizedPath === path || normalizedPath.startsWith(`${path}/`);
 
   return (
     <>
@@ -156,7 +163,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                 aria-label="Open navigation sidebar"
                 aria-expanded={isSidebarOpen}
                 title="Open Glass Sidebar"
-                className="p-2 rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[rgba(var(--primary-color),0.5)] transition-all cursor-pointer shrink-0"
+                className="p-2.5 sm:p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[rgba(var(--primary-color),0.5)] transition-all cursor-pointer shrink-0"
               >
                 <PanelLeft className="w-4 h-4" />
               </button>
@@ -177,7 +184,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
             <div className="hidden lg:flex items-center gap-0.5 xl:gap-1 apple-glass-pill rounded-full p-1 shrink-0">
               {navLinks.map(link => {
                 const Icon = link.icon;
-                const isCurrent = location.pathname === link.path || (link.path !== '/' && location.pathname.startsWith(link.path));
+                const isCurrent = isNavActive(link.path);
                 return (
                   <Link
                     key={link.path}
@@ -185,10 +192,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                     onPointerEnter={() => preloadRoute(link.path)}
                     onFocus={() => preloadRoute(link.path)}
                     aria-current={isCurrent ? 'page' : undefined}
-                    className={`relative px-2.5 xl:px-3 py-1.5 rounded-full text-[12.5px] font-medium transition-all duration-150 whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                    className={`relative px-2.5 xl:px-3 py-1.5 rounded-full text-[12.5px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors duration-150 ${
                       isCurrent
                         ? 'bg-[rgb(var(--primary-color))] text-white font-semibold shadow-[0_4px_16px_-2px_rgba(var(--primary-color),0.65)] ring-1 ring-inset ring-white/25'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-white/[0.08]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]/75'
                     }`}
                   >
                     <Icon className={`w-3.5 h-3.5 shrink-0 ${isCurrent ? 'text-white' : 'text-[var(--text-muted)]'}`} />
@@ -198,7 +205,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                         className={`text-[10px] font-mono tabular-nums px-1.5 py-0.2 rounded-full ${
                           isCurrent
                             ? 'bg-white/20 text-white'
-                            : 'bg-white/10 text-[var(--text-muted)]'
+                            : 'bg-[var(--bg-hover)] text-[var(--text-main)]'
                         }`}
                       >
                         {link.count}
@@ -219,7 +226,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
               >
                 <Search className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden xl:inline pr-1">Search</span>
-                <kbd className="hidden xl:inline-flex items-center gap-0.5 text-[10px] font-mono text-[var(--text-muted)] bg-[var(--bg-main)]/60 px-1.5 py-0.5 rounded-full border border-[var(--glass-border)]">
+                <kbd className="hidden xl:inline-flex items-center gap-0.5 text-[10px] font-mono text-[var(--text-muted)] bg-[var(--bg-input)] px-1.5 py-0.5 rounded-full border border-[var(--glass-border)]">
                   {isMac ? <Command className="w-2.5 h-2.5" /> : <span>Ctrl</span>}
                   <span>K</span>
                 </kbd>
@@ -228,7 +235,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
               <button
                 type="button"
                 onClick={() => setIsCommandOpen(true)}
-                className="md:hidden p-2 rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+                className="md:hidden p-2.5 min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
                 aria-label="Open search"
               >
                 <Search className="w-4 h-4" />
@@ -239,17 +246,18 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                 onClick={onToggleMode}
                 aria-label={currentMode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 title={currentMode === 'dark' ? 'Light mode' : 'Dark mode'}
-                className="p-2 rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
+                className="p-2.5 sm:p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer shrink-0"
               >
                 {currentMode === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
 
               <button
                 type="button"
-                onClick={onOpenSettings}
+                onClick={() => onOpenSettings()}
                 aria-label="Open settings"
                 title="Preferences"
-                className="p-2 rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[rgb(var(--primary-color))] hover:border-[rgba(var(--primary-color),0.5)] transition-all cursor-pointer shrink-0"
+                data-settings-trigger="header"
+                className="p-2.5 sm:p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[rgb(var(--primary-color))] hover:border-[rgba(var(--primary-color),0.5)] transition-all cursor-pointer shrink-0"
               >
                 <Settings className="w-4 h-4" />
               </button>
@@ -314,6 +322,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                       <button
                         type="button"
                         onClick={() => setQuery('')}
+                        aria-label="Clear search query"
                         className="absolute right-2.5 top-2.5 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -329,7 +338,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                   </div>
                   {navLinks.map(link => {
                     const Icon = link.icon;
-                    const isCurrent = location.pathname === link.path || (link.path !== '/' && location.pathname.startsWith(link.path));
+                    const isCurrent = isNavActive(link.path);
                     return (
                       <Link
                         key={link.path}
@@ -340,7 +349,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                         className={`flex items-center justify-between px-3 py-2.5 rounded-2xl transition-all duration-150 border ${
                           isCurrent
                             ? 'bg-[rgba(var(--primary-color),0.16)] border-[rgba(var(--primary-color),0.4)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] text-[var(--text-main)]'
-                            : 'border-transparent hover:bg-white/[0.06] hover:border-[var(--glass-border)] text-[var(--text-main)]'
+                            : 'border-transparent hover:bg-[var(--bg-hover)]/75 hover:border-[var(--glass-border)] text-[var(--text-main)]'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0 pr-2">
@@ -409,7 +418,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
               </div>
 
               {/* Bottom Controls */}
-              <div className="p-4 border-t border-[var(--glass-border)] space-y-3 bg-white/[0.02]">
+              <div className="p-4 border-t border-[var(--glass-border)] space-y-3 bg-[var(--bg-elevated)]/65">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -422,6 +431,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
 
                   <button
                     type="button"
+                    data-settings-trigger="sidebar"
+                    aria-label="Open settings from sidebar"
                     onClick={() => {
                       setIsSidebarOpen(false);
                       onOpenSettings();
@@ -471,7 +482,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
       {/* Mobile Quick Navigation Dock */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 apple-glass border-t border-[var(--glass-border)] px-2 pb-[env(safe-area-inset-bottom)] flex items-center justify-around"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 min-h-[3.75rem] apple-glass border-t border-[var(--glass-border)] px-2 py-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] flex items-center justify-around"
       >
         {[
           { path: '/', label: 'Home', icon: Home },
@@ -481,19 +492,22 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
           { path: '/music', label: 'Music', icon: Music2 },
         ].map((item) => {
           const Icon = item.icon;
-          const active = location.pathname === item.path || (item.path !== '/' && location.pathname.startsWith(item.path));
+          const active = isNavActive(item.path);
           return (
             <Link
               key={item.path}
               to={item.path}
               onTouchStart={() => preloadRoute(item.path)}
               aria-current={active ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-xl min-w-[56px] transition-colors ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-xl min-w-[56px] min-h-[44px] transition-colors ${
                 active
-                  ? 'text-[rgb(var(--primary-color))]'
+                  ? 'text-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.1)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
             >
+              {active && (
+                <span aria-hidden="true" className="absolute top-0.5 w-5 h-0.5 rounded-full bg-[rgb(var(--primary-color))]" />
+              )}
               <Icon className="w-4 h-4" />
               <span className="text-[10px] font-semibold leading-none">{item.label}</span>
             </Link>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Radio, Play, Pause, Sparkles, Volume2, Globe, Headphones } from 'lucide-react';
+import { Radio, Play, Pause, Volume2 } from 'lucide-react';
 import { APPLE_MUSIC_BROWSE_SECTIONS } from '../api/innertube';
+import { ARTWORK_PLACEHOLDER } from '../api/ytmParse';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { MusicTrack } from '../types';
 
@@ -52,10 +53,10 @@ export const RadioRoute: React.FC = () => {
       <div>
         <div className="flex items-center gap-2 mb-1">
           <span className="flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/15 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
-            <Radio className="w-3.5 h-3.5 animate-pulse" /> Live Broadcasts
+            <Radio className="w-3.5 h-3.5" /> Live Broadcasts
           </span>
-          <span className="text-xs text-white/50 font-semibold">
-            Xainy Music 24/7 Global Audio Streams
+          <span className="text-xs text-white/50 font-semibold tabular-nums">
+            StreamHub Music 24/7 Global Audio Streams
           </span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mt-1">
@@ -68,27 +69,33 @@ export const RadioRoute: React.FC = () => {
 
       {/* Featured Big Radio Hero */}
       {stations[0] && (
-        <div 
+        <button
+          type="button"
           onClick={() => handleStationClick(stations[0] as MusicTrack)}
-          className="relative rounded-3xl overflow-hidden border border-white/10 hover:border-emerald-500/50 p-6 sm:p-10 bg-[#161618] cursor-pointer group shadow-2xl transition-all"
+          aria-label={`${isFeaturedPlaying ? 'Pause' : 'Play'} ${stations[0].title}`}
+          className="w-full text-left relative rounded-3xl overflow-hidden border border-white/10 hover:border-emerald-500/50 p-6 sm:p-10 bg-[#161618] cursor-pointer group shadow-2xl transition-all block"
         >
           <div 
             className="absolute inset-0 bg-cover bg-center filter blur-xl opacity-30 scale-110 group-hover:scale-105 transition-transform duration-700"
-            style={{ backgroundImage: `url(${stations[0].artwork})` }}
+            style={{ backgroundImage: `url(${stations[0].artwork || ARTWORK_PLACEHOLDER})` }}
           />
           <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-black/30" />
 
           <div className="relative z-10 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-6">
             <div className="flex flex-col sm:flex-row items-center sm:items-center gap-6 text-center sm:text-left">
               <img 
-                src={stations[0].artwork} 
-                alt="" 
+                src={stations[0].artwork || ARTWORK_PLACEHOLDER} 
+                alt={stations[0].title}
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  if (e.currentTarget.src !== ARTWORK_PLACEHOLDER) e.currentTarget.src = ARTWORK_PLACEHOLDER;
+                }}
                 className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl object-cover shadow-2xl border border-white/10 group-hover:scale-105 transition-transform" 
               />
               <div>
                 <div className="flex items-center justify-center sm:justify-start gap-2 mb-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                  <span className="text-xs font-mono font-bold text-emerald-400 uppercase tracking-wider">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  <span className="text-xs font-mono font-bold text-emerald-400 uppercase tracking-wider tabular-nums">
                     24/7 Live Stream
                   </span>
                 </div>
@@ -111,18 +118,18 @@ export const RadioRoute: React.FC = () => {
               </div>
             </div>
 
-            <button
-              type="button"
-              className="w-14 h-14 rounded-full bg-white hover:bg-white/90 text-black flex items-center justify-center shadow-xl group-hover:scale-105 active:scale-95 transition-all shrink-0 cursor-pointer"
+            <span
+              aria-hidden="true"
+              className="w-14 h-14 rounded-full bg-white group-hover:bg-white/90 text-black flex items-center justify-center shadow-xl group-hover:scale-105 group-active:scale-95 transition-all shrink-0"
             >
               {isFeaturedPlaying ? (
                 <Pause className="w-6 h-6 fill-current text-black" />
               ) : (
                 <Play className="w-6 h-6 fill-current ml-1 text-black" />
               )}
-            </button>
+            </span>
           </div>
-        </div>
+        </button>
       )}
 
       {/* Category Pills */}
@@ -159,29 +166,35 @@ export const RadioRoute: React.FC = () => {
             const isPlaying = currentTrack?.id === station.id && playbackStatus === 'playing';
 
             return (
-              <div
+              <button
+                type="button"
                 key={station.id}
                 onClick={() => handleStationClick(station as MusicTrack)}
-                className={`group relative p-4 rounded-2xl bg-[#141416] hover:bg-[#1c1c20] border transition-all cursor-pointer flex flex-col justify-between ${
+                aria-label={`${isPlaying ? 'Pause' : 'Play'} ${station.title}`}
+                className={`w-full text-left group relative p-4 rounded-2xl bg-[#141416] hover:bg-[#1c1c20] border transition-all cursor-pointer flex flex-col justify-between ${
                   isPlaying ? 'border-emerald-500/50 shadow-lg shadow-emerald-500/10' : 'border-white/5 hover:border-white/15'
                 }`}
               >
                 <div>
                   <div className="relative aspect-video rounded-xl overflow-hidden mb-3.5 bg-black/50">
                     <img 
-                      src={station.artwork} 
-                      alt={station.title} 
+                      src={station.artwork || ARTWORK_PLACEHOLDER} 
+                      alt={station.title}
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        if (e.currentTarget.src !== ARTWORK_PLACEHOLDER) e.currentTarget.src = ARTWORK_PLACEHOLDER;
+                      }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
                     />
                     <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors" />
 
                     {/* Live Badge */}
                     <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-emerald-500/90 text-white text-[10px] font-mono font-bold flex items-center gap-1 shadow-md">
-                      <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-white" />
                       LIVE
                     </div>
 
-                    {/* Play/Pause Button on Hover or Playing */}
+                    {/* Play/Pause Indicator on Hover or Playing */}
                     <div className={`absolute bottom-2 right-2 w-10 h-10 rounded-full bg-white text-black flex items-center justify-center shadow-lg transition-transform ${
                       isPlaying ? 'scale-100' : 'opacity-0 group-hover:opacity-100 scale-90 group-hover:scale-100'
                     }`}>
@@ -201,17 +214,17 @@ export const RadioRoute: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] font-mono text-[#777777] mt-3 pt-2.5 border-t border-white/5">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#777777] mt-3 pt-2.5 border-t border-white/5 w-full">
                   <span>{station.genre}</span>
                   {isPlaying ? (
                     <span className="text-emerald-400 font-bold flex items-center gap-1">
                       <Volume2 className="w-3.5 h-3.5" /> ON AIR
                     </span>
                   ) : (
-                    <span className="text-white/40">24/7 Stream</span>
+                    <span className="text-white/40 tabular-nums">24/7 Stream</span>
                   )}
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

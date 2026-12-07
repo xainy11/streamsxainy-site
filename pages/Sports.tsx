@@ -234,15 +234,15 @@ const MatchCountdown = React.memo(({ date, now }: { date: number; now: number })
 
   if (!countdown.isUpcoming) {
     return (
-      <span className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/25 whitespace-nowrap backdrop-blur-sm shadow-sm">
-        <Timer className="w-3.5 h-3.5 text-amber-400 shrink-0" /> Starting Soon
+      <span className="flex items-center gap-1.5 text-[11px] font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400 bg-amber-500/12 px-2.5 py-1 rounded-lg border border-amber-500/25 whitespace-nowrap backdrop-blur-sm shadow-sm">
+        <Timer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" /> Starting Soon
       </span>
     );
   }
 
   return (
-    <span className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/25 whitespace-nowrap backdrop-blur-sm shadow-sm">
-      <Timer className="w-3.5 h-3.5 text-amber-400 shrink-0" /> {countdown.shortLabel}
+    <span className="flex items-center gap-1.5 text-[11px] font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400 bg-amber-500/12 px-2.5 py-1 rounded-lg border border-amber-500/25 whitespace-nowrap backdrop-blur-sm shadow-sm">
+      <Timer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" /> {countdown.shortLabel}
     </span>
   );
 });
@@ -688,12 +688,12 @@ const TacticalPitchView: React.FC<{
           className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
             activeSide === 'home'
               ? 'bg-[rgb(var(--primary-color))] text-white shadow-md'
-              : 'text-[var(--text-muted)] hover:text-white'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
           }`}
         >
           <TeamLogo name={homeTeam} className="w-4 h-4" />
           <span className="truncate">{homeTeam}</span>
-          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-black/30 text-white/90">
+          <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${activeSide === 'home' ? 'bg-black/25 text-white' : 'bg-[var(--bg-input)] text-[var(--text-muted)]'}`}>
             {homeTactics.formation}
           </span>
         </button>
@@ -704,26 +704,26 @@ const TacticalPitchView: React.FC<{
           className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
             activeSide === 'away'
               ? 'bg-cyan-600 text-white shadow-md'
-              : 'text-[var(--text-muted)] hover:text-white'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
           }`}
         >
           <TeamLogo name={awayTeam} className="w-4 h-4" />
           <span className="truncate">{awayTeam}</span>
-          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-black/30 text-white/90">
+          <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${activeSide === 'away' ? 'bg-black/25 text-white' : 'bg-[var(--bg-input)] text-[var(--text-muted)]'}`}>
             {awayTactics.formation}
           </span>
         </button>
       </div>
 
       {/* Manager & Tactical Overview Header */}
-      <div className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-[var(--bg-input)]/50 border border-[var(--border-subtle)] font-mono">
+      <div className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-[var(--bg-input)]/70 border border-[var(--border-subtle)] font-mono">
         <div className="flex items-center gap-2">
           <span className="text-[var(--text-muted)]">Manager:</span>
           <span className="font-bold text-[var(--text-main)]">{currentTactics.manager}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[var(--text-muted)]">Setup:</span>
-          <span className="font-extrabold text-emerald-400">{currentTactics.formation}</span>
+          <span className="font-extrabold text-emerald-600 dark:text-emerald-400">{currentTactics.formation}</span>
         </div>
       </div>
 
@@ -779,16 +779,16 @@ const TacticalPitchView: React.FC<{
       </div>
 
       {/* Substitutes Bench Roster */}
-      <div className="bg-[var(--bg-input)]/40 p-3 rounded-2xl border border-[var(--border-subtle)] text-xs">
+      <div className="bg-[var(--bg-input)]/50 p-3 rounded-2xl border border-[var(--border-subtle)] text-xs">
         <p className="text-[10px] font-mono font-black uppercase tracking-wider text-[var(--text-muted)] mb-2 flex items-center gap-1.5">
-          <Users className="w-3.5 h-3.5 text-cyan-400" />
+          <Users className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
           <span>Substitutes & Bench ({currentTactics.substitutes.length})</span>
         </p>
         <div className="flex flex-wrap gap-1.5">
           {currentTactics.substitutes.map((sub, i) => (
             <span
               key={i}
-              className="px-2.5 py-1 rounded-lg bg-[var(--bg-main)] border border-white/10 text-[11px] font-medium text-white/90"
+              className="px-2.5 py-1 rounded-lg bg-[var(--bg-main)] border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-main)]"
             >
               {sub}
             </span>
@@ -840,17 +840,17 @@ const MatchStatsView: React.FC<{
       <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-subtle)] text-xs font-bold">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <TeamLogo name={homeName} className="w-5 h-5 shrink-0" />
-          <span className="truncate text-emerald-400 font-extrabold">{homeName}</span>
+          <span className="truncate text-emerald-600 dark:text-emerald-400 font-extrabold">{homeName}</span>
         </div>
         <span className="text-[10px] font-mono text-[var(--text-muted)] uppercase px-2 shrink-0">MATCH STATS</span>
         <div className="flex items-center gap-2 min-w-0 flex-1 justify-end">
-          <span className="truncate text-cyan-400 font-extrabold text-right">{awayName}</span>
+          <span className="truncate text-cyan-600 dark:text-cyan-400 font-extrabold text-right">{awayName}</span>
           <TeamLogo name={awayName} className="w-5 h-5 shrink-0" />
         </div>
       </div>
 
       {/* Comparative Stat Rows */}
-      <div className="space-y-3 bg-[var(--bg-input)]/30 p-4 rounded-2xl border border-[var(--border-subtle)]">
+      <div className="space-y-3 bg-[var(--bg-input)]/40 p-4 rounded-2xl border border-[var(--border-subtle)]">
         {statRows.map((row, idx) => {
           const total = (row.home + row.away) || 1;
           const homePct = Math.round((row.home / total) * 100);
@@ -861,20 +861,20 @@ const MatchStatsView: React.FC<{
 
           return (
             <div key={idx} className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-mono font-bold">
-                <span className={`text-sm ${row.home >= row.away ? 'text-emerald-400 font-extrabold' : 'text-white/70'}`}>
+              <div className="flex items-center justify-between text-xs font-mono font-bold tabular-nums">
+                <span className={`text-sm ${row.home >= row.away ? 'text-emerald-600 dark:text-emerald-400 font-extrabold' : 'text-[var(--text-muted)]'}`}>
                   {homeDisplay}
                 </span>
                 <span className="text-[11px] font-sans font-semibold text-[var(--text-muted)] tracking-tight">
                   {row.label}
                 </span>
-                <span className={`text-sm ${row.away >= row.home ? 'text-cyan-400 font-extrabold' : 'text-white/70'}`}>
+                <span className={`text-sm ${row.away >= row.home ? 'text-cyan-600 dark:text-cyan-400 font-extrabold' : 'text-[var(--text-muted)]'}`}>
                   {awayDisplay}
                 </span>
               </div>
 
               {/* Dual-Sided Proportion Bar */}
-              <div className="w-full h-2 rounded-full overflow-hidden flex bg-white/5 p-0.5 gap-0.5">
+              <div className="w-full h-2 rounded-full overflow-hidden flex bg-[var(--bg-input)] p-0.5 gap-0.5">
                 <div
                   style={{ width: `${homePct}%` }}
                   className="h-full rounded-l-full bg-emerald-500 transition-all duration-500"
@@ -937,17 +937,17 @@ const LiveScoresTicker: React.FC<{
   if (items.length === 0) return null;
 
   return (
-    <div className="bg-[#0e0f14]/95 border-b border-white/10 py-2 px-3 shadow-md">
+    <div className="bg-[var(--bg-card)]/95 border-b border-[var(--border-subtle)] py-2 px-3 shadow-sm">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 overflow-hidden">
         
         {/* Ticker Title Badge */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider tabular-nums ${
             liveMatches.length > 0
-              ? 'bg-red-500/15 text-red-400 border border-red-500/30'
-              : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+              ? 'bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30'
+              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
           }`}>
-            <span className={`w-2 h-2 rounded-full ${liveMatches.length > 0 ? 'bg-red-500 animate-ping' : 'bg-amber-400'}`} />
+            <span className={`w-2 h-2 rounded-full ${liveMatches.length > 0 ? 'bg-red-500 animate-ping' : 'bg-amber-500'}`} />
             <span>{liveMatches.length > 0 ? `LIVE SCORES (${liveMatches.length})` : 'KICKOFF PULSE'}</span>
           </div>
 
@@ -957,12 +957,12 @@ const LiveScoresTicker: React.FC<{
             onClick={onToggleSoundAlerts}
             className={`p-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1 border transition-all ${
               soundAlertsEnabled 
-                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm' 
-                : 'bg-white/5 text-[var(--text-muted)] hover:text-white border-white/10'
+                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/40 shadow-sm' 
+                : 'bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-[var(--text-main)] border-[var(--border-subtle)]'
             }`}
             title={soundAlertsEnabled ? 'Goal sound chime active' : 'Enable sound alert on score updates'}
           >
-            {soundAlertsEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-400 animate-pulse" /> : <VolumeX className="w-3.5 h-3.5" />}
+            {soundAlertsEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-500" /> : <VolumeX className="w-3.5 h-3.5" />}
             <span className="hidden sm:inline font-mono text-[9px]">{soundAlertsEnabled ? 'ALERTS ON' : 'SOUND'}</span>
           </button>
         </div>
@@ -987,37 +987,37 @@ const LiveScoresTicker: React.FC<{
                 onClick={() => onOpenMatchCenter(m)}
                 className={`group shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl border cursor-pointer transition-all hover:scale-[1.02] shadow-sm select-none ${
                   isLive
-                    ? 'bg-red-950/30 hover:bg-red-900/40 border-red-500/40'
+                    ? 'bg-red-500/10 hover:bg-red-500/15 border-red-500/35'
                     : isMorocco
-                      ? 'bg-emerald-950/25 hover:bg-emerald-900/35 border-emerald-500/35'
-                      : 'bg-white/5 hover:bg-white/10 border-white/10'
+                      ? 'bg-emerald-500/10 hover:bg-emerald-500/15 border-emerald-500/35'
+                      : 'bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] border-[var(--border-subtle)]'
                 }`}
               >
                 {/* Minute / Status badge */}
-                <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                  isLive ? 'bg-red-500 text-white animate-pulse' : 'bg-black/50 text-cyan-300 border border-white/10'
+                <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums ${
+                  isLive ? 'bg-red-600 text-white' : 'bg-[var(--bg-card)] text-cyan-600 dark:text-cyan-300 border border-[var(--border-subtle)]'
                 }`}>
                   {minute}
                 </span>
 
                 {hasTeams ? (
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-white min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)] min-w-0">
                     <TeamLogo name={m.teams!.home.name} logo={m.teams!.home.logo} className="w-4 h-4 shrink-0" />
                     <span className="truncate max-w-[85px] text-[11px] font-semibold">{m.teams!.home.name}</span>
                     
                     {m.score ? (
-                      <span className="font-mono text-[11px] font-black text-emerald-400 bg-black/60 px-1.5 py-0.2 rounded border border-white/10 tabular-nums">
+                      <span className="font-mono text-[11px] font-black text-emerald-600 dark:text-emerald-400 bg-[var(--bg-card)] px-1.5 py-0.2 rounded border border-[var(--border-subtle)] tabular-nums">
                         {m.score.home}-{m.score.away}
                       </span>
                     ) : (
-                      <span className="text-[9px] text-white/50 font-black italic">vs</span>
+                      <span className="text-[9px] text-[var(--text-muted)] font-black italic">vs</span>
                     )}
 
                     <span className="truncate max-w-[85px] text-[11px] font-semibold">{m.teams!.away.name}</span>
                     <TeamLogo name={m.teams!.away.name} logo={m.teams!.away.logo} className="w-4 h-4 shrink-0" />
                   </div>
                 ) : (
-                  <span className="text-xs font-bold text-white truncate max-w-[170px]">{m.title}</span>
+                  <span className="text-xs font-bold text-[var(--text-main)] truncate max-w-[170px]">{m.title}</span>
                 )}
 
                 {/* Direct Watch Icon */}
@@ -1027,7 +1027,8 @@ const LiveScoresTicker: React.FC<{
                     e.stopPropagation();
                     onPlay(m);
                   }}
-                  className="p-1 rounded-md bg-[rgb(var(--primary-color))]/80 hover:bg-[rgb(var(--primary-color))] text-white transition-transform active:scale-90 shrink-0 ml-1"
+                  aria-label={`Watch ${m.title}`}
+                  className="p-1 rounded-md bg-[rgb(var(--primary-color))]/85 hover:bg-[rgb(var(--primary-color))] text-white transition-transform active:scale-90 shrink-0 ml-1"
                   title="Watch Stream"
                 >
                   <Play className="w-2.5 h-2.5 fill-current" />
@@ -1172,7 +1173,7 @@ const MatchGridCard = React.memo(({
               <span>LIVE {hasReportedMinute ? '' : '~'}{liveMinute}</span>
             </span>
           ) : isMatchFinished(match) ? (
-            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-zinc-800/80 text-zinc-300 border border-zinc-700/50">
+            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[var(--bg-input)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
               {match.minute || 'FT'}
             </span>
           ) : null}
@@ -1185,12 +1186,12 @@ const MatchGridCard = React.memo(({
               aria-pressed={isReminder}
               className={`p-1.5 rounded-full backdrop-blur-md transition-transform duration-200 border ${
                 isReminder 
-                  ? 'bg-amber-500/25 text-amber-300 border-amber-500/40 scale-105 shadow-sm shadow-amber-500/20' 
-                  : 'bg-black/40 border-white/10 text-[var(--text-muted)] hover:text-amber-300 hover:bg-black/70'
+                  ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-500/40 scale-105 shadow-sm shadow-amber-500/20' 
+                  : 'bg-[var(--bg-main)]/80 border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-amber-500 hover:bg-[var(--bg-hover)]'
               }`}
               title={isReminder ? 'Kickoff reminder active (10m before)' : 'Remind me 10m before kickoff'}
             >
-              {isReminder ? <BellRing className="w-3.5 h-3.5 fill-current animate-pulse text-amber-300" /> : <Bell className="w-3.5 h-3.5" />}
+              {isReminder ? <BellRing className="w-3.5 h-3.5 fill-current text-amber-600 dark:text-amber-300" /> : <Bell className="w-3.5 h-3.5" />}
             </button>
           )}
 
@@ -1202,7 +1203,7 @@ const MatchGridCard = React.memo(({
             className={`p-1.5 rounded-full backdrop-blur-md transition-transform duration-200 border ${
               isFav 
                 ? 'bg-red-500/20 text-red-500 border-red-500/30 scale-105' 
-                : 'bg-black/40 border-white/10 text-[var(--text-muted)] hover:text-red-400 hover:bg-black/70'
+                : 'bg-[var(--bg-main)]/80 border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-red-500 hover:bg-[var(--bg-hover)]'
             }`}
             title="Toggle Favorite"
           >
@@ -1338,10 +1339,10 @@ const MatchGridCard = React.memo(({
                 e.stopPropagation();
                 onOpenMatchCenter(match);
               }}
-              className="flex-1 py-2 px-2.5 rounded-xl bg-[var(--bg-main)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-main)] hover:text-white flex items-center justify-center gap-1.5 transition-all shadow-sm group/btn"
+              className="flex-1 py-2 px-2.5 rounded-xl bg-[var(--bg-main)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[11px] font-bold text-[var(--text-main)] flex items-center justify-center gap-1.5 transition-all shadow-sm group/btn"
               title="Open Match Center & Multi-Streams"
             >
-              <Activity className="w-3.5 h-3.5 text-emerald-400 shrink-0 group-hover/btn:scale-110 transition-transform" />
+              <Activity className="w-3.5 h-3.5 text-emerald-500 shrink-0 group-hover/btn:scale-110 transition-transform" />
               <span className="truncate font-sans">Match Center</span>
             </button>
           )}
@@ -1436,10 +1437,10 @@ const MatchListRow = React.memo(({
             </div>
           ) : isMatchFinished(match) ? (
             <div className="flex flex-col items-center gap-0.5">
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700/50">
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[var(--bg-input)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
                 {match.minute || 'FT'}
               </span>
-              <span className="text-[9px] text-[var(--text-muted)] font-mono">
+              <span className="text-[9px] text-[var(--text-muted)] font-mono tabular-nums">
                 {timeFormatted}
               </span>
             </div>
@@ -1690,8 +1691,8 @@ const SCHEDULE_DAY_OPTIONS = [
 const RegionClock: React.FC<{ region: RegionOption }> = React.memo(({ region }) => {
   const { timeStr, dateStr } = useSyncedClock(region);
   return (
-    <div className="flex items-center gap-2 font-mono font-bold text-white text-sm">
-      <Clock className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
+    <div className="flex items-center gap-2 font-mono font-bold text-[var(--text-main)] text-sm tabular-nums">
+      <Clock className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
       <span>{timeStr || '00:00:00'}</span>
       <span className="text-[var(--text-muted)] hidden md:inline font-medium font-sans">
         · {dateStr}
@@ -1823,6 +1824,16 @@ export const Sports: React.FC = () => {
 
   // Match Center Modal State
   const [previewMatch, setPreviewMatch] = useState<SportsMatch | null>(null);
+
+  // Escape key closes Match Center modal
+  useEffect(() => {
+    if (!previewMatch) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewMatch(null);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [previewMatch]);
 
   // Live Digital Clock Ticker in Selected Region via Centralized Synchronized Clock.
   // nowStepMs quantizes syncedNow updates to every 10s so the whole page doesn't
@@ -2138,7 +2149,7 @@ export const Sports: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] pb-24 transition-colors duration-300">
+    <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] pb-24">
       
       {/* 🔴 REAL-TIME LIVE SCORES & KICKOFF PULSE TICKER */}
       <LiveScoresTicker
@@ -2222,7 +2233,7 @@ export const Sports: React.FC = () => {
                     className={`px-4 py-3 rounded-xl border text-sm font-bold transition-all flex items-center gap-2 ${
                       favorites.includes(getMatchUniqueId(featuredMatch))
                         ? 'bg-red-500/15 border-red-500/30 text-red-500'
-                        : 'bg-[var(--bg-main)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-white'
+                        : 'bg-[var(--bg-main)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
                     <Heart className={`w-4 h-4 ${favorites.includes(getMatchUniqueId(featuredMatch)) ? 'fill-current' : ''}`} />
@@ -2270,7 +2281,7 @@ export const Sports: React.FC = () => {
       )}
 
       {/* Control Sticky Toolbar */}
-      <div className="sticky top-0 z-30 bg-[#0c0d12]/98 backdrop-blur-xl border-b border-[var(--border-subtle)] shadow-lg">
+      <div className="sticky top-0 z-30 bg-[var(--glass-bg)] backdrop-blur-xl border-b border-[var(--border-subtle)] shadow-lg">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col gap-3">
           
           {/* Region & timezone (merged into toolbar) */}
@@ -2315,23 +2326,23 @@ export const Sports: React.FC = () => {
                             className="fixed inset-0 z-40" 
                             onClick={() => setIsRegionDropdownOpen(false)} 
                           />
-                          <div className="absolute right-0 top-full mt-2 w-80 max-h-96 overflow-y-auto rounded-2xl bg-[#121216] border border-white/15 p-2.5 shadow-2xl z-50 animate-in fade-in zoom-in-95 fancy-scrollbar">
-                            <div className="px-3 py-2 border-b border-white/10 mb-2">
+                          <div className="absolute right-0 top-full mt-2 w-80 max-h-96 overflow-y-auto rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-2.5 shadow-2xl z-50 animate-in fade-in zoom-in-95 fancy-scrollbar">
+                            <div className="px-3 py-2 border-b border-[var(--border-subtle)] mb-2">
                               <p className="text-[11px] font-black uppercase tracking-wider text-[rgb(var(--primary-color))] flex items-center gap-1.5">
                                 <Globe className="w-3.5 h-3.5" />
                                 <span>Select Kickoff Timezone</span>
                               </p>
-                              <p className="text-[10px] text-white/50 mt-0.5">
+                              <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
                                 All match kickoffs, dates, and schedules recalculate instantly
                               </p>
                             </div>
           
                             {/* Fast Region Presets Grid */}
-                            <div className="grid grid-cols-2 gap-1 mb-2 pb-2 border-b border-white/10">
+                            <div className="grid grid-cols-2 gap-1 mb-2 pb-2 border-b border-[var(--border-subtle)]">
                               <button
                                 onClick={() => handleRegionChange('morocco')}
                                 className={`px-2.5 py-1.5 rounded-lg text-left text-[11px] font-bold flex items-center gap-1.5 ${
-                                  selectedRegion.id === 'morocco' ? 'bg-[rgb(var(--primary-color))]/25 text-[rgb(var(--primary-color))] border border-[rgb(var(--primary-color))]/40' : 'bg-white/5 hover:bg-white/10 text-white/80'
+                                  selectedRegion.id === 'morocco' ? 'bg-[rgb(var(--primary-color))]/25 text-[rgb(var(--primary-color))] border border-[rgb(var(--primary-color))]/40' : 'bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-main)]'
                                 }`}
                               >
                                 <span>🇲🇦</span>
@@ -2340,7 +2351,7 @@ export const Sports: React.FC = () => {
                               <button
                                 onClick={() => handleRegionChange('spain')}
                                 className={`px-2.5 py-1.5 rounded-lg text-left text-[11px] font-bold flex items-center gap-1.5 ${
-                                  selectedRegion.id === 'spain' ? 'bg-[rgb(var(--primary-color))]/25 text-[rgb(var(--primary-color))] border border-[rgb(var(--primary-color))]/40' : 'bg-white/5 hover:bg-white/10 text-white/80'
+                                  selectedRegion.id === 'spain' ? 'bg-[rgb(var(--primary-color))]/25 text-[rgb(var(--primary-color))] border border-[rgb(var(--primary-color))]/40' : 'bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-main)]'
                                 }`}
                               >
                                 <span>🇪🇸</span>
@@ -2349,7 +2360,7 @@ export const Sports: React.FC = () => {
                               <button
                                 onClick={() => handleRegionChange('uk')}
                                 className={`px-2.5 py-1.5 rounded-lg text-left text-[11px] font-bold flex items-center gap-1.5 ${
-                                  selectedRegion.id === 'uk' ? 'bg-[rgb(var(--primary-color))]/25 text-[rgb(var(--primary-color))] border border-[rgb(var(--primary-color))]/40' : 'bg-white/5 hover:bg-white/10 text-white/80'
+                                  selectedRegion.id === 'uk' ? 'bg-[rgb(var(--primary-color))]/25 text-[rgb(var(--primary-color))] border border-[rgb(var(--primary-color))]/40' : 'bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-main)]'
                                 }`}
                               >
                                 <span>🇬🇧</span>
@@ -2358,7 +2369,7 @@ export const Sports: React.FC = () => {
                               <button
                                 onClick={() => handleRegionChange('france')}
                                 className={`px-2.5 py-1.5 rounded-lg text-left text-[11px] font-bold flex items-center gap-1.5 ${
-                                  selectedRegion.id === 'france' ? 'bg-[rgb(var(--primary-color))]/25 text-[rgb(var(--primary-color))] border border-[rgb(var(--primary-color))]/40' : 'bg-white/5 hover:bg-white/10 text-white/80'
+                                  selectedRegion.id === 'france' ? 'bg-[rgb(var(--primary-color))]/25 text-[rgb(var(--primary-color))] border border-[rgb(var(--primary-color))]/40' : 'bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-main)]'
                                 }`}
                               >
                                 <span>🇫🇷</span>
@@ -2376,17 +2387,17 @@ export const Sports: React.FC = () => {
                                   className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-colors text-xs mb-1 ${
                                     isSelected 
                                       ? 'bg-[rgb(var(--primary-color))]/20 text-[rgb(var(--primary-color))] font-bold border border-[rgb(var(--primary-color))]/40' 
-                                      : 'hover:bg-white/10 text-white/80 hover:text-white'
+                                      : 'hover:bg-[var(--bg-hover)] text-[var(--text-main)]'
                                   }`}
                                 >
                                   <div className="flex items-center gap-2 min-w-0">
                                     <span className="text-base shrink-0">{reg.flag}</span>
                                     <div className="min-w-0">
-                                      <p className="truncate font-semibold text-white">{reg.name}</p>
-                                      <p className="text-[10px] text-white/50 truncate">{reg.country}</p>
+                                      <p className="truncate font-semibold text-[var(--text-main)]">{reg.name}</p>
+                                      <p className="text-[10px] text-[var(--text-muted)] truncate">{reg.country}</p>
                                     </div>
                                   </div>
-                                  <span className="text-[10px] font-mono shrink-0 px-2 py-0.5 rounded bg-white/10 text-white/70 ml-2 font-bold">
+                                  <span className="text-[10px] font-mono shrink-0 px-2 py-0.5 rounded bg-[var(--bg-input)] text-[var(--text-muted)] border border-[var(--border-subtle)] ml-2 font-bold">
                                     {reg.id === selectedRegion.id && apiTimezoneOffsetLabel
                                       ? apiTimezoneOffsetLabel
                                       : formatTimezoneOffset(clockNow, reg.scheduleTz || reg.tz)}
@@ -2419,7 +2430,9 @@ export const Sports: React.FC = () => {
               >
                 <span>Live Now</span>
                 {live.length > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-white/20 text-white animate-pulse">
+                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black tabular-nums ${
+                    tabMode === 'live' ? 'bg-white/20 text-white' : 'bg-red-500/15 text-red-600 dark:text-red-400'
+                  }`}>
                     {live.length}
                   </span>
                 )}
@@ -2666,7 +2679,7 @@ export const Sports: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
                   <h2 className="text-base font-black uppercase tracking-wider text-[var(--text-main)]">
-                    Live Right Now ({live.length} Events)
+                    Live Right Now ({live.length} {live.length === 1 ? 'Event' : 'Events'})
                   </h2>
                 </div>
                 <div className="flex items-center gap-3">
@@ -2752,13 +2765,13 @@ export const Sports: React.FC = () => {
               {/* Radar Active Notice */}
               <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 shrink-0">
-                    <Clock className="w-5 h-5 animate-pulse" />
+                  <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 shrink-0">
+                    <Clock className="w-5 h-5" />
                   </div>
                   <div>
                     <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)] flex items-center gap-2">
                       <span>Between Live Match Windows</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold uppercase tracking-wider">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold uppercase tracking-wider">
                         Radar Active
                       </span>
                     </h3>
@@ -2934,7 +2947,7 @@ export const Sports: React.FC = () => {
                         )}
                       </span>
                       <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
-                        {groupMatches.length} Matches
+                        {groupMatches.length} {groupMatches.length === 1 ? 'Match' : 'Matches'}
                       </span>
                     </div>
                   </div>
@@ -3153,7 +3166,7 @@ export const Sports: React.FC = () => {
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
                     standingsSubTab === 'table'
                       ? 'bg-[rgb(var(--primary-color))] text-white shadow-md shadow-[rgb(var(--primary-color))]/20'
-                      : 'text-[var(--text-muted)] hover:text-white'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
                   <Trophy className="w-3.5 h-3.5" />
@@ -3165,7 +3178,7 @@ export const Sports: React.FC = () => {
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
                     standingsSubTab === 'scorers'
                       ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-black font-black shadow-md shadow-amber-500/20'
-                      : 'text-[var(--text-muted)] hover:text-white'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
                   <Flame className="w-3.5 h-3.5 fill-current" />
@@ -3227,7 +3240,7 @@ export const Sports: React.FC = () => {
                               await refetchStandings();
                               await refetchScorers();
                             }}
-                            className="p-1 rounded-lg bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-white border border-[var(--border-subtle)] disabled:opacity-50 transition-colors"
+                            className="p-1 rounded-lg bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] border border-[var(--border-subtle)] disabled:opacity-50 transition-colors"
                             title="Refresh Data"
                           >
                             <RotateCw className={`w-3 h-3 ${isFetchingStandings || isFetchingScorers ? 'animate-spin text-emerald-400' : ''}`} />
@@ -3281,7 +3294,7 @@ export const Sports: React.FC = () => {
                         <tbody className="divide-y divide-[var(--border-subtle)]">
                           {standingsList.map(team => (
                             <tr key={team.pos} className="hover:bg-[var(--bg-hover)]/40 transition-colors">
-                              <td className="py-3 px-3 sm:px-4 text-center font-bold relative">
+                              <td className="py-3 px-3 sm:px-4 text-center font-bold relative tabular-nums">
                                 {team.zone === 'ucl' || team.zone === 'playoff' ? (
                                   <span className="absolute left-0 top-1 bottom-1 w-1 bg-blue-500 rounded-r" />
                                 ) : team.zone === 'uel' || team.zone === 'conf' ? (
@@ -3304,14 +3317,14 @@ export const Sports: React.FC = () => {
                                   <span className="font-bold text-[var(--text-main)] truncate">{team.team}</span>
                                 </div>
                               </td>
-                              <td className="py-3 px-2 sm:px-3 text-center font-mono text-[var(--text-muted)]">{team.played}</td>
-                              <td className="py-3 px-2 sm:px-3 text-center font-mono text-[var(--text-muted)]">{team.won}</td>
-                              <td className="py-3 px-2 sm:px-3 text-center font-mono text-[var(--text-muted)]">{team.drawn}</td>
-                              <td className="py-3 px-2 sm:px-3 text-center font-mono text-[var(--text-muted)]">{team.lost}</td>
-                              <td className="py-3 px-2 sm:px-3 text-center font-mono hidden md:table-cell text-[var(--text-muted)]">
+                              <td className="py-3 px-2 sm:px-3 text-center font-mono tabular-nums text-[var(--text-muted)]">{team.played}</td>
+                              <td className="py-3 px-2 sm:px-3 text-center font-mono tabular-nums text-[var(--text-muted)]">{team.won}</td>
+                              <td className="py-3 px-2 sm:px-3 text-center font-mono tabular-nums text-[var(--text-muted)]">{team.drawn}</td>
+                              <td className="py-3 px-2 sm:px-3 text-center font-mono tabular-nums text-[var(--text-muted)]">{team.lost}</td>
+                              <td className="py-3 px-2 sm:px-3 text-center font-mono tabular-nums hidden md:table-cell text-[var(--text-muted)]">
                                 {team.gd > 0 ? `+${team.gd}` : team.gd}
                               </td>
-                              <td className="py-3 px-3 sm:px-4 text-center font-mono font-black text-sm text-[rgb(var(--primary-color))]">
+                              <td className="py-3 px-3 sm:px-4 text-center font-mono tabular-nums font-black text-sm text-[rgb(var(--primary-color))]">
                                 {team.points}
                               </td>
                               <td className="py-3 px-3 sm:px-4 text-center hidden sm:table-cell">
@@ -3431,6 +3444,9 @@ export const Sports: React.FC = () => {
       {/* ========================================================================= */}
       {previewMatch && (
         <div 
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewMatch.title}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in"
           onClick={() => setPreviewMatch(null)}
         >
@@ -3446,8 +3462,10 @@ export const Sports: React.FC = () => {
                 <span>{previewMatch.category} · Match Center</span>
               </span>
               <button
+                type="button"
+                aria-label="Close Match Center"
                 onClick={() => setPreviewMatch(null)}
-                className="p-1.5 rounded-lg bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-white"
+                className="p-2 rounded-lg bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3511,7 +3529,7 @@ export const Sports: React.FC = () => {
                 className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                   modalActiveTab === 'overview'
                     ? 'bg-[rgb(var(--primary-color))] text-white shadow-md'
-                    : 'text-[var(--text-muted)] hover:text-white'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
                 <Activity className="w-3.5 h-3.5" />
@@ -3524,7 +3542,7 @@ export const Sports: React.FC = () => {
                 className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                   modalActiveTab === 'lineups'
                     ? 'bg-[rgb(var(--primary-color))] text-white shadow-md'
-                    : 'text-[var(--text-muted)] hover:text-white'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
@@ -3537,7 +3555,7 @@ export const Sports: React.FC = () => {
                 className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                   modalActiveTab === 'stats'
                     ? 'bg-[rgb(var(--primary-color))] text-white shadow-md'
-                    : 'text-[var(--text-muted)] hover:text-white'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
                 <BarChart3 className="w-3.5 h-3.5" />
@@ -3556,12 +3574,12 @@ export const Sports: React.FC = () => {
                         <Activity className="w-3.5 h-3.5 text-cyan-400" />
                         <span>Recent Team Form (Last 5)</span>
                       </span>
-                      <span className="text-[10px] text-white/40">Latest &rarr;</span>
+                      <span className="text-[10px] text-[var(--text-muted)]">Latest &rarr;</span>
                     </div>
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[var(--bg-main)]/60 p-2.5 rounded-xl border border-white/5">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[var(--bg-main)]/60 p-2.5 rounded-xl border border-[var(--border-subtle)]">
                       {/* Home Form */}
                       <div className="flex items-center justify-between sm:justify-start gap-2 flex-1">
-                        <span className="text-[11px] font-bold text-white/80 truncate max-w-[90px]">{previewMatch.teams.home.name}:</span>
+                        <span className="text-[11px] font-bold text-[var(--text-main)] truncate max-w-[90px]">{previewMatch.teams.home.name}:</span>
                         <div className="flex items-center gap-1">
                           {getStandingsForm(previewMatch.teams.home.name, liveStandingsData?.standings).length > 0
                             ? getStandingsForm(previewMatch.teams.home.name, liveStandingsData?.standings).map((f, i) => (
@@ -3579,8 +3597,8 @@ export const Sports: React.FC = () => {
                         </div>
                       </div>
                       {/* Away Form */}
-                      <div className="flex items-center justify-between sm:justify-start gap-2 flex-1 sm:border-l border-white/10 sm:pl-3">
-                        <span className="text-[11px] font-bold text-white/80 truncate max-w-[90px]">{previewMatch.teams.away.name}:</span>
+                      <div className="flex items-center justify-between sm:justify-start gap-2 flex-1 sm:border-l border-[var(--border-subtle)] sm:pl-3">
+                        <span className="text-[11px] font-bold text-[var(--text-main)] truncate max-w-[90px]">{previewMatch.teams.away.name}:</span>
                         <div className="flex items-center gap-1">
                           {getStandingsForm(previewMatch.teams.away.name, liveStandingsData?.standings).length > 0
                             ? getStandingsForm(previewMatch.teams.away.name, liveStandingsData?.standings).map((f, i) => (
@@ -3603,13 +3621,13 @@ export const Sports: React.FC = () => {
                     {(() => {
                       const prob = getWinProbability(previewMatch);
                       return (
-                        <div className="mt-3 pt-2.5 border-t border-white/5">
-                          <div className="flex items-center justify-between text-[10px] font-mono font-bold text-white/70 mb-1.5">
-                            <span className="text-emerald-400">Home {prob.home}%</span>
-                            <span className="text-amber-300">Draw {prob.draw}%</span>
-                            <span className="text-cyan-400">Away {prob.away}%</span>
+                        <div className="mt-3 pt-2.5 border-t border-[var(--border-subtle)]">
+                          <div className="flex items-center justify-between text-[10px] font-mono font-bold text-[var(--text-muted)] mb-1.5">
+                            <span className="text-emerald-500">Home {prob.home}%</span>
+                            <span className="text-amber-500">Draw {prob.draw}%</span>
+                            <span className="text-cyan-500">Away {prob.away}%</span>
                           </div>
-                          <div className="w-full h-2 rounded-full overflow-hidden flex bg-white/5">
+                          <div className="w-full h-2 rounded-full overflow-hidden flex bg-[var(--bg-input)]">
                             <div style={{ width: `${prob.home}%` }} className="bg-emerald-500 h-full transition-all duration-500" />
                             <div style={{ width: `${prob.draw}%` }} className="bg-amber-500/80 h-full transition-all duration-500" />
                             <div style={{ width: `${prob.away}%` }} className="bg-cyan-500 h-full transition-all duration-500" />
@@ -3669,12 +3687,12 @@ export const Sports: React.FC = () => {
                   <div className="flex justify-between items-center">
                     <span className="text-[var(--text-muted)]">Status:</span>
                     {isMatchFinished(previewMatch) ? (
-                      <span className="text-xs font-bold text-zinc-300 font-mono bg-zinc-800 px-2 py-0.5 rounded">
+                      <span className="text-xs font-bold text-[var(--text-main)] font-mono bg-[var(--bg-input)] border border-[var(--border-subtle)] px-2 py-0.5 rounded">
                         Full Time · {previewMatch.minute || 'FT'}
                       </span>
                     ) : isLiveMatchStatus(previewMatch.status) ? (
-                      <span className="text-xs font-bold text-red-400 font-mono flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-ping" />
+                      <span className="text-xs font-bold text-red-500 font-mono flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
                         Live · {previewMatch.minute || 'In progress'}
                       </span>
                     ) : (
@@ -3841,16 +3859,17 @@ export const Sports: React.FC = () => {
               {!isMatchFinished(previewMatch) && (
                 <button
                   type="button"
+                  aria-label="Toggle kickoff reminder"
                   onClick={() => toggleReminder(previewMatch)}
                   className={`p-3 rounded-xl border transition-all flex items-center justify-center ${
                     reminders.includes(getMatchUniqueId(previewMatch))
-                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm shadow-amber-500/20'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-amber-300'
+                      ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-500/40 shadow-sm shadow-amber-500/20'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-amber-500'
                   }`}
                   title={reminders.includes(getMatchUniqueId(previewMatch)) ? 'Reminder set (10m before kickoff)' : 'Notify me 10m before kickoff'}
                 >
                   {reminders.includes(getMatchUniqueId(previewMatch)) ? (
-                    <BellRing className="w-4 h-4 fill-current text-amber-300 animate-pulse" />
+                    <BellRing className="w-4 h-4 fill-current text-amber-600 dark:text-amber-300" />
                   ) : (
                     <Bell className="w-4 h-4" />
                   )}
@@ -3861,12 +3880,13 @@ export const Sports: React.FC = () => {
               {previewMatch.sources.length > 0 && (
                 <button
                   type="button"
+                  aria-label="Open match in Multiview split-screen"
                   onClick={() => {
                     const m = previewMatch;
                     setPreviewMatch(null);
                     handleOpenMultiview(m);
                   }}
-                  className="p-3 rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25 transition-colors flex items-center justify-center"
+                  className="p-3 rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/25 transition-colors flex items-center justify-center"
                   title="Watch in Multiview Split-Screen"
                 >
                   <Tv className="w-4 h-4" />
@@ -3876,8 +3896,9 @@ export const Sports: React.FC = () => {
               {/* Favorite Toggle */}
               <button
                 type="button"
+                aria-label="Toggle favorite match"
                 onClick={() => toggleFavorite(previewMatch)}
-                className="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-white transition-colors"
+                className="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
                 title="Toggle Favorite"
               >
                 <Heart className={`w-4 h-4 ${favorites.includes(getMatchUniqueId(previewMatch)) ? 'fill-red-500 text-red-500' : ''}`} />
@@ -3892,7 +3913,7 @@ export const Sports: React.FC = () => {
       <button
         type="button"
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        className={`fixed bottom-6 right-6 p-3 rounded-full bg-[rgb(var(--primary-color))] text-white shadow-2xl transition-all duration-300 z-50 hover:scale-110 active:scale-95 ${
+        className={`fixed bottom-20 lg:bottom-6 right-4 sm:right-6 p-3 rounded-full bg-[rgb(var(--primary-color))] text-white shadow-2xl transition-all duration-300 z-40 hover:scale-110 active:scale-95 ${
           showScrollTop ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10 pointer-events-none'
         }`}
         aria-label="Scroll to top"
@@ -3902,8 +3923,8 @@ export const Sports: React.FC = () => {
 
       {/* Floating Action / Reminder Toast */}
       {notificationToast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-zinc-900/95 border border-amber-500/40 text-amber-300 font-bold text-xs shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-3 select-none">
-          <BellRing className="w-4 h-4 text-amber-400 shrink-0 animate-bounce" />
+        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[var(--bg-elevated)]/95 border border-amber-500/40 text-amber-600 dark:text-amber-300 font-bold text-xs shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-3 select-none">
+          <BellRing className="w-4 h-4 text-amber-500 shrink-0" />
           <span>{notificationToast}</span>
         </div>
       )}

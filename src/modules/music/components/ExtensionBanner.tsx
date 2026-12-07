@@ -20,7 +20,7 @@ export const ExtensionBanner: React.FC = () => {
 
         <div className="min-w-0 flex-1">
           <p className="font-bold text-white tracking-tight text-sm">
-            Install the Xainy Music extension
+            Install the StreamHub Music extension
           </p>
           <p className="text-white/50 text-xs mt-1 leading-relaxed">
             The companion extension connects your YouTube Music account — unlocking search,

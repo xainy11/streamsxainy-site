@@ -66,6 +66,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleSave = () => {
@@ -140,13 +149,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-fade-in" onClick={onClose}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="StreamHub Settings"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-fade-in"
+      onClick={onClose}
+    >
       <div 
         className="w-full max-w-2xl apple-glass-sidebar border border-[var(--border-subtle)] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex items-center justify-between bg-white/[0.02]">
+        <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-elevated)]/70">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-xl bg-[rgba(var(--primary-color),0.16)] text-[rgb(var(--primary-color))]">
               <Settings className="w-5 h-5" />
@@ -157,8 +172,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
             </div>
           </div>
           <button 
-            onClick={onClose} 
-            className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors"
+            type="button"
+            onClick={onClose}
+            aria-label="Close settings"
+            className="p-2.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -179,7 +196,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
         )}
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-white/10 px-6 bg-[var(--bg-main)]/30 overflow-x-auto">
+        <div className="flex border-b border-[var(--border-subtle)] px-6 bg-[var(--bg-main)]/40 overflow-x-auto">
           {[
             { id: 'appearance', label: 'Appearance', icon: Palette },
             { id: 'streaming', label: 'Playback', icon: Play },
@@ -303,7 +320,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                       setCustomHex(hex);
                       setActiveTheme(hex);
                     }}
-                    className="w-9 h-9 rounded-xl cursor-pointer border border-white/10 bg-transparent p-0.5 shrink-0"
+                    className="w-9 h-9 rounded-xl cursor-pointer border border-[var(--border-subtle)] bg-transparent p-0.5 shrink-0"
                   />
                   <input
                     type="text"
@@ -319,7 +336,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                     className="flex-1 bg-transparent text-xs font-mono font-bold text-[var(--text-main)] uppercase focus:outline-none"
                   />
                   <span
-                    className="w-6 h-6 rounded-full border border-white/20 shrink-0 shadow-inner"
+                    className="w-6 h-6 rounded-full border border-[var(--border-subtle)] shrink-0 shadow-inner"
                     style={{ backgroundColor: activeTheme.startsWith('#') ? activeTheme : customHex }}
                   />
                 </div>
@@ -374,7 +391,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                   type="button"
                   onClick={() => setAutoplayState(!autoplayNext)}
                   className={`w-12 h-6 rounded-full transition-colors relative p-0.5 ${
-                    autoplayNext ? 'bg-[rgb(var(--primary-color))]' : 'bg-zinc-700'
+                    autoplayNext ? 'bg-[rgb(var(--primary-color))]' : 'bg-[var(--border-color)]'
                   }`}
                 >
                   <div className={`w-5 h-5 rounded-full bg-white transition-transform ${autoplayNext ? 'translate-x-6' : 'translate-x-0'}`} />
@@ -390,7 +407,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
               <YouTubeMusicIcon className="w-5 h-5 shrink-0" />
               <SpotifyIcon className="w-5 h-5 shrink-0" />
               <p className="text-[11px] text-[var(--text-muted)] leading-snug">
-                Music playback is powered by YouTube Music and Spotify through the Xainy companion extension — manage it in Xainy Music Preferences.
+                Music playback is powered by YouTube Music and Spotify through the StreamHub Music companion extension — manage it in StreamHub Music Settings.
               </p>
             </div>
           )}
@@ -441,9 +458,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
               </div>
 
               {/* Clear History */}
-              <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <p className="text-sm font-bold text-red-400">Clear Watch History & Progress</p>
+                  <p className="text-sm font-bold text-red-500">Clear Watch History & Progress</p>
                   <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     Resets continue watching row and bookmarks on this device
                   </p>
@@ -466,7 +483,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                 ) : (
                   <button
                     onClick={() => setConfirmClear(true)}
-                    className="px-4 py-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 text-xs font-bold flex items-center gap-2 shrink-0"
+                    className="px-4 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-500 border border-red-500/30 text-xs font-bold flex items-center gap-2 shrink-0"
                   >
                     <Trash2 className="w-4 h-4" />
                     <span>Clear Data</span>
@@ -484,25 +501,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                 Connect external Torrentio / Stremio manifest URLs (add a FebBox addon to unlock the Direct Streams player):
               </p>
 
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   placeholder="Provider Name (e.g. Torrentio, FebBox)"
                   value={newProviderName}
                   onChange={e => setNewProviderName(e.target.value)}
-                  className="w-1/3 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)]"
+                  className="sm:w-1/3 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-xl px-3 py-2.5 text-xs text-[var(--text-main)]"
                 />
                 <input
                   type="text"
                   placeholder="Manifest URL (https://...)"
                   value={newProviderUrl}
                   onChange={e => setNewProviderUrl(e.target.value)}
-                  className="flex-1 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)]"
+                  className="flex-1 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-xl px-3 py-2.5 text-xs text-[var(--text-main)]"
                 />
                 <button
                   type="button"
                   onClick={handleAddProvider}
-                  className="px-4 py-2 rounded-xl bg-[rgb(var(--primary-color))] text-white text-xs font-bold flex items-center gap-1.5"
+                  className="px-4 py-2.5 rounded-xl bg-[rgb(var(--primary-color))] text-white text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Add
                 </button>
@@ -510,14 +527,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
 
               <div className="space-y-2 pt-2">
                 {providers.map((p, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-input)] border border-[var(--border-subtle)]">
-                    <div>
-                      <p className="text-xs font-bold text-[var(--text-main)]">{p.name}</p>
+                  <div key={idx} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--bg-input)] border border-[var(--border-subtle)]">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[var(--text-main)] truncate">{p.name}</p>
                       <p className="text-[10px] text-[var(--text-muted)] font-mono truncate max-w-sm">{p.url}</p>
                     </div>
                     <button
+                      type="button"
                       onClick={() => handleRemoveProvider(idx)}
-                      className="p-1.5 text-[var(--text-muted)] hover:text-red-400"
+                      aria-label={`Remove ${p.name}`}
+                      className="p-2 rounded-lg text-[var(--text-muted)] hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Search, Play, Star, ChevronLeft, ChevronRight, Clapperboard,
-  Tv, Home as HomeIcon, ListVideo, Loader2, PlayCircle,
+  Tv, Home as HomeIcon, ListVideo, Loader2, PlayCircle, Settings,
 } from 'lucide-react';
 import {
   getTrendingWeek, getPopularMovies, getPopularTV, getTopRatedMovies,
@@ -148,20 +148,28 @@ export const AppHome: React.FC = () => {
   const isLoading = trendingQ.isLoading || popularMoviesQ.isLoading;
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--bg-main)] text-white pb-24">
+    <div className="min-h-[100dvh] bg-[var(--bg-main)] text-[var(--text-main)] pb-24">
       {/* App header */}
-      <header className="sticky top-0 z-40 flex items-center gap-3 px-4 h-14 bg-[var(--bg-main)]/85 backdrop-blur-xl border-b border-white/5">
+      <header className="sticky top-0 z-40 flex items-center gap-3 px-4 h-14 bg-[var(--bg-main)]/85 backdrop-blur-xl border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[rgb(var(--primary-color))] to-blue-600 flex items-center justify-center">
             <Clapperboard className="w-4 h-4 text-white" />
           </div>
-          <span className="font-black tracking-tight text-[15px]">STREAMSXAINY</span>
+          <span className="font-black tracking-tight text-[15px]">StreamHub</span>
         </div>
         <div className="flex-1" />
         <button onClick={() => setTab('search')}
-          className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 hover:text-white transition-colors cursor-pointer"
+          className="p-2 rounded-xl bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
           aria-label="Search">
           <Search className="w-5 h-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event('streamhub:open-settings'))}
+          className="p-2 rounded-xl bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+          aria-label="Open settings"
+        >
+          <Settings className="w-5 h-5" />
         </button>
       </header>
 
