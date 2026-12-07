@@ -5,19 +5,16 @@ import { searchMedia } from '../services/tmdb';
 import { searchAnimeList, mapAniListToTMDB } from '../services/anilist';
 import { categorizeResults, rankSearchResults, getSpellCorrection } from '../services/searchUtils';
 import { MediaCard } from '../components/MediaCard';
-import { TMDBResult, MediaType } from '../types';
-import { POSTER_FALLBACK_SVG } from '../constants';
+import { TMDBResult } from '../types';
 import { 
-  Search as SearchIcon, Ghost, Film, Tv, User, 
-  X, Music, Play
+  Search as SearchIcon, Ghost, Film, Tv, User, X
 } from 'lucide-react';
-import type { MusicTrack } from '../src/modules/music/types';
 
 interface SearchProps {
   onSelect: (item: TMDBResult) => void;
 }
 
-type FilterTab = 'all' | 'movie' | 'tv' | 'anime' | 'music' | 'person';
+type FilterTab = 'all' | 'movie' | 'tv' | 'anime' | 'person';
 
 export const Search: React.FC<SearchProps> = ({ onSelect }) => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -57,25 +54,6 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
     enabled: !!query.trim(),
     staleTime: 1000 * 60 * 5,
   });
-
-  // Query for StreamHub Music tracks in parallel (lazy-loaded)
-  const { data: musicResultsRaw, isLoading: isMusicLoading } = useQuery({
-    queryKey: ['search-music', query],
-    queryFn: async () => {
-      const { searchInnerTube } = await import('../src/modules/music/api/innertube');
-      return searchInnerTube(query);
-    },
-    enabled: query.trim().length >= 2,
-    staleTime: 1000 * 60 * 5,
-  });
-
-  const musicTracks: MusicTrack[] = musicResultsRaw ?? [];
-
-  const handlePlayMusicTrack = async (track: MusicTrack) => {
-    const { useMusicPlayerStore } = await import('../src/modules/music/store/useMusicPlayerStore');
-    useMusicPlayerStore.getState().playTrack(track, musicTracks);
-    navigate('/music');
-  };
 
   // Map AniList results to standard TMDBResult
   const animeResults: TMDBResult[] = useMemo(() => {
@@ -146,14 +124,7 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
 
   const quickSearches = ['The Outlaws', 'AKA', 'Unstoppable', 'Havoc', 'The Judge from Hell', 'Demon Slayer', 'Solo Leveling', 'Jujutsu Kaisen'];
 
-  const isLoading = isTmdbLoading || isAnimeLoading || isMusicLoading;
-
-  const formatDuration = (secs?: number) => {
-    if (!secs || secs <= 0) return '';
-    const m = Math.floor(secs / 60);
-    const s = Math.floor(secs % 60);
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
-  };
+  const isLoading = isTmdbLoading || isAnimeLoading;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 min-h-screen animate-fade-in text-[var(--text-main)]">
@@ -167,7 +138,8 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
               type="text"
               value={inputVal}
               onChange={(e) => setInputVal(e.target.value)}
-              placeholder="Search movies, TV shows, anime, actors, or songs..."
+              placeholder="Search movies, TV shows, anime, or actors..."
+              aria-label="Search movies, TV shows, anime, or actors"
               className="w-full bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-main)] placeholder-[var(--text-muted)] rounded-2xl pl-12 pr-28 py-3.5 sm:py-4 text-base sm:text-lg focus:outline-none focus:ring-2 focus:ring-[rgb(var(--primary-color))] shadow-lg transition-all"
             />
             {inputVal && (
@@ -220,12 +192,12 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
               <span className="text-[rgb(var(--primary-color))] truncate max-w-sm sm:max-w-md">"{query}"</span>
             </h1>
             <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1 tabular-nums">
-              Found {combinedAll.length} titles{musicTracks.length > 0 ? ` and ${musicTracks.length} songs` : ''} across StreamHub.
+              Found {combinedAll.length} {combinedAll.length === 1 ? 'title' : 'titles'} across StreamHub.
             </p>
           </div>
 
           {/* Filter Tabs */}
-          {(combinedAll.length > 0 || musicTracks.length > 0) && (
+          {combinedAll.length > 0 && (
             <div className="flex items-center gap-1.5 apple-glass-pill p-1 rounded-xl text-xs font-semibold self-start sm:self-auto overflow-x-auto max-w-full tabular-nums">
               <button
                 type="button"
@@ -236,7 +208,7 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
-                All ({combinedAll.length + musicTracks.length})
+                All ({combinedAll.length})
               </button>
               <button
                 type="button"
@@ -273,20 +245,6 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
                   }`}
                 >
                   <span>Anime ({animeResults.length})</span>
-                </button>
-              )}
-              {musicTracks.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('music')}
-                  className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
-                    activeTab === 'music'
-                      ? 'bg-[rgb(var(--primary-color))] text-white'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                  }`}
-                >
-                  <Music className="w-3 h-3" />
-                  <span>Music ({musicTracks.length})</span>
                 </button>
               )}
               {categorized.people.length > 0 && (
@@ -331,7 +289,7 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
       )}
 
       {/* Loading State */}
-      {isLoading && !tmdbResults && !animeRawResults && musicTracks.length === 0 ? (
+      {isLoading && !tmdbResults && !animeRawResults ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
           {[...Array(12)].map((_, idx) => (
             <div key={idx} className="space-y-2.5">
@@ -341,117 +299,14 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
             </div>
           ))}
         </div>
-      ) : activeTab === 'music' && musicTracks.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 animate-fade-in">
-          {musicTracks.map((track) => (
-            <button
-              key={track.id}
-              type="button"
-              onClick={() => handlePlayMusicTrack(track)}
-              className="group flex items-center gap-3.5 p-3 rounded-2xl bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.55)] text-left transition-all cursor-pointer"
-            >
-              <div className="relative w-14 h-14 rounded-xl overflow-hidden bg-[var(--bg-elevated)] shrink-0">
-                <img
-                  src={track.artwork}
-                  alt={track.title}
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = POSTER_FALLBACK_SVG;
-                  }}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                />
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <Play className="w-5 h-5 text-white fill-current ml-0.5" />
-                </div>
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-bold text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
-                  {track.title}
-                </h3>
-                <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
-                  {track.artist}{track.album ? ` · ${track.album}` : ''}
-                </p>
-              </div>
-              {track.duration ? (
-                <span className="text-xs font-mono tabular-nums text-[var(--text-muted)] shrink-0">
-                  {formatDuration(track.duration)}
-                </span>
-              ) : null}
-            </button>
+      ) : filteredItems && filteredItems.length > 0 ? (
+        /* Results Grid */
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6 animate-in fade-in slide-in-from-bottom-3">
+          {filteredItems.map(item => (
+            <div key={`${item.media_type || 'media'}_${item.id}`} className="flex flex-col">
+              <MediaCard item={item} onClick={onSelect} />
+            </div>
           ))}
-        </div>
-      ) : (filteredItems && filteredItems.length > 0) || (activeTab === 'all' && musicTracks.length > 0) ? (
-        /* Results Grid + Music Highlights */
-        <div className="space-y-10 animate-in fade-in slide-in-from-bottom-3">
-          {activeTab === 'all' && musicTracks.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold text-[var(--text-main)] flex items-center gap-2">
-                  <Music className="w-4 h-4 text-[rgb(var(--primary-color))]" />
-                  <span>StreamHub Music Matches</span>
-                </h2>
-                {musicTracks.length > 3 && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('music')}
-                    className="text-xs font-semibold text-[rgb(var(--primary-color))] hover:underline cursor-pointer"
-                  >
-                    View all {musicTracks.length} songs
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {musicTracks.slice(0, 3).map((track) => (
-                  <button
-                    key={track.id}
-                    type="button"
-                    onClick={() => handlePlayMusicTrack(track)}
-                    className="group flex items-center gap-3 p-2.5 rounded-2xl bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.55)] text-left transition-all cursor-pointer"
-                  >
-                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-[var(--bg-elevated)] shrink-0">
-                      <img
-                        src={track.artwork}
-                        alt={track.title}
-                        referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src = POSTER_FALLBACK_SVG;
-                        }}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                      />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <Play className="w-4 h-4 text-white fill-current ml-0.5" />
-                      </div>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-sm font-semibold text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
-                        {track.title}
-                      </h3>
-                      <p className="text-xs text-[var(--text-muted)] truncate">
-                        {track.artist}
-                      </p>
-                    </div>
-                    {track.duration ? (
-                      <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)] shrink-0">
-                        {formatDuration(track.duration)}
-                      </span>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {filteredItems.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
-              {filteredItems.map(item => (
-                <div key={`${item.media_type || 'media'}_${item.id}`} className="flex flex-col">
-                  <MediaCard item={item} onClick={onSelect} />
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       ) : query ? (
         /* No Results Empty State */
@@ -493,7 +348,7 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
           </div>
           <h2 className="font-display text-xl font-bold text-[var(--text-main)] mb-2">Search the Catalog</h2>
           <p className="text-sm text-[var(--text-muted)] max-w-sm">
-            Search across movies, television series, anime, and StreamHub Music tracks.
+            Search across movies, television series, anime, and cast or crew.
           </p>
         </div>
       )}
