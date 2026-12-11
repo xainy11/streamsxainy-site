@@ -1017,20 +1017,23 @@ export const Details: React.FC = () => {
                   />
                 </button>
                 <div className="flex flex-col justify-center min-w-0 flex-1">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex items-center gap-2 mb-1 text-xs">
                     {isAnime ? (
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))]">
+                      <span className="font-semibold text-[rgb(var(--primary-color))]">
                         Anime Series
                       </span>
                     ) : (
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))]">
+                      <span className="font-semibold text-[rgb(var(--primary-color))]">
                         {type === MediaType.TV ? 'Series' : 'Feature Film'}
                       </span>
                     )}
                     {certification && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded border border-white/20 text-white/80 font-mono font-medium">
-                        {certification}
-                      </span>
+                      <>
+                        <span aria-hidden="true" className="text-white/35">·</span>
+                        <span className="text-white/80 font-mono font-medium">
+                          {certification}
+                        </span>
+                      </>
                     )}
                   </div>
                   {officialLogo && !logoLoadFailed ? (
@@ -1077,25 +1080,31 @@ export const Details: React.FC = () => {
 
               {/* Desktop Header */}
               <div className="hidden lg:block mb-4">
-                <div className="flex items-center gap-3 mb-2.5">
+                <div className="flex items-center gap-2.5 mb-2.5 text-xs">
                   {isAnime ? (
-                    <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[rgb(var(--primary-color))]">
+                    <span className="font-semibold text-[rgb(var(--primary-color))]">
                       Anime Series
                     </span>
                   ) : (
-                    <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[rgb(var(--primary-color))]">
+                    <span className="font-semibold text-[rgb(var(--primary-color))]">
                       {type === MediaType.TV ? 'Television Series' : 'Feature Film'}
                     </span>
                   )}
                   {certification && (
-                    <span className="text-xs px-2 py-0.5 rounded border border-white/25 text-white/90 font-mono font-semibold">
-                      {certification}
-                    </span>
+                    <>
+                      <span aria-hidden="true" className="text-white/35">·</span>
+                      <span className="text-white/85 font-mono font-medium">
+                        {certification}
+                      </span>
+                    </>
                   )}
                   {(fetchedDetail?.status || detail?.status) && (
-                    <span className="text-xs text-white/60 font-medium">
-                      {fetchedDetail?.status || detail?.status}
-                    </span>
+                    <>
+                      <span aria-hidden="true" className="text-white/35">·</span>
+                      <span className="text-white/65 font-medium">
+                        {fetchedDetail?.status || detail?.status}
+                      </span>
+                    </>
                   )}
                 </div>
 

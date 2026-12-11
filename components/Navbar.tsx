@@ -333,7 +333,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
 
                 {/* Navigation List */}
                 <div className="px-3.5 py-2 space-y-1">
-                  <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+                  <div className="px-2 pb-1 text-xs font-medium text-[var(--text-muted)]">
                     Browse
                   </div>
                   {navLinks.map(link => {
@@ -387,7 +387,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
                 {/* Quick Genres */}
                 <div className="px-4 py-4 mt-2 border-t border-[var(--glass-border)]">
                   <div className="flex items-center justify-between mb-2.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">Genres</span>
+                    <span className="text-xs font-medium text-[var(--text-muted)]">Genres</span>
                     <button
                       type="button"
                       onClick={() => {

@@ -437,22 +437,17 @@ export const LiveTV: React.FC = () => {
       {/* Header */}
       <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5 shrink-0">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] to-violet-700 ring-1 ring-inset ring-white/25 flex items-center justify-center text-white shadow-md shadow-[rgb(var(--primary-color))]/30 shrink-0">
-              <Tv2 className="w-4 h-4" />
-            </div>
-            <div>
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-tight">Live TV</h1>
-              <p className="text-xs text-[var(--text-muted)] tabular-nums">
-                {channels.length.toLocaleString()} channels · {filteredChannels.length.toLocaleString()} shown
-              </p>
-            </div>
+          <div>
+            <h1 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-tight">Live TV</h1>
+            <p className="text-xs text-[var(--text-muted)] tabular-nums">
+              {channels.length.toLocaleString()} channels · {filteredChannels.length.toLocaleString()} shown
+            </p>
           </div>
 
           {activeChannel && (
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-subtle)] text-xs">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
-              <span className="font-bold text-[var(--text-main)] truncate max-w-[220px]">{activeChannel.name}</span>
+            <div className="hidden sm:flex items-center gap-2 text-xs text-[var(--text-muted)]">
+              <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+              <span className="font-semibold text-[var(--text-main)] truncate max-w-[220px]">{activeChannel.name}</span>
             </div>
           )}
         </div>
@@ -557,16 +552,9 @@ export const LiveTV: React.FC = () => {
                 )}
                 <div className="flex-1 min-w-0">
                   <h2 className="text-lg font-bold text-[var(--text-main)] truncate">{activeChannel.name}</h2>
-                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                    {(activeChannel.categories?.length ? activeChannel.categories : parseCategoryTags(activeChannel.group)).map((cat) => (
-                      <span
-                        key={cat}
-                        className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-muted)]"
-                      >
-                        {cat}
-                      </span>
-                    ))}
-                  </div>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
+                    {(activeChannel.categories?.length ? activeChannel.categories : parseCategoryTags(activeChannel.group)).join(' · ')}
+                  </p>
                 </div>
                 <button
                   type="button"

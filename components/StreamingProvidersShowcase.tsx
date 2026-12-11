@@ -106,14 +106,9 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium text-[var(--text-muted)] mb-1">
-            By platform
-          </p>
-          <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-tight">
-            Streaming Channels
-          </h2>
-        </div>
+        <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-tight">
+          Streaming Channels
+        </h2>
 
         <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
           <div className="flex items-center apple-glass-pill p-1 rounded-xl">
@@ -240,12 +235,12 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
               />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
-                Streaming {mediaType === MediaType.MOVIE ? 'films' : 'series'} on
-              </p>
               <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight truncate">
                 {selectedProvider.name}
               </h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                {mediaType === MediaType.MOVIE ? 'Movies' : 'Series'}
+              </p>
             </div>
           </div>
 

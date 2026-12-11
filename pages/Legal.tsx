@@ -14,10 +14,10 @@ const LegalLayout: React.FC<{ title: string; icon: React.ElementType; children: 
           <Icon className="w-6 h-6 text-[rgb(var(--primary-color))]" />
         </div>
         <div>
-          <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)] block mb-1">
-            Last updated {LAST_UPDATED}
-          </span>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text-main)] tracking-tight">{title}</h1>
+          <p className="text-xs text-[var(--text-muted)] mt-1">
+            Last updated {LAST_UPDATED}
+          </p>
         </div>
       </div>
 
