@@ -1,14 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "name": "StreamHub",
-  "description": "A movie and TV show discovery platform powered by TMDB.",
-  "url": "https://streamsxainy.vercel.app",
+  "name": "Xainy",
+  "description": "A movie, TV show, anime, live sports, live TV, and music platform.",
+  "url": "https://www.xainy.me",
   "version": "1.0.0",
   "capabilities": [
     "movie-discovery",
     "tv-discovery",
     "anime-tracking",
     "sports-schedules",
-    "live-tv"
+    "live-tv",
+    "music-streaming"
   ]
 }

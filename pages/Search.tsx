@@ -140,7 +140,7 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
               onChange={(e) => setInputVal(e.target.value)}
               placeholder="Search movies, TV shows, anime, or actors..."
               aria-label="Search movies, TV shows, anime, or actors"
-              className="w-full bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-main)] placeholder-[var(--text-muted)] rounded-2xl pl-12 pr-28 py-3.5 sm:py-4 text-base sm:text-lg focus:outline-none focus:ring-2 focus:ring-[rgb(var(--primary-color))] shadow-lg transition-all"
+              className="w-full bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-main)] placeholder-[var(--text-muted)] rounded-xl pl-12 pr-28 py-3.5 sm:py-4 text-base sm:text-lg focus:outline-none focus:ring-2 focus:ring-[rgb(var(--primary-color))] transition-colors"
             />
             {inputVal && (
               <button
@@ -155,7 +155,7 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
             )}
             <button
               type="submit"
-              className="absolute right-2.5 px-4 py-2 bg-[rgb(var(--primary-color))] hover:brightness-110 text-white font-semibold text-sm rounded-xl transition-all shadow-md"
+              className="absolute right-2 px-4 py-2 bg-[var(--text-main)] hover:opacity-90 text-[var(--bg-main)] font-semibold text-sm rounded-lg transition-opacity cursor-pointer"
             >
               Search
             </button>
@@ -192,19 +192,19 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
               <span className="text-[rgb(var(--primary-color))] truncate max-w-sm sm:max-w-md">"{query}"</span>
             </h1>
             <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1 tabular-nums">
-              Found {combinedAll.length} {combinedAll.length === 1 ? 'title' : 'titles'} across StreamHub.
+              Found {combinedAll.length} {combinedAll.length === 1 ? 'title' : 'titles'} across Xainy.
             </p>
           </div>
 
           {/* Filter Tabs */}
           {combinedAll.length > 0 && (
-            <div className="flex items-center gap-1.5 apple-glass-pill p-1 rounded-xl text-xs font-semibold self-start sm:self-auto overflow-x-auto max-w-full tabular-nums">
+            <div className="flex items-center gap-1.5 bg-[var(--bg-card)] border border-[var(--border-subtle)] p-1 rounded-lg text-xs font-semibold self-start sm:self-auto overflow-x-auto max-w-full tabular-nums">
               <button
                 type="button"
                 onClick={() => setActiveTab('all')}
-                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer shrink-0 ${
                   activeTab === 'all'
-                    ? 'bg-[rgb(var(--primary-color))] text-white'
+                    ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
@@ -213,9 +213,9 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
               <button
                 type="button"
                 onClick={() => setActiveTab('movie')}
-                className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                className={`px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
                   activeTab === 'movie'
-                    ? 'bg-[rgb(var(--primary-color))] text-white'
+                    ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
@@ -225,9 +225,9 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
               <button
                 type="button"
                 onClick={() => setActiveTab('tv')}
-                className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                className={`px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
                   activeTab === 'tv'
-                    ? 'bg-[rgb(var(--primary-color))] text-white'
+                    ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
@@ -238,9 +238,9 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
                 <button
                   type="button"
                   onClick={() => setActiveTab('anime')}
-                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
+                  className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer shrink-0 ${
                     activeTab === 'anime'
-                      ? 'bg-[rgb(var(--primary-color))] text-white'
+                      ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
@@ -251,9 +251,9 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
                 <button
                   type="button"
                   onClick={() => setActiveTab('person')}
-                  className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                  className={`px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
                     activeTab === 'person'
-                      ? 'bg-[rgb(var(--primary-color))] text-white'
+                      ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
@@ -293,7 +293,7 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
           {[...Array(12)].map((_, idx) => (
             <div key={idx} className="space-y-2.5">
-              <div className="aspect-[2/3] skeleton-loader rounded-2xl border border-[var(--border-subtle)]" />
+              <div className="aspect-[2/3] skeleton-loader rounded-lg border border-[var(--border-subtle)]" />
               <div className="h-3.5 w-4/5 skeleton-loader rounded" />
               <div className="h-3 w-1/2 skeleton-loader rounded" />
             </div>
@@ -311,7 +311,7 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
       ) : query ? (
         /* No Results Empty State */
         <div className="flex flex-col items-center justify-center py-28 text-center text-[var(--text-muted)]">
-          <div className="w-20 h-20 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)] flex items-center justify-center mb-6">
+          <div className="w-20 h-20 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] flex items-center justify-center mb-6">
             <Ghost className="w-10 h-10 text-[var(--text-muted)] opacity-50" />
           </div>
           <h2 className="text-2xl font-bold text-[var(--text-main)] mb-2">No matching titles found</h2>
@@ -322,19 +322,19 @@ export const Search: React.FC<SearchProps> = ({ onSelect }) => {
           <div className="flex flex-wrap gap-3 justify-center">
             <button 
               onClick={() => navigate('/discover')}
-              className="px-6 py-2.5 bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl hover:bg-[var(--bg-hover)] transition-colors font-bold text-sm text-[var(--text-main)]"
+              className="px-6 py-2.5 bg-[var(--bg-card)] border border-[var(--border-color)] rounded-lg hover:bg-[var(--bg-hover)] transition-colors font-semibold text-sm text-[var(--text-main)] cursor-pointer"
             >
               Explore Discover
             </button>
             <button 
               onClick={() => navigate('/anime')}
-              className="px-6 py-2.5 bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl hover:bg-[var(--bg-hover)] transition-colors font-bold text-sm text-pink-400"
+              className="px-6 py-2.5 bg-[var(--bg-card)] border border-[var(--border-color)] rounded-lg hover:bg-[var(--bg-hover)] transition-colors font-semibold text-sm text-[var(--text-main)] cursor-pointer"
             >
               Browse Anime
             </button>
             <button 
               onClick={() => navigate('/')}
-              className="px-6 py-2.5 bg-[rgb(var(--primary-color))] rounded-xl hover:brightness-110 transition-all font-bold text-sm text-white shadow-lg"
+              className="px-6 py-2.5 bg-[var(--text-main)] rounded-lg hover:opacity-90 transition-opacity font-semibold text-sm text-[var(--bg-main)] cursor-pointer"
             >
               Back to Home
             </button>

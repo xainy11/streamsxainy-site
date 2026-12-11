@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://streamsxainy.vercel.app/sitemap.xml
+Sitemap: https://www.xainy.me/sitemap.xml

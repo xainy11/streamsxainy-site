@@ -8,7 +8,7 @@ const LAST_UPDATED = 'November 2026';
 
 const LegalLayout: React.FC<{ title: string; icon: React.ElementType; children: React.ReactNode }> = ({ title, icon: Icon, children }) => (
   <div className="relative max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16 min-h-screen animate-fade-in">
-    <div className="relative bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-2xl p-6 sm:p-10 md:p-12">
+    <div className="relative bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-xl p-6 sm:p-10 md:p-12">
       <div className="flex items-center gap-4 mb-10 border-b border-[var(--border-subtle)] pb-7">
         <div className="shrink-0 bg-[var(--bg-main)] border border-[var(--border-subtle)] p-3.5 rounded-xl">
           <Icon className="w-6 h-6 text-[rgb(var(--primary-color))]" />
@@ -69,26 +69,26 @@ export const DMCA: React.FC = () => (
   <LegalLayout title="DMCA Policy" icon={AlertTriangle}>
     <h3>1. Overview</h3>
     <p>
-      StreamHub respects the intellectual property rights of others and expects its users to do the same.
-      StreamHub is a discovery and playback-aggregation platform: we do not host, upload, store, or transmit
+      Xainy respects the intellectual property rights of others and expects its users to do the same.
+      Xainy is a discovery and playback-aggregation platform: we do not host, upload, store, or transmit
       video files on our own servers. Playback is provided through embedded third-party players and publicly
       accessible stream sources, over which we exercise no control.
     </p>
     <p>
       Because we do not host the underlying content, we cannot remove an infringing file from its origin host.
       What we <em>can</em> do — and will do promptly upon a valid notice — is remove the page, metadata, and
-      links on StreamHub that reference the allegedly infringing material.
+      links on Xainy that reference the allegedly infringing material.
     </p>
 
     <h3>2. Filing a Takedown Notice</h3>
     <p>
-      If you believe content accessible through StreamHub infringes your copyright, send a written notice to{' '}
+      If you believe content accessible through Xainy infringes your copyright, send a written notice to{' '}
       <strong>{CONTACT_EMAIL}</strong> containing <strong>all</strong> of the following (per 17 U.S.C. § 512(c)(3)):
     </p>
     <ul className="list-disc pl-5 space-y-2">
       <li>Your physical or electronic signature, or that of a person authorized to act on behalf of the copyright owner.</li>
       <li>Identification of the copyrighted work claimed to be infringed (e.g., title, registration number, or URL).</li>
-      <li>Identification of the infringing material with enough detail for us to locate it — including the StreamHub page URL(s) and the title/identifier of the content.</li>
+      <li>Identification of the infringing material with enough detail for us to locate it — including the Xainy page URL(s) and the title/identifier of the content.</li>
       <li>Your contact information: name, mailing address, telephone number, and email address.</li>
       <li>A statement that you have a good-faith belief that use of the material is not authorized by the copyright owner, its agent, or the law.</li>
       <li>A statement, made under penalty of perjury, that the information in your notice is accurate and that you are the copyright owner or authorized to act on their behalf.</li>
@@ -104,13 +104,13 @@ export const DMCA: React.FC = () => (
       <strong>{CONTACT_EMAIL}</strong> including: your signature; identification of the removed material and
       its prior location; a statement under penalty of perjury that you have a good-faith belief the removal
       was a mistake; your contact information; and consent to the jurisdiction of the federal district court
-      for your address (or, if outside the US, any district where StreamHub may be found).
+      for your address (or, if outside the US, any district where Xainy may be found).
     </p>
 
     <h3>4. Repeat Infringers</h3>
     <p>
       We maintain a policy of terminating, where appropriate, users or repeat partners who are the subject of
-      multiple valid infringement notifications. Because StreamHub does not require user accounts, enforcement
+      multiple valid infringement notifications. Because Xainy does not require user accounts, enforcement
       applies to any channel (including our public repository) used to report or distribute links.
     </p>
   </LegalLayout>
@@ -120,12 +120,12 @@ export const Privacy: React.FC = () => (
   <LegalLayout title="Privacy Policy" icon={Lock}>
     <h3>1. What We Collect</h3>
     <p>
-      StreamHub requires no account registration. We do not knowingly collect names, email addresses, or other
+      Xainy requires no account registration. We do not knowingly collect names, email addresses, or other
       directly identifying information for core browsing. Data we do handle:
     </p>
     <ul className="list-disc pl-5 space-y-2">
       <li><strong>Local storage:</strong> watchlist, viewing history, playback progress, settings, theme, and provider preferences — stored entirely in your browser and never transmitted to us.</li>
-      <li><strong>Companion extension data:</strong> if you install the StreamHub Music companion extension, it reads your YouTube/Spotify session cookies <em>locally in your browser</em> to enable account features. Credentials are not sent to StreamHub servers.</li>
+      <li><strong>Companion extension data:</strong> if you install the Xainy Music companion extension, it reads your YouTube/Spotify session cookies <em>locally in your browser</em> to enable account features. Credentials are not sent to Xainy servers.</li>
       <li><strong>Listen Together rooms:</strong> if you join a sync room, room state (track, position, chat messages) is stored via our Supabase backend and visible to other participants in that room.</li>
       <li><strong>Server logs:</strong> like any website, our hosting provider (Vercel) processes standard request metadata (IP address, user agent, timestamps) for delivery, security, and abuse prevention.</li>
     </ul>
@@ -134,7 +134,7 @@ export const Privacy: React.FC = () => (
     <p>
       Video playback is delivered through <strong>third-party embedded players</strong> (e.g., VidSrc, VidLink,
       iShowStream, and similar services). These embeds may set their own cookies, run analytics, or log your IP
-      address and viewing activity under <em>their</em> privacy policies — StreamHub cannot control or accept
+      address and viewing activity under <em>their</em> privacy policies — Xainy cannot control or accept
       responsibility for their data practices. We recommend reviewing the privacy policy of any embed provider
       you use, or using an ad/tracker blocker.
     </p>
@@ -151,7 +151,7 @@ export const Privacy: React.FC = () => (
 
     <h3>4. Children's Privacy</h3>
     <p>
-      StreamHub is not directed at children under 13 and we do not knowingly collect personal information from
+      Xainy is not directed at children under 13 and we do not knowingly collect personal information from
       children. Some embedded content may be age-restricted; parental discretion is advised.
     </p>
 
@@ -169,14 +169,14 @@ export const Terms: React.FC = () => (
   <LegalLayout title="Terms of Service" icon={FileText}>
     <h3>1. Acceptance of Terms</h3>
     <p>
-      By accessing and using StreamHub, you agree to be bound by these Terms. If you do not agree, do not use
+      By accessing and using Xainy, you agree to be bound by these Terms. If you do not agree, do not use
       the service. You must be at least 13 years old (or the age of digital consent in your jurisdiction) to use
-      StreamHub.
+      Xainy.
     </p>
 
     <h3>2. The Service</h3>
     <p>
-      StreamHub aggregates metadata and provides playback through third-party embed providers. We do not own,
+      Xainy aggregates metadata and provides playback through third-party embed providers. We do not own,
       host, or distribute any video content, and make no warranties regarding the availability, legality, or
       quality of third-party streams. Features may change or be discontinued at any time.
     </p>
@@ -186,14 +186,14 @@ export const Terms: React.FC = () => (
     <ul className="list-disc pl-5 space-y-2">
       <li>Use the service for any unlawful purpose or to infringe intellectual-property rights.</li>
       <li>Scrape, overload, reverse-engineer, or interfere with the service's infrastructure or APIs.</li>
-      <li>Resell, republish, or commercially exploit content accessed through StreamHub.</li>
+      <li>Resell, republish, or commercially exploit content accessed through Xainy.</li>
       <li>Use Listen Together or other social features to harass, abuse, or impersonate others.</li>
     </ul>
 
     <h3>4. Intellectual Property & Copyright</h3>
     <p>
       Metadata, artwork, and listings are sourced from TMDB and similar providers and remain the property of
-      their respective owners. If you believe content on StreamHub infringes your rights, see our{' '}
+      their respective owners. If you believe content on Xainy infringes your rights, see our{' '}
       <Link to="/dmca" className="text-[rgb(var(--primary-color))] hover:underline">DMCA Policy</Link> for the
       takedown process. We terminate access for repeat infringers where applicable.
     </p>
@@ -207,21 +207,21 @@ export const Terms: React.FC = () => (
 
     <h3>6. Limitation of Liability</h3>
     <p>
-      To the maximum extent permitted by law, StreamHub and its operators shall not be liable for any indirect,
+      To the maximum extent permitted by law, Xainy and its operators shall not be liable for any indirect,
       incidental, special, consequential, or punitive damages, or for lost profits, data, or goodwill, arising
       from your use of the service.
     </p>
 
     <h3>7. Third-Party Services</h3>
     <p>
-      StreamHub relies on third-party services (TMDB, embed providers, Supabase, Vercel, and optionally the
+      Xainy relies on third-party services (TMDB, embed providers, Supabase, Vercel, and optionally the
       companion browser extension). Your use of those services is governed by their own terms and privacy
       policies; we are not responsible for their acts or omissions.
     </p>
 
     <h3>8. Changes to These Terms</h3>
     <p>
-      We may update these Terms from time to time. Continued use of StreamHub after changes take effect
+      We may update these Terms from time to time. Continued use of Xainy after changes take effect
       constitutes acceptance. Material changes will be reflected by the "Last updated" date above.
     </p>
 

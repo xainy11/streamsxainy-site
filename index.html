@@ -5,7 +5,7 @@
     <script>
       // Apply saved color mode immediately before first paint to prevent theme flash.
       try {
-        var savedMode = localStorage.getItem('streamhub_mode');
+        var savedMode = localStorage.getItem('xainy_mode') || localStorage.getItem('streamhub_mode');
         document.documentElement.setAttribute('data-theme', savedMode === 'light' ? 'light' : 'dark');
       } catch (e) {
         document.documentElement.setAttribute('data-theme', 'dark');
@@ -37,42 +37,42 @@
       })();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>StreamHub — Movies, Shows, Sports, Live TV & Music</title>
-    <meta name="description" content="Stream movies & TV shows, live sports and matches, live TV, and StreamHub Music — all in one place." />
+    <title>Xainy — Movies, Shows, Sports, Live TV & Music</title>
+    <meta name="description" content="Stream movies & TV shows, live sports and matches, live TV, and Xainy Music — all in one place." />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="StreamHub" />
+    <meta name="apple-mobile-web-app-title" content="Xainy" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://streamsxainy-site.vercel.app/" />
-    <meta property="og:title" content="StreamHub — Movies, Shows, Sports, Live TV & Music" />
-    <meta property="og:description" content="Stream movies & TV shows, catch live sports and matches, watch live TV, and listen with StreamHub Music — all in one place." />
-    <meta property="og:image" content="https://streamsxainy-site.vercel.app/og-image.png?v=2" />
-    <meta property="og:image:secure_url" content="https://streamsxainy-site.vercel.app/og-image.png?v=2" />
+    <meta property="og:url" content="https://www.xainy.me/" />
+    <meta property="og:title" content="Xainy — Movies, Shows, Sports, Live TV & Music" />
+    <meta property="og:description" content="Stream movies & TV shows, catch live sports and matches, watch live TV, and listen with Xainy Music — all in one place." />
+    <meta property="og:image" content="https://www.xainy.me/og-image.png?v=2" />
+    <meta property="og:image:secure_url" content="https://www.xainy.me/og-image.png?v=2" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="StreamHub — movies, shows, sports, live TV and music" />
+    <meta property="og:image:alt" content="Xainy — movies, shows, sports, live TV and music" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="StreamHub — Movies, Shows, Sports, Live TV & Music" />
-    <meta name="twitter:description" content="Stream movies & TV shows, catch live sports and matches, watch live TV, and listen with StreamHub Music — all in one place." />
-    <meta name="twitter:image" content="https://streamsxainy-site.vercel.app/og-image.png?v=2" />
-    <meta name="twitter:image:alt" content="StreamHub social preview" />
+    <meta name="twitter:title" content="Xainy — Movies, Shows, Sports, Live TV & Music" />
+    <meta name="twitter:description" content="Stream movies & TV shows, catch live sports and matches, watch live TV, and listen with Xainy Music — all in one place." />
+    <meta name="twitter:image" content="https://www.xainy.me/og-image.png?v=2" />
+    <meta name="twitter:image:alt" content="Xainy social preview" />
 
     <!-- Favicon / Website Tab Logo -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate icon" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0B0B0D" />
     <meta name="google-site-verification" content="z0A-HvFgSkQfmY49ynZlHBrB66VB7yDRPajN_fnzX-I" />
 
     <!-- Performance & Fonts: Preconnect & DNS-Prefetch -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="preconnect" href="https://image.tmdb.org" crossorigin />
     <link rel="dns-prefetch" href="https://image.tmdb.org" />
     <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />

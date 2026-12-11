@@ -122,7 +122,7 @@ export const SiteMusicPlayerBar: React.FC = () => {
   return (
     <aside
       aria-label="Site-wide mini music player"
-      className="fixed bottom-[calc(0.85rem+env(safe-area-inset-bottom))] lg:bottom-5 right-3 left-3 sm:left-auto sm:w-[376px] z-40 rounded-2xl bg-[var(--bg-card)]/92 backdrop-blur-2xl border border-[var(--border-color)] shadow-[0_18px_50px_rgba(0,0,0,0.45)] overflow-hidden transition-all duration-200"
+      className="fixed bottom-[calc(0.85rem+env(safe-area-inset-bottom))] lg:bottom-5 right-3 left-3 sm:left-auto sm:w-[376px] z-40 rounded-lg bg-[var(--bg-card)]/95 backdrop-blur-xl border border-[var(--border-subtle)] shadow-[0_18px_50px_rgba(0,0,0,0.45)] overflow-hidden transition-all duration-200"
     >
       {/* Interactive Slim Seek Bar along top border */}
       <div
@@ -148,8 +148,8 @@ export const SiteMusicPlayerBar: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/music')}
-          className="relative w-11 h-11 rounded-xl overflow-hidden shrink-0 bg-black/40 border border-[var(--border-subtle)] cursor-pointer group"
-          title="Open StreamHub Music"
+          className="relative w-11 h-11 rounded-md overflow-hidden shrink-0 bg-black/40 border border-[var(--border-subtle)] cursor-pointer group"
+          title="Open Xainy Music"
         >
           {currentTrack.artwork ? (
             <img
@@ -169,7 +169,7 @@ export const SiteMusicPlayerBar: React.FC = () => {
           type="button"
           onClick={() => navigate('/music')}
           className="flex-1 min-w-0 text-left cursor-pointer"
-          title="Return to StreamHub Music"
+          title="Return to Xainy Music"
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-xs sm:text-sm font-bold text-[var(--text-main)] truncate">
@@ -198,9 +198,9 @@ export const SiteMusicPlayerBar: React.FC = () => {
             )}
           </div>
           <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] truncate mt-0.5">
-            <span className="truncate">{currentTrack.artist || 'StreamHub Music'}</span>
+            <span className="truncate">{currentTrack.artist || 'Xainy Music'}</span>
             {!currentTrack.isLive && totalDur > 0 && (
-              <span className="shrink-0 font-mono text-[10px] opacity-80">
+              <span className="shrink-0 font-mono text-[10px] opacity-80 tabular-nums">
                 · {formatShortTime(currentTime)}/{formatShortTime(totalDur)}
               </span>
             )}
@@ -214,7 +214,7 @@ export const SiteMusicPlayerBar: React.FC = () => {
             onClick={handleTogglePlay}
             disabled={isGuestRestricted}
             aria-label={playbackStatus === 'playing' ? 'Pause music' : 'Play music'}
-            className="w-9 h-9 rounded-full bg-[rgb(var(--primary-color))] text-white hover:brightness-110 disabled:opacity-40 flex items-center justify-center shadow-sm transition-all cursor-pointer"
+            className="w-9 h-9 rounded-full bg-[var(--text-main)] text-[var(--bg-main)] hover:opacity-90 disabled:opacity-40 flex items-center justify-center transition-opacity cursor-pointer"
           >
             {playbackStatus === 'loading' ? (
               <Loader2 className="w-4 h-4 animate-spin" />

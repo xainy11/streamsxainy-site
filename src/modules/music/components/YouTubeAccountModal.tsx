@@ -66,13 +66,13 @@ export const YouTubeAccountModal: React.FC<YouTubeAccountModalProps> = ({
         setStatusMessage({
           type: 'error',
           text: auth.error.code === 'forbidden'
-            ? `The StreamHub Music extension refused this site (${window.location.origin}). Add it to the extension's allowed origins.`
+            ? `The Xainy Music extension refused this site (${window.location.origin}). Add it to the extension's allowed origins.`
             : auth.error.message,
         });
       } else if (!auth.browserSignedIn) {
         setStatusMessage({ type: 'error', text: 'This browser is not signed in to YouTube Music. Sign in at music.youtube.com first.' });
       } else if (!auth.connected) {
-        setStatusMessage({ type: 'error', text: 'YouTube is switched off in the StreamHub Music extension popup.' });
+        setStatusMessage({ type: 'error', text: 'YouTube is switched off in the Xainy Music extension popup.' });
       } else if (!auth.signedIn) {
         setStatusMessage({ type: 'error', text: auth.problem || 'YouTube did not accept the signed-in session.' });
       }
@@ -205,7 +205,7 @@ export const YouTubeAccountModal: React.FC<YouTubeAccountModalProps> = ({
                 <p className="text-[11px] text-[#b3b3b3] leading-relaxed">
                   {isMobileBrowser
                     ? 'YouTube Music session sync uses a Chrome desktop extension, which mobile browsers cannot install. You can still stream songs, search, listen to live radio, and import SoundCloud or Spotify playlists right here without signing in.'
-                    : 'Install and enable the StreamHub Music companion extension in Chrome to connect your YouTube Music library, Liked Songs, and playlists.'}
+                    : 'Install and enable the Xainy Music companion extension in Chrome to connect your YouTube Music library, Liked Songs, and playlists.'}
                 </p>
                 {!isMobileBrowser && (
                   <a

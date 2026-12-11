@@ -96,7 +96,7 @@ export const SpotifyPlaylistRoute: React.FC = () => {
           </p>
           <p className="text-xs text-[#b3b3b3] mt-1">
             {!extensionConnected
-              ? 'Install the StreamHub Music companion extension to load Spotify playlists.'
+              ? 'Install the Xainy Music companion extension to load Spotify playlists.'
               : 'Head to Spotify Playlists and sign in first.'}
           </p>
           <Link
@@ -112,7 +112,7 @@ export const SpotifyPlaylistRoute: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6 sm:gap-8 pt-2 pb-8 border-b border-white/10">
             <div className="relative w-48 h-48 sm:w-56 sm:h-56 rounded-xl overflow-hidden shadow-[0_16px_36px_rgba(0,0,0,0.8)] border border-white/10 shrink-0 bg-[#121212]">
               {id === 'liked' ? (
-                <div className="w-full h-full bg-gradient-to-br from-purple-600 to-indigo-900 flex items-center justify-center">
+                <div className="w-full h-full bg-gradient-to-br from-emerald-950 via-[#151518] to-[#0B0B0D] flex items-center justify-center">
                   <Music2 className="w-20 h-20 text-white/80" />
                 </div>
               ) : (

@@ -63,7 +63,7 @@ export const LivePartyHud: React.FC<LivePartyHudProps> = ({ onUnlockAudio }) => 
           {reactions.slice(-5).map((rx) => (
             <div
               key={rx.id}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-xl border border-white/15 shadow-lg animate-bounce text-xs"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/80 border border-white/15 shadow-lg text-xs"
             >
               <span className="text-sm">{rx.emoji}</span>
               <span className="text-[10px] font-medium text-white/80 max-w-[70px] truncate">

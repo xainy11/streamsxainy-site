@@ -62,13 +62,13 @@ const ContinueCard = ({ item, onClick }: { item: ContinueWatchingItem; onClick: 
   return (
     <button onClick={onClick}
       className="relative shrink-0 w-[150px] text-left group cursor-pointer">
-      <div className="aspect-[2/3] rounded-xl overflow-hidden bg-[var(--bg-card)] border border-[var(--border-subtle)] relative">
+      <div className="aspect-[2/3] rounded-lg overflow-hidden bg-[var(--bg-card)] border border-[var(--border-subtle)] relative">
         <img src={item.poster_path?.startsWith('http') ? item.poster_path : item.poster_path ? `${TMDB_POSTER_BASE}${item.poster_path}` : BACKDROP_FALLBACK}
           alt={item.title} loading="lazy" className="w-full h-full object-cover opacity-90 group-hover:opacity-100 group-hover:scale-105 transition-all duration-300" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
         <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-          <div className="w-10 h-10 rounded-full bg-[rgb(var(--primary-color))] flex items-center justify-center shadow-lg">
-            <Play className="w-4 h-4 text-white fill-current ml-0.5" />
+          <div className="w-10 h-10 rounded-full bg-[#F5F5F7] text-[#0B0B0D] flex items-center justify-center shadow-lg">
+            <Play className="w-4 h-4 fill-current ml-0.5" />
           </div>
         </div>
         {item.season && item.episode && (
@@ -152,21 +152,23 @@ export const AppHome: React.FC = () => {
       {/* App header */}
       <header className="sticky top-0 z-40 flex items-center gap-3 px-4 h-14 bg-[var(--bg-main)]/85 backdrop-blur-xl border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[rgb(var(--primary-color))] to-blue-600 flex items-center justify-center">
-            <Clapperboard className="w-4 h-4 text-white" />
-          </div>
-          <span className="font-black tracking-tight text-[15px]">StreamHub</span>
+          <svg width="20" height="20" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <path d="M5.5 5.5L22.5 22.5" stroke="var(--text-main)" strokeWidth="2.8" strokeLinecap="round" />
+            <path d="M22.5 5.5L5.5 22.5" stroke="var(--text-main)" strokeWidth="2.8" strokeLinecap="round" strokeOpacity="0.45" />
+            <circle cx="14" cy="14" r="2.2" fill="rgb(var(--primary-color))" />
+          </svg>
+          <span className="font-bold tracking-tight text-[15px]">Xainy</span>
         </div>
         <div className="flex-1" />
         <button onClick={() => setTab('search')}
-          className="p-2 rounded-xl bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+          className="p-2 rounded-lg bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
           aria-label="Search">
           <Search className="w-5 h-5" />
         </button>
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event('streamhub:open-settings'))}
-          className="p-2 rounded-xl bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
+          className="p-2 rounded-lg bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
           aria-label="Open settings"
         >
           <Settings className="w-5 h-5" />
@@ -181,28 +183,33 @@ export const AppHome: React.FC = () => {
               <img key={hero.id} src={`${TMDB_BACKDROP_W1280}${hero.backdrop_path}`}
                 alt={hero.title || hero.name}
                 className="absolute inset-0 w-full h-full object-cover animate-fade-in" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-main)] via-black/30 to-black/10" />
-              <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-transparent to-transparent" />
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: 'linear-gradient(to top, var(--bg-main) 0%, rgba(11,11,13,0.45) 45%, transparent 80%), radial-gradient(ellipse 80% 75% at 0% 100%, rgba(11,11,13,0.85) 0%, transparent 70%)',
+                }}
+              />
               <div className="absolute bottom-0 left-0 right-0 p-5 sm:p-8">
-                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-white/60 mb-2">
-                  <span className="px-2 py-0.5 rounded-full bg-[rgb(var(--primary-color))] text-white">Trending #{heroIndex + 1}</span>
+                <div className="flex items-center gap-2 text-xs font-medium text-white/75 mb-2 font-mono tabular-nums">
+                  <span className="text-[rgb(var(--primary-color))] font-semibold">Featured #{heroIndex + 1}</span>
+                  <span>·</span>
                   <span>{hero.media_type === 'tv' ? 'Series' : 'Movie'}</span>
                   <span>·</span>
                   <span className="flex items-center gap-1"><Star className="w-3 h-3 fill-amber-400 text-amber-400" />{hero.vote_average?.toFixed(1)}</span>
                   <span>·</span>
                   <span>{(hero.release_date || hero.first_air_date || '').split('-')[0]}</span>
                 </div>
-                <h1 className="text-2xl sm:text-4xl font-black tracking-tight drop-shadow-lg max-w-xl leading-tight">
+                <h1 className="text-2xl sm:text-4xl font-bold tracking-tight drop-shadow-lg max-w-xl leading-tight text-white">
                   {hero.title || hero.name}
                 </h1>
                 <div className="flex items-center gap-3 mt-4">
-                  <button onClick={() => goDetails(hero)}
-                    className="px-6 py-2.5 rounded-full bg-white text-black text-sm font-bold flex items-center gap-2 hover:bg-white/90 active:scale-95 transition-all shadow-xl cursor-pointer">
-                    <Play className="w-4 h-4 fill-current" /> Details
-                  </button>
                   <button onClick={() => navigate(hero.media_type === 'tv' ? `/app/watch/tv/${hero.id}/1/1` : `/app/watch/movie/${hero.id}`)}
-                    className="px-6 py-2.5 rounded-full bg-[rgb(var(--primary-color))] text-white text-sm font-bold flex items-center gap-2 hover:brightness-110 active:scale-95 transition-all shadow-xl cursor-pointer">
+                    className="px-5 py-2.5 rounded-lg bg-[#F5F5F7] text-[#0B0B0D] text-sm font-semibold flex items-center gap-2 hover:bg-white transition-colors cursor-pointer">
                     <PlayCircle className="w-4 h-4" /> Watch Now
+                  </button>
+                  <button onClick={() => goDetails(hero)}
+                    className="px-5 py-2.5 rounded-lg bg-[#151518]/90 border border-white/15 text-white text-sm font-semibold flex items-center gap-2 hover:bg-[#222227] transition-colors cursor-pointer">
+                    <Play className="w-4 h-4 fill-current" /> Details
                   </button>
                 </div>
               </div>

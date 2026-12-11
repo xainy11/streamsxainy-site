@@ -382,7 +382,7 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
             </h1>
             <p className="hidden lg:block text-xs text-[#b3b3b3] mt-1">
               {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
-              {activeChannel ? ` • Picks for ${activeChannel.name}` : ' • StreamHub Music'}
+              {activeChannel ? ` • Picks for ${activeChannel.name}` : ' • Xainy Music'}
             </p>
           </div>
           <div className="hidden lg:flex items-center gap-2 shrink-0">
@@ -650,7 +650,7 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
           <div className="space-y-2">
             <p className="text-sm text-white font-semibold">Couldn't load the YouTube Music home feed</p>
             <p className="text-xs text-[#b3b3b3]">
-              {(error as Error)?.message || 'YouTube returned no shelves.'} Make sure the StreamHub Music extension is installed,
+              {(error as Error)?.message || 'YouTube returned no shelves.'} Make sure the Xainy Music extension is installed,
               allowed for this site, and you're signed in at music.youtube.com.
             </p>
             <button

@@ -278,7 +278,7 @@ export const MusicModule: React.FC = () => {
             <Link
               to="/"
               className="min-h-[38px] px-3 rounded-full bg-white/[0.06] border border-white/12 text-white/85 hover:text-white hover:bg-white/[0.12] flex items-center gap-1.5 text-xs font-semibold transition-colors"
-              aria-label="Back to StreamHub Cinema"
+              aria-label="Back to Xainy Cinema"
             >
               <Film className="w-3.5 h-3.5 text-[rgb(var(--primary-color))]" />
               <span>Cinema</span>
@@ -289,7 +289,7 @@ export const MusicModule: React.FC = () => {
               onClick={() => openListenTogetherModal()}
               className={`min-h-[38px] px-3 rounded-full border flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 partyCode
-                  ? 'bg-[rgba(var(--primary-color),0.2)] border-[rgba(var(--primary-color),0.45)] text-purple-200'
+                  ? 'bg-[rgba(var(--primary-color),0.15)] border-[rgba(var(--primary-color),0.45)] text-[rgb(var(--primary-color))]'
                   : 'bg-white/[0.06] border-white/12 text-white/80 hover:bg-white/[0.12]'
               }`}
               aria-label={partyCode ? `Listen Together room ${partyCode}` : 'Open Listen Together'}

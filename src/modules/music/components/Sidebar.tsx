@@ -193,19 +193,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Top Section */}
       <div className="p-4 space-y-4 overflow-y-auto no-scrollbar">
         
-        {/* StreamHub Music Brand Header */}
+        {/* Xainy Music Brand Header */}
         <div className="flex items-center justify-between px-1 pt-1 pb-1 gap-2">
           <Link 
             to="/music" 
-            className="flex items-center gap-2 group cursor-pointer min-w-0"
+            className="flex items-center gap-2.5 group cursor-pointer min-w-0"
             onClick={onCloseMobile}
           >
-            <div className="flex items-center justify-center w-7 h-7 rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] via-fuchsia-600 to-violet-700 shadow-lg shadow-[rgb(var(--primary-color))]/25 ring-1 ring-white/20 shrink-0">
-              <Music2 className="w-4 h-4 text-white" strokeWidth={2.4} />
-            </div>
+            <svg width="20" height="20" viewBox="0 0 28 28" fill="none" aria-hidden="true" className="shrink-0">
+              <path d="M5.5 5.5L22.5 22.5" stroke="#F5F5F7" strokeWidth="2.8" strokeLinecap="round" />
+              <path d="M22.5 5.5L5.5 22.5" stroke="#F5F5F7" strokeWidth="2.8" strokeLinecap="round" strokeOpacity="0.45" />
+              <circle cx="14" cy="14" r="2.2" fill="rgb(var(--primary-color))" />
+            </svg>
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="font-bold text-[15px] text-white tracking-tight truncate">
-                StreamHub
+              <span className="font-bold text-[15px] text-[#F5F5F7] tracking-tight truncate">
+                Xainy
               </span>
               <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-[9px] font-bold uppercase tracking-wider text-white/80 shrink-0">
                 Music
@@ -215,8 +217,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <Link
             to="/"
             onClick={onCloseMobile}
-            title="Switch to StreamHub Cinema"
-            className="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-[10px] font-semibold text-white/75 hover:text-white flex items-center gap-1 transition-colors shrink-0"
+            title="Switch to Xainy Cinema"
+            className="px-2 py-1 rounded-md bg-[#1a1a1e] hover:bg-[#222227] border border-white/10 text-[10px] font-semibold text-white/80 hover:text-white flex items-center gap-1 transition-colors shrink-0"
           >
             <Film className="w-3 h-3" />
             <span>Cinema</span>
@@ -519,10 +521,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         </div>
 
-        {/* StreamHub Music Companion Extension */}
+        {/* Xainy Music Companion Extension */}
         {extensionConnected ? (
           <div 
-            className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium bg-[#161616] text-[#a3a3a3]"
+            className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium bg-[#161616] text-[#a3a3a3]"
             title="Companion Extension Connected"
           >
             <div className="flex items-center gap-2.5">
@@ -536,7 +538,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             href="https://chromewebstore.google.com/detail/bitchord-companion/pkddffeebcmhhanjcigilehaeonkkfih"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium bg-[#161616] hover:bg-[#1a1a1a] text-[#a3a3a3] hover:text-white transition-colors cursor-pointer"
+            className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium bg-[#161616] hover:bg-[#1a1a1a] text-[#a3a3a3] hover:text-white transition-colors cursor-pointer"
             title="Install Companion Extension"
           >
             <div className="flex items-center gap-2.5">
@@ -553,7 +555,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Link
               to="/music/settings"
               onClick={onCloseMobile}
-              className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/20 text-[11px] font-medium text-emerald-300 transition-colors"
+              className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/20 text-[11px] font-medium text-emerald-300 transition-colors"
               title={`Cloud Synced as ${cloudUser.email || cloudUser.displayName || 'User'}`}
             >
               <Cloud className="w-3.5 h-3.5 shrink-0" />
@@ -564,7 +566,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               onClick={() => void signInWithCloudGoogle()}
               disabled={cloudSigningIn}
-              className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#161616] hover:bg-[#1e1e1e] border border-white/5 text-[11px] font-medium text-[#a3a3a3] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+              className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#161616] hover:bg-[#1e1e1e] border border-white/5 text-[11px] font-medium text-[#a3a3a3] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
               title="Sign in with Google to sync across devices"
             >
               <Cloud className="w-3.5 h-3.5 shrink-0 text-sky-400" />
@@ -576,14 +578,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Cinema Switcher */}
         <Link
           to="/"
-          className="flex items-center justify-between gap-2 w-full px-2.5 py-2.5 rounded-2xl bg-gradient-to-r from-[rgba(var(--primary-color),0.22)] via-violet-500/10 to-transparent hover:from-[rgba(var(--primary-color),0.32)] border border-[rgba(var(--primary-color),0.35)] hover:border-[rgba(var(--primary-color),0.65)] text-white transition-all group cursor-pointer"
+          className="flex items-center justify-between gap-2 w-full px-2.5 py-2.5 rounded-lg bg-[#161619] hover:bg-[#1d1d22] border border-white/10 hover:border-[rgba(var(--primary-color),0.45)] text-white transition-colors group cursor-pointer"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[rgb(var(--primary-color))] to-violet-700 ring-1 ring-inset ring-white/25 flex items-center justify-center shadow-lg shadow-[rgb(var(--primary-color))]/30 shrink-0 group-hover:scale-105 transition-transform">
-              <Film className="w-3.5 h-3.5 text-white" />
+            <div className="w-7 h-7 rounded-md bg-[#222227] border border-white/10 flex items-center justify-center shrink-0">
+              <Film className="w-3.5 h-3.5 text-[rgb(var(--primary-color))]" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-bold text-white whitespace-nowrap">StreamHub Cinema</p>
+              <p className="text-[11px] font-semibold text-white whitespace-nowrap">Xainy Cinema</p>
               <p className="text-[10px] text-white/55 truncate">Movies, shows &amp; sports</p>
             </div>
           </div>

@@ -1893,7 +1893,7 @@ export const Sports: React.FC = () => {
           if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
             try {
               new Notification(`⏰ Kickoff in 10 minutes!`, {
-                body: `${m.title} kicks off soon! Watch live on StreamHub.`,
+                body: `${m.title} kicks off soon! Watch live on Xainy.`,
                 icon: m.teams?.home?.logo || '/favicon.svg'
               });
             } catch {

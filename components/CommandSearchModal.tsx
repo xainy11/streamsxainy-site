@@ -153,11 +153,11 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-[var(--bg-elevated)]/95 backdrop-blur-2xl backdrop-saturate-150 border border-[var(--glass-border)] rounded-3xl shadow-[0_24px_60px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col max-h-[82vh] text-[var(--text-main)]"
+        className="w-full max-w-2xl bg-[var(--bg-elevated)]/95 backdrop-blur-2xl border border-[var(--border-subtle)] rounded-xl shadow-[0_24px_60px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col max-h-[82vh] text-[var(--text-main)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}
-        <div className="flex items-center px-4 py-3.5 border-b border-[var(--border-subtle)] gap-3 bg-[var(--bg-card)]/80">
+        <div className="flex items-center px-4 py-3.5 border-b border-[var(--border-subtle)] gap-3 bg-[var(--bg-card)]">
           <Search className="w-5 h-5 text-[var(--text-muted)] shrink-0" />
           <input
             ref={inputRef}
@@ -165,8 +165,8 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
-            placeholder="Search movies, series, anime, or actors..."
-            aria-label="Search movies, series, anime, or actors"
+            placeholder="Search titles, channels, actors..."
+            aria-label="Search titles, channels, actors"
             className="w-full bg-transparent text-sm sm:text-base text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-none"
           />
           {query && (
@@ -295,13 +295,13 @@ export const CommandSearchModal: React.FC<CommandSearchModalProps> = ({
         </div>
 
         {/* Footer shortcuts */}
-        <div className="px-4 py-2.5 bg-[var(--bg-card)]/90 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] flex items-center justify-between">
+        <div className="px-4 py-2.5 bg-[var(--bg-card)] border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span><kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-main)] font-mono">↑↓</kbd> Navigate</span>
             <span><kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-main)] font-mono">↵</kbd> Open</span>
             <span><kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[var(--text-main)] font-mono">ESC</kbd> Close</span>
           </div>
-          <span className="text-[10px] opacity-75">StreamHub Search</span>
+          <span className="text-[10px] opacity-75">Xainy Search</span>
         </div>
       </div>
     </div>

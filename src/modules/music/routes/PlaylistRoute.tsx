@@ -117,7 +117,7 @@ export const PlaylistRoute: React.FC = () => {
   const handleShare = async () => {
     if (!id) return;
     const url = `${window.location.origin}/music/playlist/${id}`;
-    const payload = { title: playlist?.title || 'Playlist', text: `Listen to ${playlist?.title || 'this playlist'} on StreamHub Music`, url };
+    const payload = { title: playlist?.title || 'Playlist', text: `Listen to ${playlist?.title || 'this playlist'} on Xainy Music`, url };
     try {
       if (navigator.share) {
         await navigator.share(payload);

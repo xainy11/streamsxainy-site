@@ -200,7 +200,7 @@ const RANK_DIGIT_PATHS: Record<string, string> = {
   '9': 'M 18 134 L 46 134 C 74 100 88 74 88 48 C 88 21 71 6 47 6 C 22 6 7 23 7 48 C 7 73 23 88 45 88 C 51 88 56 86 59 85 Z M 47 28 C 36 28 30 35 30 47 C 30 59 36 66 47 66 C 58 66 64 59 64 47 C 64 35 58 28 47 28 Z',
 };
 
-// StreamHub-styled Netflix Top 10 Showcase: oversized sculptural purple-rimmed obsidian SVG numerals overlapping crisp poster cards
+// Top 10 Showcase: sculptural outline numerals overlapping crisp poster cards
 const Top10Showcase = React.memo(({
   allTop,
   moviesTop,
@@ -237,18 +237,18 @@ const Top10Showcase = React.memo(({
 
   return (
     <Reveal className="mb-12 relative group/top10 z-10">
-      {/* Shared SVG gradient definitions for sculptural StreamHub numerals (dark & light theme reactive) */}
+      {/* Shared SVG gradient definitions for rank numerals (dark & light theme reactive) */}
       <svg aria-hidden="true" className="absolute w-0 h-0 overflow-hidden pointer-events-none">
         <defs>
           <linearGradient id={fillGradId} x1="0%" y1="0%" x2="80%" y2="100%">
-            <stop offset="0%" stopColor="rgb(var(--primary-color))" stopOpacity="0.28" />
+            <stop offset="0%" stopColor="rgb(var(--primary-color))" stopOpacity="0.22" />
             <stop offset="48%" stopColor="var(--bg-card)" stopOpacity="0.96" />
             <stop offset="100%" stopColor="var(--bg-main)" stopOpacity="0.98" />
           </linearGradient>
           <linearGradient id={strokeGradId} x1="0%" y1="0%" x2="90%" y2="100%">
-            <stop offset="0%" stopColor="rgb(var(--primary-color))" stopOpacity="1" />
-            <stop offset="50%" stopColor="var(--text-main)" stopOpacity="0.6" />
-            <stop offset="100%" stopColor="rgb(var(--primary-color))" stopOpacity="0.4" />
+            <stop offset="0%" stopColor="rgb(var(--primary-color))" stopOpacity="0.95" />
+            <stop offset="50%" stopColor="var(--text-main)" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="rgb(var(--primary-color))" stopOpacity="0.35" />
           </linearGradient>
           <linearGradient id={hoverStrokeGradId} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="rgb(var(--primary-color))" stopOpacity="1" />
@@ -264,7 +264,7 @@ const Top10Showcase = React.memo(({
         </h2>
 
         <div className="flex items-center gap-3">
-          <div className="flex apple-glass-pill p-1 rounded-xl text-xs font-semibold">
+          <div className="flex bg-[var(--bg-card)] border border-[var(--border-subtle)] p-1 rounded-lg text-xs font-semibold">
             {([
               { id: 'all', label: 'All' },
               { id: 'movies', label: 'Movies' },
@@ -274,9 +274,9 @@ const Top10Showcase = React.memo(({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-md transition-colors cursor-pointer ${
                   activeTab === tab.id
-                    ? 'bg-[rgb(var(--primary-color))] text-white shadow-md shadow-[rgb(var(--primary-color))]/35 ring-1 ring-inset ring-white/20'
+                    ? 'bg-[var(--text-main)] text-[var(--bg-main)] font-semibold'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
@@ -333,7 +333,7 @@ const Top10Showcase = React.memo(({
                 {/* Giant Sculptural Single-Contour Vector Rank Numeral */}
                 <div
                   aria-hidden="true"
-                  className={`relative shrink-0 select-none pointer-events-none flex items-end transition-all duration-300 ease-out group-hover:-translate-x-1 group-hover:scale-[1.03] ${
+                  className={`relative shrink-0 select-none pointer-events-none flex items-end transition-transform duration-300 ease-out group-hover:-translate-x-1 ${
                     isDoubleDigit
                       ? 'w-[128px] sm:w-[150px] h-[182px] sm:h-[206px]'
                       : isNarrowOne
@@ -341,14 +341,10 @@ const Top10Showcase = React.memo(({
                         : 'w-[88px] sm:w-[104px] h-[188px] sm:h-[214px]'
                   }`}
                 >
-                  {rankNum <= 3 && (
-                    <div className="absolute -left-1 bottom-4 w-16 h-28 rounded-full bg-[rgb(var(--primary-color))]/20 blur-xl opacity-80 group-hover:opacity-100 transition-opacity" />
-                  )}
-
                   <svg
                     viewBox={isDoubleDigit ? '0 0 166 140' : isNarrowOne ? '0 0 70 140' : '0 0 98 140'}
                     preserveAspectRatio="xMidYMax meet"
-                    className="w-full h-full overflow-visible drop-shadow-[0_12px_24px_rgba(0,0,0,0.72)] group-hover:drop-shadow-[0_14px_30px_rgba(var(--primary-color),0.45)] transition-all duration-300"
+                    className="w-full h-full overflow-visible drop-shadow-[0_10px_20px_rgba(0,0,0,0.65)] transition-all duration-300"
                   >
                     {isDoubleDigit ? (
                       <>
@@ -361,7 +357,7 @@ const Top10Showcase = React.memo(({
                           <path d={RANK_DIGIT_PATHS['1']} />
                           <path d={RANK_DIGIT_PATHS['0']} transform="translate(68 0)" />
                         </g>
-                        {/* Solid obsidian-glass fill on top */}
+                        {/* Solid obsidian fill on top */}
                         <g fill={`url(#${fillGradId})`} fillRule="evenodd">
                           <path d={RANK_DIGIT_PATHS['1']} />
                           <path d={RANK_DIGIT_PATHS['0']} transform="translate(68 0)" />
@@ -396,7 +392,7 @@ const Top10Showcase = React.memo(({
 
                 {/* Overlapping Poster Card */}
                 <div
-                  className={`relative z-10 w-[144px] sm:w-[162px] aspect-[2/3] rounded-2xl overflow-hidden bg-[var(--bg-card)] border border-[var(--glass-border)] group-hover:border-[rgba(var(--primary-color),0.8)] shadow-2xl shadow-black/65 group-hover:shadow-[0_18px_36px_-8px_rgba(var(--primary-color),0.45)] group-hover:-translate-y-1.5 transition-all duration-300 ${
+                  className={`relative z-10 w-[144px] sm:w-[162px] aspect-[2/3] rounded-lg overflow-hidden bg-[var(--bg-card)] border border-[var(--border-subtle)] group-hover:border-[rgba(var(--primary-color),0.6)] group-hover:-translate-y-1 transition-all duration-200 ${
                     isDoubleDigit ? '-ml-5 sm:-ml-6' : isNarrowOne ? '-ml-3.5 sm:-ml-4' : '-ml-5 sm:-ml-6'
                   }`}
                 >
@@ -411,17 +407,17 @@ const Top10Showcase = React.memo(({
                       e.currentTarget.src = BACKDROP_FALLBACK_SVG;
                     }}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/15 pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
 
                   {score && (
-                    <div className="absolute top-2.5 right-2.5 bg-black/80 backdrop-blur-md px-1.5 py-0.5 rounded-md text-[11px] font-semibold text-amber-400 flex items-center gap-1 font-mono tabular-nums border border-white/10">
+                    <div className="absolute top-2.5 right-2.5 bg-[#0B0B0D]/85 px-1.5 py-0.5 rounded-md text-[11px] font-semibold text-amber-400 flex items-center gap-1 font-mono tabular-nums border border-white/10">
                       <Star className="w-3 h-3 fill-amber-400" />
                       <span>{score}</span>
                     </div>
                   )}
 
                   <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
-                    <div className="w-11 h-11 rounded-full bg-[rgb(var(--primary-color))] text-white flex items-center justify-center shadow-lg shadow-[rgb(var(--primary-color))]/45 ring-1 ring-inset ring-white/25">
+                    <div className="w-10 h-10 rounded-full bg-[#F5F5F7] text-[#0B0B0D] flex items-center justify-center shadow-lg">
                       <Play className="w-4 h-4 fill-current ml-0.5" />
                     </div>
                   </div>
@@ -793,10 +789,13 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
               </div>
             ))}
 
-            {/* Layered Contrast Scrims */}
-            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 via-black/35 to-transparent pointer-events-none z-10" />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/65 to-transparent w-full lg:w-3/5 z-10 pointer-events-none" />
-            <div className="absolute inset-x-0 bottom-0 h-44 sm:h-52 bg-gradient-to-t from-[var(--bg-main)] via-[var(--bg-main)]/45 to-transparent pointer-events-none z-10" />
+            {/* Single smooth bottom-left vignette + base blend */}
+            <div
+              className="absolute inset-0 pointer-events-none z-10"
+              style={{
+                background: 'linear-gradient(to top, var(--bg-main) 0%, rgba(11,11,13,0.45) 42%, transparent 78%), radial-gradient(ellipse 85% 80% at 0% 100%, rgba(11,11,13,0.92) 0%, rgba(11,11,13,0.45) 46%, transparent 75%)',
+              }}
+            />
           </div>
 
           {/* Desktop Direct Hero Chevrons */}
@@ -873,7 +872,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                 <button
                   type="button"
                   onClick={() => handleQuickPlay(currentHero)}
-                  className="inline-flex items-center gap-1.5 sm:gap-2 bg-[rgb(var(--primary-color))] hover:brightness-110 active:scale-[0.98] text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-xs sm:text-sm shadow-xl shadow-[rgb(var(--primary-color))]/40 ring-1 ring-inset ring-white/25 transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 sm:gap-2 bg-[#F5F5F7] hover:bg-white text-[#0B0B0D] px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
                   <span>Watch Now</span>
@@ -882,7 +881,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                 <button
                   type="button"
                   onClick={() => handleOpenTrailer(currentHero)}
-                  className="inline-flex items-center gap-1.5 bg-white/12 hover:bg-white/20 border border-white/20 text-white px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl font-semibold text-xs sm:text-sm backdrop-blur-xl transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 bg-[#151518]/90 hover:bg-[#222227] border border-white/15 text-white px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Youtube className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[rgb(var(--primary-color))]" />
                   <span>Trailer</span>
@@ -891,7 +890,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                 <button
                   type="button"
                   onClick={() => handleSelect(currentHero)}
-                  className="inline-flex items-center gap-1.5 bg-white/12 hover:bg-white/20 border border-white/20 text-white px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl font-semibold text-xs sm:text-sm backdrop-blur-xl transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 bg-[#151518]/90 hover:bg-[#222227] border border-white/15 text-white px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   <span>Details</span>
@@ -900,10 +899,10 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                 <button
                   type="button"
                   onClick={toggleWatchlistForHero}
-                  className={`p-2.5 sm:p-3 rounded-xl border backdrop-blur-xl transition-all inline-flex items-center justify-center cursor-pointer shrink-0 ${
+                  className={`p-2.5 sm:p-3 rounded-lg border transition-colors inline-flex items-center justify-center cursor-pointer shrink-0 ${
                     inWatchlistState
-                      ? 'bg-[rgb(var(--primary-color))]/30 border-[rgb(var(--primary-color))] text-white'
-                      : 'bg-white/12 hover:bg-white/20 border-white/20 text-white/90 hover:text-white'
+                      ? 'bg-[rgba(var(--primary-color),0.22)] border-[rgb(var(--primary-color))] text-white'
+                      : 'bg-[#151518]/90 hover:bg-[#222227] border-white/15 text-white/90 hover:text-white'
                   }`}
                   title={inWatchlistState ? 'In Watchlist' : 'Add to Watchlist'}
                   aria-label={inWatchlistState ? 'In Watchlist' : 'Add to Watchlist'}
@@ -914,7 +913,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
             </div>
 
             {/* Carousel Thumbnail Strip (Bottom Right Desktop) */}
-            <div className="hidden xl:flex items-center gap-2 absolute bottom-8 right-8 z-20 bg-black/55 p-1.5 rounded-2xl border border-white/15 backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+            <div className="hidden xl:flex items-center gap-2 absolute bottom-8 right-8 z-20 bg-[#111114]/90 p-1.5 rounded-xl border border-white/15">
               {featuredList.map((item, idx) => {
                 const isActive = idx === heroIndex;
                 return (
@@ -978,10 +977,10 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
       )}
 
       {/* Main Content Layout */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 space-y-8 relative z-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-12 relative z-20">
         {/* Clean Segmented Category Bar */}
         <div className="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
-          <div className="inline-flex items-center gap-1 apple-glass-pill p-1 rounded-2xl overflow-x-auto no-scrollbar max-w-full">
+          <div className="inline-flex items-center gap-1 bg-[var(--bg-card)] border border-[var(--border-subtle)] p-1 rounded-lg overflow-x-auto no-scrollbar max-w-full">
             {[
               { id: 'all', label: 'All', icon: LayoutGrid },
               { id: 'movies', label: 'Movies', icon: Film },
@@ -996,9 +995,9 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                   key={cat.id}
                   type="button"
                   onClick={() => setActiveCategory(cat.id)}
-                  className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+                  className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-md text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                     isActive
-                      ? 'bg-[rgb(var(--primary-color))] text-white shadow-md shadow-[rgb(var(--primary-color))]/30 ring-1 ring-inset ring-white/20'
+                      ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]/70'
                   }`}
                 >
@@ -1051,7 +1050,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                         handleResumeContinueWatching(cw);
                       }
                     }}
-                    className="snap-start relative w-64 sm:w-72 shrink-0 bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary-color))] rounded-2xl overflow-hidden group cursor-pointer transition-all duration-300 shadow-lg hover:-translate-y-1 flex flex-col"
+                    className="snap-start relative w-64 sm:w-72 shrink-0 bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary-color))] rounded-lg overflow-hidden group cursor-pointer transition-colors duration-200 flex flex-col"
                   >
                     <div className="relative aspect-video w-full bg-[var(--bg-elevated)] overflow-hidden">
                       <img
@@ -1078,7 +1077,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                       </button>
 
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <div className="w-10 h-10 rounded-full bg-[rgb(var(--primary-color))] text-white flex items-center justify-center shadow-lg shadow-[rgb(var(--primary-color))]/40 group-hover:scale-110 transition-transform">
+                        <div className="w-10 h-10 rounded-full bg-[#F5F5F7] text-[#0B0B0D] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
                           <Play className="w-4 h-4 fill-current ml-0.5" />
                         </div>
                       </div>
@@ -1142,7 +1141,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
           <Reveal className="mb-12">
             <div className="flex items-end justify-between mb-4 px-4 sm:px-6">
               <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
-                Browse by Genre
+                Genres
               </h2>
 
               <button
@@ -1161,7 +1160,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                   key={genre.id}
                   type="button"
                   onClick={() => navigate(`/discover?type=movie&genre=${genre.id}&genreName=${encodeURIComponent(genre.name)}`)}
-                  className="px-4 py-3.5 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.55)] transition-colors text-left group cursor-pointer flex items-center justify-between gap-2"
+                  className="px-4 py-3.5 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.55)] transition-colors text-left group cursor-pointer flex items-center justify-between gap-2"
                 >
                   <span className="font-display text-sm font-semibold text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
                     {genre.name}
