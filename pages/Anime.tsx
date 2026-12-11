@@ -13,9 +13,9 @@ import { TMDBResult, AniListResult, MediaType } from '../types';
 import { TMDB_POSTER_BASE, POSTER_FALLBACK_SVG } from '../constants';
 import { MediaCard } from '../components/MediaCard';
 import { 
-  TrendingUp, Calendar, Star, Play, AlertTriangle, 
+  Star, Play, AlertTriangle, 
   RefreshCw, Loader2, ChevronLeft, ChevronRight, 
-  CheckCircle2, Info, Search, X, Clock, Flame, Award, Tv,
+  CheckCircle2, Info, Search, X,
   Plus, Check, Pause
 } from 'lucide-react';
 import { RowSkeleton, Skeleton } from '../components/Skeleton';
@@ -106,14 +106,10 @@ const ANIME_STUDIOS = [
 const AnimeRow = React.memo(({ 
   title, 
   items, 
-  icon: Icon, 
-  badge,
   onClick 
 }: { 
   title: string; 
   items: TMDBResult[]; 
-  icon?: React.ElementType; 
-  badge?: string;
   onClick: (item: TMDBResult) => void; 
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -143,22 +139,9 @@ const AnimeRow = React.memo(({
   return (
     <div className="mb-12 relative group/row">
       <div className="flex items-center justify-between mb-4 px-4 sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <span className="w-1 h-5 rounded-full bg-[rgb(var(--primary-color))] shrink-0" />
-          {Icon && (
-            <div className="w-8 h-8 rounded-lg bg-[rgba(var(--primary-color),0.14)] border border-[rgba(var(--primary-color),0.3)] flex items-center justify-center text-[rgb(var(--primary-color))] shrink-0">
-              <Icon className="w-4 h-4" />
-            </div>
-          )}
-          <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
-            {title}
-          </h2>
-          {badge && (
-            <span className="px-2 py-0.5 rounded-md bg-[rgba(var(--primary-color),0.16)] text-[rgb(var(--primary-color))] text-[11px] font-semibold">
-              {badge}
-            </span>
-          )}
-        </div>
+        <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
+          {title}
+        </h2>
 
         {/* Desktop Arrow Controls */}
         <div className="hidden sm:flex items-center gap-1.5 opacity-0 group-hover/row:opacity-100 transition-opacity">
@@ -638,16 +621,15 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
           <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex flex-col justify-end pb-14 sm:pb-18">
             <div className="max-w-2xl flex flex-col gap-2.5 sm:gap-3">
               
-              {/* Clean Editorial Eyebrow */}
-              <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold tracking-[0.16em] uppercase text-white/80">
-                <span className="inline-flex items-center gap-1.5 text-[rgb(var(--primary-color))] font-bold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[rgb(var(--primary-color))]" />
-                  <span>Anime Spotlight · #{heroIndex + 1}</span>
+              {/* Hero Media Label */}
+              <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-white/80">
+                <span className="text-[rgb(var(--primary-color))] font-semibold">
+                  Featured Anime
                 </span>
                 {currentHero.title.native && (
                   <>
                     <span aria-hidden="true" className="text-white/35">·</span>
-                    <span className="text-white/75 normal-case tracking-wide font-medium">
+                    <span className="text-white/75 font-medium">
                       {currentHero.title.native}
                     </span>
                   </>
@@ -854,7 +836,6 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
             ) : (
               <AnimeRow 
                 title={`${activeGenre} Anime`} 
-                icon={Flame}
                 items={filterByAudio(genreItems)} 
                 onClick={handleAnimeSelect} 
               />
@@ -866,7 +847,6 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
         {airing && airing.length > 0 && (
           <AnimeRow 
             title="Airing Schedule" 
-            icon={Clock}
             items={filterByAudio(airing)} 
             onClick={handleAnimeSelect} 
           />
@@ -876,7 +856,6 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
         {season && (
           <AnimeRow 
             title={`This Season (${currentSeasonName})`} 
-            icon={Calendar}
             items={filterByAudio(season)} 
             onClick={handleAnimeSelect} 
           />
@@ -886,7 +865,6 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
         {trending && (
           <AnimeRow 
             title="Trending Anime" 
-            icon={TrendingUp}
             items={filterByAudio(trending)} 
             onClick={handleAnimeSelect} 
           />
@@ -896,7 +874,6 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
         {popular && (
           <AnimeRow 
             title="Most Popular" 
-            icon={Flame}
             items={filterByAudio(popular)} 
             onClick={handleAnimeSelect} 
           />
@@ -906,7 +883,6 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
         {topRated && topRated.length > 0 && (
           <AnimeRow 
             title="Top Rated" 
-            icon={Award}
             items={filterByAudio(topRated)} 
             onClick={handleAnimeSelect} 
           />
@@ -914,16 +890,13 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
 
         {/* Studios Directory Section */}
         <div className="bg-[var(--bg-card)] p-6 rounded-2xl border border-[var(--border-subtle)] shadow-xl relative overflow-hidden">
-          <div className="flex items-center gap-3 mb-5">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[rgb(var(--primary-color))] to-violet-700 ring-1 ring-inset ring-white/25 flex items-center justify-center text-white shadow-lg shadow-[rgb(var(--primary-color))]/30 shrink-0">
-              <Tv className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block">
-                Studio Spotlights
-              </span>
-              <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)]">Animation Studios</h3>
-            </div>
+          <div className="mb-5">
+            <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)]">
+              Animation Studios
+            </h3>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              Select a studio to browse notable releases
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -940,11 +913,11 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                       : 'border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.45)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-1.5">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
                     <h4 className={`font-display text-base font-bold transition-colors ${isSelected ? 'text-[rgb(var(--primary-color))]' : 'text-[var(--text-main)] group-hover:text-[rgb(var(--primary-color))]'}`}>
                       {studio.name}
                     </h4>
-                    <span className="text-[11px] font-mono font-semibold tabular-nums px-2 py-0.5 rounded-md bg-[var(--bg-main)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+                    <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)] shrink-0">
                       {studio.masterpieces.length} titles
                     </span>
                   </div>
@@ -1031,7 +1004,6 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
         {upcoming && (
           <AnimeRow 
             title="Upcoming Anime" 
-            icon={Calendar}
             items={upcoming} 
             onClick={handleAnimeSelect} 
           />

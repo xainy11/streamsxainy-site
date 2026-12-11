@@ -224,13 +224,6 @@ body {
   animation: scoreFlash 1.5s ease-out;
 }
 
-@keyframes shineSweep {
-  0% { transform: translateX(-120%) skewX(-18deg); }
-  100% { transform: translateX(240%) skewX(-18deg); }
-}
-.shine-sweep {
-  animation: shineSweep 3.2s ease-in-out infinite;
-}
 
 @keyframes eqBounce {
   0%, 100% { transform: scaleY(0.35); }

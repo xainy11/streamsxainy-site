@@ -500,7 +500,7 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
                 className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shadow-2xl shrink-0"
               />
               <div className="flex-1 min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#ff8c5a]">
+                <p className="text-xs font-medium text-[#ff8c5a]">
                   {isCurrent
                     ? playbackStatus === 'playing' ? 'Now playing' : playbackStatus === 'loading' ? 'Loading' : 'Paused'
                     : 'Jump back in'}

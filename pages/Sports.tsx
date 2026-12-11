@@ -928,15 +928,15 @@ const LiveScoresTicker: React.FC<{
     <div className="bg-[var(--bg-card)]/95 border-b border-[var(--border-subtle)] py-2 px-3 shadow-sm">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 overflow-hidden">
         
-        {/* Ticker Title Badge */}
+        {/* Ticker Title */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider tabular-nums ${
+          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold tabular-nums ${
             liveMatches.length > 0
-              ? 'bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30'
-              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+              ? 'bg-red-500/12 text-red-600 dark:text-red-400'
+              : 'text-[var(--text-muted)]'
           }`}>
-            <span className={`w-2 h-2 rounded-full ${liveMatches.length > 0 ? 'bg-red-500 animate-ping' : 'bg-amber-500'}`} />
-            <span>{liveMatches.length > 0 ? `LIVE SCORES (${liveMatches.length})` : 'KICKOFF PULSE'}</span>
+            {liveMatches.length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-red-500" />}
+            <span>{liveMatches.length > 0 ? `Live (${liveMatches.length})` : 'Upcoming'}</span>
           </div>
 
           {/* Sound Alerts Bell Toggle */}
@@ -2156,15 +2156,10 @@ export const Sports: React.FC = () => {
         onToggleSoundAlerts={toggleSoundAlerts}
       />
 
-      {/* Featured Headline Marquee Banner (Stadium Atmosphere - Real Madrid vs Barcelona) */}
+      {/* Featured Match Banner */}
       {featuredMatch && !hasActiveFilters && !featuredDismissed && tabMode === 'live' && (
         <div className="relative border-b border-[var(--border-subtle)] bg-[var(--bg-card)] overflow-hidden">
-          {/* Ambient Stadium Lighting */}
-          <div className="absolute inset-0 bg-[rgb(var(--primary-color))]/[0.07] pointer-events-none" />
-          {/* Animated shine sweep */}
-          <div className="absolute inset-0 overflow-hidden pointer-events-none">
-            <div className="shine-sweep absolute top-0 bottom-0 w-1/3 bg-gradient-to-r from-transparent via-white/[0.07] to-transparent" />
-          </div>
+          <div className="absolute inset-0 bg-[rgb(var(--primary-color))]/[0.05] pointer-events-none" />
           {/* Dismiss */}
           <button
             type="button"
@@ -2178,27 +2173,27 @@ export const Sports: React.FC = () => {
             <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
               
               <div className="flex-1 text-center lg:text-left">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[rgb(var(--primary-color))]/15 border border-[rgb(var(--primary-color))]/30 text-[rgb(var(--primary-color))] text-xs font-bold uppercase tracking-wider mb-3">
-                  <Flame className="w-3.5 h-3.5 fill-current" />
-                  <span>{featuredIsLive ? 'LIVE NOW · FEATURED MATCH' : 'UP NEXT · FEATURED MATCH'}</span>
-                </div>
+                <p className={`text-xs font-semibold mb-2 ${featuredIsLive ? 'text-red-400' : 'text-[rgb(var(--primary-color))]'}`}>
+                  {featuredIsLive ? 'Live' : 'Up Next'}
+                </p>
                 
                 <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-[var(--text-main)] tracking-tight leading-tight">
                   {featuredMatch.title}
                 </h1>
                 
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 mt-3 text-xs">
-                  <span className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[var(--bg-main)]/80 border border-[var(--border-subtle)] font-mono font-bold text-[rgb(var(--primary-color))]">
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>{selectedRegion.flag} Kickoff: {formatTimeForTz(featuredMatch.date, getScheduleTimezone(selectedRegion), getNearTermTimezoneOffset(featuredMatch.date, clockNow, apiTimezoneOffsetMs))} ({getScheduleOffsetBadge(selectedRegion, featuredMatch.date, getNearTermTimezoneOffset(featuredMatch.date, clockNow, apiTimezoneOffsetMs))})</span>
+                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-2.5 gap-y-1 mt-3 text-xs sm:text-sm text-[var(--text-muted)]">
+                  <span className="font-mono tabular-nums text-[var(--text-main)] font-medium">
+                    {selectedRegion.flag} {formatTimeForTz(featuredMatch.date, getScheduleTimezone(selectedRegion), getNearTermTimezoneOffset(featuredMatch.date, clockNow, apiTimezoneOffsetMs))} ({getScheduleOffsetBadge(selectedRegion, featuredMatch.date, getNearTermTimezoneOffset(featuredMatch.date, clockNow, apiTimezoneOffsetMs))})
                   </span>
-                  <span className="px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 font-bold">
+                  <span aria-hidden="true">·</span>
+                  <span className="font-medium text-[var(--text-main)]">
                     {featuredMatch.competition || featuredMatch.category}
                   </span>
                   {featuredMatch.venueCity && (
-                    <span className="px-3 py-1 rounded-xl bg-[var(--bg-main)]/80 border border-[var(--border-subtle)] text-[var(--text-muted)] font-medium">
-                      {featuredMatch.venueCity}
-                    </span>
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>{featuredMatch.venueCity}</span>
+                    </>
                   )}
                 </div>
 
@@ -2520,12 +2515,11 @@ export const Sports: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleOpenMultiview()}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[rgb(var(--primary-color))] hover:brightness-110 text-white text-xs font-bold shadow-md transition-all active:scale-95 shrink-0"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[rgb(var(--primary-color))] hover:brightness-110 text-white text-xs font-bold shadow-md transition-all active:scale-95 shrink-0 cursor-pointer"
                 title="Watch multiple live matches simultaneously (2x or 4x split screen)"
               >
                 <Tv className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Multiview</span>
-                <span className="px-1.5 py-0.2 rounded bg-white/20 text-[10px] font-mono">2x/4x</span>
               </button>
 
               {/* Grid / List Layout Switcher */}
@@ -2669,9 +2663,9 @@ export const Sports: React.FC = () => {
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
-                  <h2 className="text-base font-black uppercase tracking-wider text-[var(--text-main)]">
-                    Live Right Now ({live.length} {live.length === 1 ? 'Event' : 'Events'})
+                  <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+                  <h2 className="font-display text-lg font-bold text-[var(--text-main)] tabular-nums">
+                    Live Now ({live.length} {live.length === 1 ? 'Event' : 'Events'})
                   </h2>
                 </div>
                 <div className="flex items-center gap-3">
@@ -2754,25 +2748,17 @@ export const Sports: React.FC = () => {
             </div>
           ) : upcomingPool.length > 0 ? (
             <div className="space-y-6 animate-fade-in">
-              {/* Radar Active Notice */}
+              {/* No Live Match Notice */}
               <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 shrink-0">
-                    <Clock className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)] flex items-center gap-2">
-                      <span>Between Live Match Windows</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold uppercase tracking-wider">
-                        Radar Active
-                      </span>
-                    </h3>
-                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                      {hasActiveFilters 
-                        ? 'No live events in play for this specific filter. Showing next upcoming kickoffs below.' 
-                        : 'No matches in play right now. Explore upcoming fixtures, countdowns, and kickoffs below.'}
-                    </p>
-                  </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)]">
+                    No live matches right now
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                    {hasActiveFilters 
+                      ? 'No live events in play for this filter. Showing next upcoming kickoffs below.' 
+                      : 'Browse upcoming fixtures and kickoffs below.'}
+                  </p>
                 </div>
 
                 <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">

@@ -40,10 +40,8 @@ import {
 import {
   Play, Info, Star, ChevronLeft, ChevronRight,
   Plus, Check, Youtube, X, Film, Tv,
-  CheckCircle2, ArrowRight, Pause, Flame, Rocket,
-  Clapperboard, Smile, Ghost, ShieldAlert, Globe,
-  LayoutGrid, Award, Ticket, Trophy, Radio,
-  Music2,
+  CheckCircle2, ArrowRight, Pause,
+  LayoutGrid, Award, Ticket,
 } from 'lucide-react';
 import { RowSkeleton, Skeleton } from '../components/Skeleton';
 import { Reveal } from '../components/Reveal';
@@ -82,54 +80,25 @@ const TMDB_GENRE_MAP: Record<number, string> = {
   10768: 'War & Politics',
 };
 
-const POPULAR_GENRE_HUBS = [
-  { id: 28, name: 'Action', sub: 'High-octane Cinema', icon: Flame, iconClass: 'text-orange-400 bg-orange-500/12 border-orange-500/25' },
-  { id: 878, name: 'Sci-Fi & Fantasy', sub: 'Worlds Beyond', icon: Rocket, iconClass: 'text-sky-400 bg-sky-500/12 border-sky-500/25' },
-  { id: 18, name: 'Drama', sub: 'Character Studies', icon: Clapperboard, iconClass: 'text-amber-400 bg-amber-500/12 border-amber-500/25' },
-  { id: 35, name: 'Comedy', sub: 'Feel-Good Picks', icon: Smile, iconClass: 'text-yellow-400 bg-yellow-500/12 border-yellow-500/25' },
-  { id: 27, name: 'Horror', sub: 'Midnight Chills', icon: Ghost, iconClass: 'text-rose-400 bg-rose-500/12 border-rose-500/25' },
-  { id: 53, name: 'Crime & Thriller', sub: 'Edge of Seat', icon: ShieldAlert, iconClass: 'text-emerald-400 bg-emerald-500/12 border-emerald-500/25' },
-  { id: 16, name: 'Animation', sub: 'Worlds in Motion', icon: Film, iconClass: 'text-purple-400 bg-purple-500/15 border-purple-500/30' },
-  { id: 99, name: 'Documentary', sub: 'True Stories', icon: Globe, iconClass: 'text-blue-400 bg-blue-500/12 border-blue-500/25' },
-];
-
-const PLATFORM_PILLARS = [
-  {
-    path: '/sports',
-    title: 'Live Sports',
-    subtitle: 'Match fixtures, real-time scores & multi-view',
-    icon: Trophy,
-  },
-  {
-    path: '/livetv',
-    title: 'Live TV',
-    subtitle: 'Broadcast channels & program guide',
-    icon: Radio,
-  },
-  {
-    path: '/anime',
-    title: 'Anime',
-    subtitle: 'Seasonal simulcasts & studio collections',
-    icon: Flame,
-  },
-  {
-    path: '/music',
-    title: 'StreamHub Music',
-    subtitle: 'Hi-res playback, lyrics & Listen Together',
-    icon: Music2,
-  },
+const GENRE_LINKS = [
+  { id: 28, name: 'Action' },
+  { id: 878, name: 'Sci-Fi & Fantasy' },
+  { id: 18, name: 'Drama' },
+  { id: 35, name: 'Comedy' },
+  { id: 27, name: 'Horror' },
+  { id: 53, name: 'Thriller' },
+  { id: 16, name: 'Animation' },
+  { id: 99, name: 'Documentary' },
 ];
 
 // Interactive Horizontal Row with Desktop Left/Right Chevron Controls & Clean Header
 const InteractiveRow = React.memo(({
   title,
-  eyebrow,
   items,
   viewAllLink,
   onSelect,
 }: {
   title: string;
-  eyebrow?: string;
   items: TMDBResult[];
   viewAllLink?: string;
   onSelect: (item: TMDBResult) => void;
@@ -162,16 +131,9 @@ const InteractiveRow = React.memo(({
   return (
     <Reveal className="mb-12 relative group/row">
       <div className="flex items-end justify-between mb-4 px-4 sm:px-6">
-        <div className="min-w-0">
-          {eyebrow && (
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block mb-0.5">
-              {eyebrow}
-            </span>
-          )}
-          <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
-            {title}
-          </h2>
-        </div>
+        <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
+          {title}
+        </h2>
 
         <div className="flex items-center gap-2 shrink-0">
           {viewAllLink && (
@@ -297,14 +259,9 @@ const Top10Showcase = React.memo(({
       </svg>
 
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5 px-4 sm:px-6">
-        <div>
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block mb-0.5">
-            Daily Charts
-          </span>
-          <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-tight">
-            Top 10 Today
-          </h2>
-        </div>
+        <h2 className="font-display text-xl sm:text-2xl font-bold text-[var(--text-main)] tracking-tight">
+          Top 10 Today
+        </h2>
 
         <div className="flex items-center gap-3">
           <div className="flex apple-glass-pill p-1 rounded-xl text-xs font-semibold">
@@ -863,11 +820,10 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
           {/* Hero Content Body */}
           <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex flex-col justify-end pb-10 sm:pb-12 lg:pb-14">
             <div className="max-w-2xl flex flex-col gap-2.5 sm:gap-3">
-              {/* Clean Editorial Eyebrow (No Pill Box Clutter) */}
-              <div className="flex items-center gap-3 text-xs font-semibold tracking-[0.16em] uppercase text-white/80">
-                <span className="inline-flex items-center gap-1.5 text-[rgb(var(--primary-color))] font-bold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[rgb(var(--primary-color))]" />
-                  <span>Spotlight · #{heroIndex + 1}</span>
+              {/* Hero Media Label */}
+              <div className="flex items-center gap-2.5 text-xs font-medium text-white/80">
+                <span className="text-[rgb(var(--primary-color))] font-semibold">
+                  {currentHero.media_type === 'tv' || (!currentHero.title && currentHero.name) ? 'Featured Series' : 'Featured Film'}
                 </span>
                 <button
                   type="button"
@@ -1058,14 +1014,9 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
         {continueWatchingList.length > 0 && activeCategory === 'all' && (
           <Reveal className="mb-10 animate-fade-in">
             <div className="flex items-end justify-between mb-4 px-4 sm:px-6 gap-3">
-              <div>
-                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block mb-0.5">
-                  Pick Up Where You Left Off
-                </span>
-                <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
-                  Continue Watching
-                </h2>
-              </div>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
+                Continue Watching
+              </h2>
               <div className="flex items-center gap-3 shrink-0">
                 <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
                   {continueWatchingList.length} saved
@@ -1161,40 +1112,6 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
           </Reveal>
         )}
 
-        {/* Unified Destinations Bento Strip (Surfaces Sports, Live TV, Anime, Music cleanly) */}
-        {activeCategory === 'all' && (
-          <Reveal className="px-4 sm:px-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {PLATFORM_PILLARS.map((pillar) => {
-                const Icon = pillar.icon;
-                return (
-                  <button
-                    key={pillar.path}
-                    type="button"
-                    onClick={() => navigate(pillar.path)}
-                    className="group relative overflow-hidden rounded-2xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.55)] p-4 text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-[rgba(var(--primary-color),0.14)] border border-[rgba(var(--primary-color),0.28)] flex items-center justify-center text-[rgb(var(--primary-color))] shrink-0 group-hover:bg-[rgb(var(--primary-color))] group-hover:text-white transition-colors">
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <h3 className="font-display text-sm font-bold text-[var(--text-main)] truncate">
-                          {pillar.title}
-                        </h3>
-                        <p className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
-                          {pillar.subtitle}
-                        </p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[rgb(var(--primary-color))] group-hover:translate-x-0.5 transition-all shrink-0" />
-                  </button>
-                );
-              })}
-            </div>
-          </Reveal>
-        )}
-
         {/* Top 10 Showcase */}
         {trending && trending.length > 0 && activeCategory === 'all' && (
           <Top10Showcase
@@ -1208,7 +1125,6 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
         {/* Trending This Week Row */}
         {trendingWeek && (activeCategory === 'all' || activeCategory === 'movies' || activeCategory === 'series') && (
           <InteractiveRow
-            eyebrow="Weekly Momentum"
             title="Trending This Week"
             items={trendingWeek}
             viewAllLink="/discover?type=movie"
@@ -1216,23 +1132,18 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
           />
         )}
 
-        {/* Streaming Providers ("By platform") Showcase */}
+        {/* Streaming Providers Showcase */}
         {(activeCategory === 'all' || activeCategory === 'movies' || activeCategory === 'series') && (
           <StreamingProvidersShowcase onSelect={handleSelect} />
         )}
 
-        {/* Editorial Obsidian-Glass Cinema Genre Hubs (Cohesive Palette, Zero Loud Rainbow Clutter) */}
+        {/* Compact Genre Directory */}
         {activeCategory === 'all' && (
           <Reveal className="mb-12">
-            <div className="flex items-end justify-between mb-5 px-4 sm:px-6">
-              <div>
-                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block mb-0.5">
-                  Curated Worlds
-                </span>
-                <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
-                  Browse by Genre
-                </h2>
-              </div>
+            <div className="flex items-end justify-between mb-4 px-4 sm:px-6">
+              <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
+                Browse by Genre
+              </h2>
 
               <button
                 type="button"
@@ -1244,33 +1155,20 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 px-4 sm:px-6">
-              {POPULAR_GENRE_HUBS.map((hub) => {
-                const Icon = hub.icon;
-                return (
-                  <button
-                    key={hub.id}
-                    type="button"
-                    onClick={() => navigate(`/discover?type=movie&genre=${hub.id}&genreName=${encodeURIComponent(hub.name)}`)}
-                    className="relative overflow-hidden p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.55)] hover:-translate-y-0.5 transition-all duration-200 text-left group cursor-pointer flex flex-col justify-between h-28 sm:h-32"
-                  >
-                    <div className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors group-hover:bg-[rgb(var(--primary-color))] group-hover:text-white group-hover:border-transparent ${hub.iconClass}`}>
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <div className="relative z-10 flex items-end justify-between w-full gap-2">
-                      <div className="min-w-0">
-                        <span className="font-display text-sm sm:text-base font-bold text-[var(--text-main)] block truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
-                          {hub.name}
-                        </span>
-                        <span className="text-[11px] text-[var(--text-muted)] block truncate">
-                          {hub.sub}
-                        </span>
-                      </div>
-                      <ArrowRight className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[rgb(var(--primary-color))] group-hover:translate-x-1 transition-all shrink-0" />
-                    </div>
-                  </button>
-                );
-              })}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 px-4 sm:px-6">
+              {GENRE_LINKS.map((genre) => (
+                <button
+                  key={genre.id}
+                  type="button"
+                  onClick={() => navigate(`/discover?type=movie&genre=${genre.id}&genreName=${encodeURIComponent(genre.name)}`)}
+                  className="px-4 py-3.5 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.55)] transition-colors text-left group cursor-pointer flex items-center justify-between gap-2"
+                >
+                  <span className="font-display text-sm font-semibold text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
+                    {genre.name}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[rgb(var(--primary-color))] group-hover:translate-x-0.5 transition-all shrink-0" />
+                </button>
+              ))}
             </div>
           </Reveal>
         )}
@@ -1278,7 +1176,6 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
         {/* Popular Blockbusters */}
         {movies && (activeCategory === 'all' || activeCategory === 'movies') && (
           <InteractiveRow
-            eyebrow="Cinema"
             title="Popular Movies"
             items={movies}
             viewAllLink="/discover?type=movie&sort=popularity.desc"
@@ -1289,7 +1186,6 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
         {/* Popular TV Series */}
         {series && (activeCategory === 'all' || activeCategory === 'series') && (
           <InteractiveRow
-            eyebrow="Television"
             title="Popular Series"
             items={series}
             viewAllLink="/discover?type=tv&sort=popularity.desc"
@@ -1300,7 +1196,6 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
         {/* In Theaters / Now Playing */}
         {nowPlaying && nowPlaying.length > 0 && (activeCategory === 'all' || activeCategory === 'movies' || activeCategory === 'theaters') && (
           <InteractiveRow
-            eyebrow="Box Office"
             title="Now in Theaters"
             items={nowPlaying}
             viewAllLink="/discover?type=movie"
@@ -1311,7 +1206,6 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
         {/* Top Rated Films */}
         {topRatedMovies && (activeCategory === 'all' || activeCategory === 'movies' || activeCategory === 'top') && (
           <InteractiveRow
-            eyebrow="Critically Acclaimed"
             title="Top Rated Films"
             items={topRatedMovies}
             viewAllLink="/discover?type=movie&sort=vote_average.desc"
@@ -1322,7 +1216,6 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
         {/* Upcoming Releases */}
         {upcomingMovies && upcomingMovies.length > 0 && (activeCategory === 'all' || activeCategory === 'theaters') && (
           <InteractiveRow
-            eyebrow="Coming Soon"
             title="Upcoming Releases"
             items={upcomingMovies}
             viewAllLink="/discover?type=movie"
@@ -1333,7 +1226,6 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
         {/* Top Rated Series */}
         {topRatedSeries && (activeCategory === 'all' || activeCategory === 'series' || activeCategory === 'top') && (
           <InteractiveRow
-            eyebrow="Acclaimed Television"
             title="Top Rated Series"
             items={topRatedSeries}
             viewAllLink="/discover?type=tv&sort=vote_average.desc"

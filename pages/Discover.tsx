@@ -245,9 +245,6 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
       {/* Page Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-5 mb-7 border-b border-[var(--border-subtle)] pb-6">
         <div>
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block mb-1">
-            Catalog Explorer
-          </span>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-main)] tracking-tight">
             Discover
           </h1>
