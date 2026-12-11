@@ -88,8 +88,8 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           ) : isPlaying ? (
             <div className="flex items-end justify-center gap-0.5 h-3.5 w-3.5">
               <span className="w-0.5 bg-white h-2.5 animate-pulse rounded-full" />
-              <span className="w-0.5 bg-white h-3.5 animate-bounce rounded-full" />
-              <span className="w-0.5 bg-white h-2 animate-pulse rounded-full" />
+              <span className="w-0.5 bg-white h-3.5 animate-pulse rounded-full" style={{ animationDelay: '150ms' }} />
+              <span className="w-0.5 bg-white h-2 animate-pulse rounded-full" style={{ animationDelay: '300ms' }} />
             </div>
           ) : (
             <>

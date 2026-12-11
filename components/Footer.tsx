@@ -1,21 +1,22 @@
 import React from 'react';
-import { Github, Instagram, Play } from 'lucide-react';
+import { Github, Instagram } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-[var(--bg-main)] border-t border-[var(--glass-border)] pt-10 pb-24 lg:pb-8 mt-auto">
+    <footer className="bg-[var(--bg-main)] border-t border-[var(--border-subtle)] pt-10 pb-24 lg:pb-8 mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-8">
 
           {/* Brand */}
           <div className="col-span-2 md:col-span-1">
-            <Link to="/" className="inline-flex items-center gap-2.5 group">
-              <span className="w-8 h-8 rounded-xl bg-[rgb(var(--primary-color))] flex items-center justify-center text-white shadow-sm">
-                <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-              </span>
-              <span className="font-display font-bold text-lg tracking-tight text-[var(--text-main)]">
-                StreamHub
+            <Link to="/" className="inline-flex items-center gap-2 group">
+              <svg viewBox="0 0 32 32" className="w-5 h-5 text-[var(--text-main)]" fill="none" aria-hidden="true">
+                <path d="M7 7L25 25M25 7L7 25" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+                <circle cx="16" cy="16" r="2.2" fill="rgb(var(--primary-color))" />
+              </svg>
+              <span className="font-display font-bold text-lg tracking-[-0.03em] text-[var(--text-main)]">
+                Xainy
               </span>
             </Link>
           </div>
@@ -82,7 +83,7 @@ export const Footer: React.FC = () => {
         </div>
 
         <div className="border-t border-[var(--border-subtle)] pt-6 flex items-center justify-between text-xs text-[var(--text-muted)]">
-          <p>© {new Date().getFullYear()} StreamHub</p>
+          <p>© {new Date().getFullYear()} Xainy</p>
         </div>
       </div>
     </footer>

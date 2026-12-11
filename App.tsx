@@ -50,13 +50,13 @@ const SiteMusicPlayerBar = lazyWithRetry(() => import('./components/SiteMusicPla
 
 const PageLoadingFallback = () => (
   <div className="min-h-[70vh] w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-fade-in">
-    <div className="h-72 sm:h-96 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-subtle)] animate-pulse mb-10" />
+    <div className="h-72 sm:h-96 rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] animate-pulse mb-10" />
     {[0, 1].map(row => (
       <div key={row} className="mb-10">
         <div className="h-5 w-44 rounded-md bg-[var(--bg-card)] animate-pulse mb-5" />
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="aspect-[2/3] rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] animate-pulse" />
+            <div key={i} className="aspect-[2/3] rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] animate-pulse" />
           ))}
         </div>
       </div>
@@ -65,15 +65,13 @@ const PageLoadingFallback = () => (
 );
 
 const SplashScreen = () => (
-    <div className="fixed inset-0 bg-[#09090b] z-[9999] flex flex-col items-center justify-center animate-out fade-out duration-700 delay-500 fill-mode-forwards pointer-events-none">
-        <div className="relative flex items-center justify-center">
-            <div className="absolute inset-0 bg-blue-500/20 blur-3xl rounded-full animate-pulse"></div>
-            <div className="w-24 h-24 bg-gradient-to-br from-[rgb(147,51,234)] to-blue-600 rounded-2xl flex items-center justify-center shadow-2xl z-10 animate-bounce">
-                <Film className="h-12 w-12 text-white" />
-            </div>
-        </div>
-        <h1 className="mt-8 text-3xl font-black text-white tracking-tight">StreamHub</h1>
-    </div>
+  <div className="fixed inset-0 bg-[#0B0B0D] z-[9999] flex flex-col items-center justify-center animate-out fade-out duration-700 delay-500 fill-mode-forwards pointer-events-none">
+    <svg viewBox="0 0 32 32" className="w-10 h-10 text-[#F5F5F7]" fill="none" aria-hidden="true">
+      <path d="M7 7L25 25M25 7L7 25" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+      <circle cx="16" cy="16" r="2.2" fill="#E5A00D" />
+    </svg>
+    <h1 className="mt-5 font-display text-2xl font-bold text-[#F5F5F7] tracking-tight">Xainy</h1>
+  </div>
 );
 
 const ScrollToTop: React.FC = () => {
@@ -118,7 +116,7 @@ const App: React.FC = () => {
     document.documentElement.setAttribute('data-theme', mode);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', mode === 'light' ? '#f8fafc' : '#000000');
+      metaTheme.setAttribute('content', mode === 'light' ? '#f8fafc' : '#0B0B0D');
     }
   }, [mode]);
 

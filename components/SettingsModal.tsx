@@ -24,11 +24,11 @@ interface SettingsModalProps {
 }
 
 const THEME_OPTIONS = [
-  { id: 'purple', name: 'Royal Purple', hex: '#9333ea', rgb: '147, 51, 234' },
-  { id: 'blue', name: 'Electric Blue', hex: '#2563eb', rgb: '37, 99, 235' },
-  { id: 'red', name: 'Crimson Red', hex: '#dc2626', rgb: '220, 38, 38' },
-  { id: 'green', name: 'Emerald Green', hex: '#16a34a', rgb: '22, 163, 74' },
-  { id: 'orange', name: 'Sunset Orange', hex: '#ea580c', rgb: '234, 88, 12' },
+  { id: 'amber', name: 'Cinema Amber', hex: '#E5A00D', rgb: '229, 160, 13' },
+  { id: 'crimson', name: 'Deep Crimson', hex: '#E11D48', rgb: '225, 29, 72' },
+  { id: 'cobalt', name: 'Cobalt Blue', hex: '#2563EB', rgb: '37, 99, 235' },
+  { id: 'emerald', name: 'Studio Emerald', hex: '#10B981', rgb: '16, 185, 129' },
+  { id: 'copper', name: 'Warm Copper', hex: '#EA580C', rgb: '234, 88, 12' },
 ];
 
 const SERVER_OPTIONS = [
@@ -44,8 +44,8 @@ const SERVER_OPTIONS = [
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
   const [activeTab, setActiveTab] = useState<'appearance' | 'streaming' | 'data' | 'providers'>('appearance');
   
-  const [activeTheme, setActiveTheme] = useState('purple');
-  const [customHex, setCustomHex] = useState('#9333ea');
+  const [activeTheme, setActiveTheme] = useState('amber');
+  const [customHex, setCustomHex] = useState('#E5A00D');
   const [currentMode, setCurrentMode] = useState<'dark' | 'light'>('dark');
   const [defaultServer, setDefServerState] = useState('ishowstream');
   const [autoplayNext, setAutoplayState] = useState(true);
@@ -69,7 +69,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     if (isOpen) {
       setActiveTheme(getTheme());
       const stored = getTheme();
-      setCustomHex(stored.startsWith('#') ? stored : '#9333ea');
+      setCustomHex(stored.startsWith('#') ? stored : '#E5A00D');
       setCurrentMode(getMode());
       setDefServerState(getDefaultServer());
       setAutoplayState(getAutoplayNext());
@@ -131,7 +131,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `streamhub-backup-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `xainy-backup-${new Date().toISOString().split('T')[0]}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -165,18 +165,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="StreamHub Settings"
+      aria-label="Xainy Settings"
       className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-fade-in"
       onClick={onClose}
     >
       <div 
-        className="w-full max-w-2xl apple-glass-sidebar border border-[var(--border-subtle)] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-2xl apple-glass-sidebar border border-[var(--border-subtle)] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-elevated)]/70">
+        <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-elevated)]">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-[rgba(var(--primary-color),0.16)] text-[rgb(var(--primary-color))]">
+            <div className="p-2 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[rgb(var(--primary-color))]">
               <Settings className="w-5 h-5" />
             </div>
             <div>
@@ -265,31 +265,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                   <button
                     type="button"
                     onClick={() => setCurrentMode('dark')}
-                    className={`p-4 rounded-2xl border flex items-center gap-3 transition-all text-left ${
+                    className={`p-4 rounded-lg border flex items-center gap-3 transition-all text-left ${
                       currentMode === 'dark'
-                        ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.12)] ring-1 ring-[rgb(var(--primary-color))]'
+                        ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.1)] ring-1 ring-[rgb(var(--primary-color))]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-input)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
-                    <div className="p-2.5 rounded-xl bg-black text-white shadow-inner">
+                    <div className="p-2.5 rounded-md bg-[#0B0B0D] text-white border border-white/10">
                       <Moon className="w-5 h-5" />
                     </div>
                     <div>
-                      <p className="text-sm font-bold text-[var(--text-main)]">OLED Dark</p>
-                      <p className="text-xs text-[var(--text-muted)]">Pure cinema blacks</p>
+                      <p className="text-sm font-bold text-[var(--text-main)]">Cinema Dark</p>
+                      <p className="text-xs text-[var(--text-muted)]">Warm off-black surfaces</p>
                     </div>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setCurrentMode('light')}
-                    className={`p-4 rounded-2xl border flex items-center gap-3 transition-all text-left ${
+                    className={`p-4 rounded-lg border flex items-center gap-3 transition-all text-left ${
                       currentMode === 'light'
-                        ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.12)] ring-1 ring-[rgb(var(--primary-color))]'
+                        ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.1)] ring-1 ring-[rgb(var(--primary-color))]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-input)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
-                    <div className="p-2.5 rounded-xl bg-white text-zinc-900 shadow-md">
+                    <div className="p-2.5 rounded-md bg-white text-zinc-900 border border-slate-200">
                       <Sun className="w-5 h-5" />
                     </div>
                     <div>
@@ -311,14 +311,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                       key={theme.id}
                       type="button"
                       onClick={() => setActiveTheme(theme.id)}
-                      className={`p-3 rounded-2xl border flex items-center gap-3 transition-all text-left ${
+                      className={`p-3 rounded-lg border flex items-center gap-3 transition-all text-left ${
                         activeTheme === theme.id
-                          ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.12)] ring-1 ring-[rgb(var(--primary-color))]'
+                          ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.1)] ring-1 ring-[rgb(var(--primary-color))]'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-input)] hover:bg-[var(--bg-hover)]'
                       }`}
                     >
                       <span 
-                        className="w-5 h-5 rounded-full shrink-0 shadow-md"
+                        className="w-4 h-4 rounded-full shrink-0"
                         style={{ backgroundColor: theme.hex }}
                       />
                       <span className="text-xs font-bold text-[var(--text-main)]">{theme.name}</span>
@@ -333,9 +333,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                   Custom Accent Color
                 </label>
                 <div
-                  className={`p-3 rounded-2xl border flex items-center gap-3 transition-all ${
+                  className={`p-3 rounded-lg border flex items-center gap-3 transition-all ${
                     activeTheme.startsWith('#')
-                      ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.12)] ring-1 ring-[rgb(var(--primary-color))]'
+                      ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.1)] ring-1 ring-[rgb(var(--primary-color))]'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-input)]'
                   }`}
                 >
@@ -347,7 +347,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                       setCustomHex(hex);
                       setActiveTheme(hex);
                     }}
-                    className="w-9 h-9 rounded-xl cursor-pointer border border-[var(--border-subtle)] bg-transparent p-0.5 shrink-0"
+                    className="w-9 h-9 rounded-md cursor-pointer border border-[var(--border-subtle)] bg-transparent p-0.5 shrink-0"
                   />
                   <input
                     type="text"
@@ -358,7 +358,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                       setCustomHex(v);
                       if (/^#[0-9a-fA-F]{6}$/.test(v)) setActiveTheme(v);
                     }}
-                    placeholder="#a855f7"
+                    placeholder="#E5A00D"
                     maxLength={7}
                     className="flex-1 bg-transparent text-xs font-mono font-bold text-[var(--text-main)] uppercase focus:outline-none"
                   />
@@ -407,7 +407,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
               </div>
 
               {/* Autoplay Next Episode */}
-              <div className="flex items-center justify-between p-4 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)]">
+              <div className="flex items-center justify-between p-4 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)]">
                 <div>
                   <p className="text-sm font-bold text-[var(--text-main)]">Autoplay Next Episode</p>
                   <p className="text-xs text-[var(--text-muted)] mt-0.5">
@@ -430,11 +430,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
 
           {/* Music services note */}
           {activeTab === 'streaming' && (
-            <div className="flex items-center gap-2.5 p-3.5 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)]">
+            <div className="flex items-center gap-2.5 p-3.5 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)]">
               <YouTubeMusicIcon className="w-5 h-5 shrink-0" />
               <SpotifyIcon className="w-5 h-5 shrink-0" />
               <p className="text-[11px] text-[var(--text-muted)] leading-snug">
-                Music playback is powered by YouTube Music and Spotify through the StreamHub Music companion extension — manage it in StreamHub Music Settings.
+                Music playback is powered by YouTube Music and Spotify through the Xainy Music companion extension — manage it in Xainy Music Settings.
               </p>
             </div>
           )}
@@ -444,7 +444,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
             <div className="space-y-6">
 
               {/* Cloud Profile Sync (Desktop <-> Phone) */}
-              <div className="p-4 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] space-y-3">
+              <div className="p-4 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
                     {cloudUser?.photoURL ? (
@@ -455,7 +455,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                         className="w-10 h-10 rounded-full object-cover ring-1 ring-[var(--border-subtle)] shrink-0"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-xl bg-[rgba(var(--primary-color),0.16)] text-[rgb(var(--primary-color))] flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[rgb(var(--primary-color))] flex items-center justify-center shrink-0">
                         <Smartphone className="w-5 h-5" />
                       </div>
                     )}
@@ -488,7 +488,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                         type="button"
                         onClick={() => void syncNow()}
                         disabled={cloudSyncing}
-                        className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="px-3.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${cloudSyncing ? 'animate-spin' : ''}`} />
                         <span>{cloudSyncing ? 'Syncing…' : 'Sync Now'}</span>
@@ -497,7 +497,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                         type="button"
                         onClick={() => void signOutCloud()}
                         title="Sign out of Cloud Sync"
-                        className="px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/25 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        className="px-3 py-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/25 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                       >
                         <LogOut className="w-3.5 h-3.5" />
                         <span>Sign Out</span>
@@ -508,7 +508,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                       type="button"
                       onClick={() => void signInWithCloudGoogle()}
                       disabled={cloudSigningIn}
-                      className="px-4 py-2.5 rounded-xl bg-[rgb(var(--primary-color))] hover:brightness-110 text-white text-xs font-bold flex items-center gap-2 shadow-md shrink-0 cursor-pointer disabled:opacity-60"
+                      className="px-4 py-2.5 rounded-lg bg-[var(--text-main)] text-[var(--bg-main)] hover:opacity-90 text-xs font-bold flex items-center gap-2 shrink-0 cursor-pointer disabled:opacity-60"
                     >
                       <Cloud className="w-4 h-4" />
                       <span>{cloudSigningIn ? 'Connecting…' : 'Sign in with Google'}</span>
@@ -522,7 +522,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
               </div>
               
               {/* Backup & Export */}
-              <div className="p-4 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <p className="text-sm font-bold text-[var(--text-main)]">Export Watchlist & History</p>
                   <p className="text-xs text-[var(--text-muted)] mt-0.5">
@@ -531,7 +531,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                 </div>
                 <button
                   onClick={handleExport}
-                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-main)] flex items-center gap-2 shadow-sm shrink-0"
+                  className="px-4 py-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-main)] flex items-center gap-2 shrink-0"
                 >
                   <Download className="w-4 h-4 text-[rgb(var(--primary-color))]" />
                   <span>Download Backup</span>
@@ -539,16 +539,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
               </div>
 
               {/* Restore / Import */}
-              <div className="p-4 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <p className="text-sm font-bold text-[var(--text-main)]">Restore from File</p>
                   <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Import previously saved StreamHub JSON backup
+                    Import previously saved Xainy JSON backup
                   </p>
                 </div>
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-main)] flex items-center gap-2 shadow-sm shrink-0"
+                  className="px-4 py-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-main)] flex items-center gap-2 shrink-0"
                 >
                   <Upload className="w-4 h-4 text-emerald-400" />
                   <span>Import File</span>
@@ -563,7 +563,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
               </div>
 
               {/* Clear History */}
-              <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <p className="text-sm font-bold text-red-500">Clear Watch History & Progress</p>
                   <p className="text-xs text-[var(--text-muted)] mt-0.5">
@@ -574,13 +574,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                   <div className="flex items-center gap-2">
                     <button
                       onClick={handleClearHistory}
-                      className="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-bold shadow-md"
+                      className="px-3.5 py-2 rounded-lg bg-red-600 text-white text-xs font-bold"
                     >
                       Confirm Reset
                     </button>
                     <button
                       onClick={() => setConfirmClear(false)}
-                      className="px-3 py-2 rounded-xl bg-[var(--bg-card)] text-xs text-[var(--text-muted)]"
+                      className="px-3 py-2 rounded-lg bg-[var(--bg-card)] text-xs text-[var(--text-muted)]"
                     >
                       Cancel
                     </button>
@@ -588,7 +588,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                 ) : (
                   <button
                     onClick={() => setConfirmClear(true)}
-                    className="px-4 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-500 border border-red-500/30 text-xs font-bold flex items-center gap-2 shrink-0"
+                    className="px-4 py-2.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-500 border border-red-500/30 text-xs font-bold flex items-center gap-2 shrink-0"
                   >
                     <Trash2 className="w-4 h-4" />
                     <span>Clear Data</span>
@@ -612,19 +612,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                   placeholder="Provider Name (e.g. Torrentio, FebBox)"
                   value={newProviderName}
                   onChange={e => setNewProviderName(e.target.value)}
-                  className="sm:w-1/3 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-xl px-3 py-2.5 text-xs text-[var(--text-main)]"
+                  className="sm:w-1/3 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-lg px-3 py-2.5 text-xs text-[var(--text-main)]"
                 />
                 <input
                   type="text"
                   placeholder="Manifest URL (https://...)"
                   value={newProviderUrl}
                   onChange={e => setNewProviderUrl(e.target.value)}
-                  className="flex-1 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-xl px-3 py-2.5 text-xs text-[var(--text-main)]"
+                  className="flex-1 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-lg px-3 py-2.5 text-xs text-[var(--text-main)]"
                 />
                 <button
                   type="button"
                   onClick={handleAddProvider}
-                  className="px-4 py-2.5 rounded-xl bg-[rgb(var(--primary-color))] text-white text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                  className="px-4 py-2.5 rounded-lg bg-[var(--text-main)] text-[var(--bg-main)] hover:opacity-90 text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Add
                 </button>
@@ -632,7 +632,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
 
               <div className="space-y-2 pt-2">
                 {providers.map((p, idx) => (
-                  <div key={idx} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--bg-input)] border border-[var(--border-subtle)]">
+                  <div key={idx} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)]">
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-[var(--text-main)] truncate">{p.name}</p>
                       <p className="text-[10px] text-[var(--text-muted)] font-mono truncate max-w-sm">{p.url}</p>
@@ -657,7 +657,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
         <div className="px-6 py-4 border-t border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-main)]/50">
           <button
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors"
+            className="px-5 py-2.5 rounded-lg text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors"
           >
             Cancel
           </button>
@@ -665,11 +665,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
           <button
             onClick={handleSave}
             disabled={saved}
-            className="px-6 py-2.5 rounded-xl bg-[rgb(var(--primary-color))] hover:brightness-110 text-white font-bold text-xs shadow-lg shadow-[rgb(var(--primary-color))]/20 transition-all flex items-center gap-2"
+            className="px-6 py-2.5 rounded-lg bg-[var(--text-main)] text-[var(--bg-main)] hover:opacity-90 font-bold text-xs transition-opacity flex items-center gap-2"
           >
             {saved ? (
               <>
-                <CheckCircle className="w-4 h-4 text-white" />
+                <CheckCircle className="w-4 h-4" />
                 <span>Saved!</span>
               </>
             ) : (

@@ -215,7 +215,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
             <Disc className="w-10 h-10 text-white/20" />
             <p className="text-base font-bold text-white/80">No synchronized lyrics available</p>
             <p className="text-xs text-white/40 max-w-xs">
-              This track may be instrumental or lyrics have not yet been indexed in the StreamHub Music repository.
+              This track may be instrumental or lyrics have not yet been indexed in the Xainy Music repository.
             </p>
           </div>
         )}

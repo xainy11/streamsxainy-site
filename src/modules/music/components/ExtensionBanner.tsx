@@ -11,16 +11,16 @@ export const ExtensionBanner: React.FC = () => {
   if (extensionConnected || dismissed) return null;
 
   return (
-    <div className="mx-4 sm:mx-6 mt-4 rounded-2xl bg-gradient-to-br from-[#1c1c1e] to-[#141416] border border-white/10 p-4 sm:p-5 shadow-xl animate-fade-in">
+    <div className="mx-4 sm:mx-6 mt-4 rounded-xl bg-[#151518] border border-white/10 p-4 sm:p-5 animate-fade-in">
       <div className="flex items-start gap-4">
         {/* Logo tile */}
-        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 via-fuchsia-600 to-violet-600 flex items-center justify-center shrink-0 shadow-lg shadow-rose-500/25">
-          <Music2 className="w-5 h-5 text-white" />
+        <div className="w-11 h-11 rounded-lg bg-[#222227] border border-white/10 flex items-center justify-center shrink-0">
+          <Music2 className="w-5 h-5 text-[rgb(var(--primary-color))]" />
         </div>
 
         <div className="min-w-0 flex-1">
           <p className="font-bold text-white tracking-tight text-sm">
-            Install the StreamHub Music extension
+            Install the Xainy Music extension
           </p>
           <p className="text-white/50 text-xs mt-1 leading-relaxed">
             The companion extension connects your YouTube Music account — unlocking search,
@@ -46,7 +46,7 @@ export const ExtensionBanner: React.FC = () => {
             href={EXTENSION_REPO}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-4 py-2 rounded-xl bg-white text-black font-bold text-xs flex items-center gap-1.5 hover:bg-white/90 transition-colors shadow-md"
+            className="px-4 py-2 rounded-lg bg-[#F5F5F7] text-[#0B0B0D] font-semibold text-xs flex items-center gap-1.5 hover:bg-white transition-colors"
           >
             <span>Get Extension</span>
             <ExternalLink className="w-3 h-3" />

@@ -475,10 +475,10 @@ export const Details: React.FC = () => {
 
   // Native Share / Clipboard Fallback
   const handleShare = async () => {
-    const shareTitle = detail?.title || detail?.name || 'StreamHub';
+    const shareTitle = detail?.title || detail?.name || 'Xainy';
     const shareData = {
       title: shareTitle,
-      text: `Watch ${shareTitle} on StreamHub`,
+      text: `Watch ${shareTitle} on Xainy`,
       url: window.location.href,
     };
     if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
@@ -920,7 +920,7 @@ export const Details: React.FC = () => {
       </div>
 
       {/* Cinematic Hero Section — dark cinema canvas so white logos & backdrop scrims remain legible in both Dark and Light themes */}
-      <div ref={heroRef} className="relative w-full min-h-[420px] sm:min-h-[480px] lg:min-h-[540px] flex flex-col justify-end overflow-visible bg-[#0a0a0d] text-white border-b border-[var(--border-color)]">
+      <div ref={heroRef} className="relative w-full min-h-[420px] sm:min-h-[480px] lg:min-h-[540px] flex flex-col justify-end overflow-visible bg-[#0B0B0D] text-white border-b border-[var(--border-color)]">
         {/* Layer 1: High Resolution Backdrop Image */}
         {backdropUrl ? (
           <div className="absolute inset-0 z-0 overflow-hidden">
@@ -928,19 +928,22 @@ export const Details: React.FC = () => {
               src={backdropUrl} 
               srcSet={backdropSrcSet}
               sizes="100vw"
-              alt={title}
+              alt={title} 
               loading="eager"
               referrerPolicy="no-referrer"
               {...({ fetchpriority: 'high' } as any)}
               className="w-full h-full object-cover object-center lg:object-top transform scale-105 filter brightness-95 contrast-105" 
             />
-            {/* Vignette gradients for immaculate readability */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0d] via-[#0a0a0d]/65 to-[#0a0a0d]/25" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0a0a0d] via-[#0a0a0d]/80 to-transparent w-full lg:w-3/4" />
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,transparent_25%,rgba(10,10,13,0.9)_100%)]" />
+            {/* Single smooth bottom-left vignette for readability */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: 'linear-gradient(to top, #0B0B0D 0%, rgba(11,11,13,0.48) 45%, transparent 82%), radial-gradient(ellipse 85% 80% at 0% 100%, rgba(11,11,13,0.94) 0%, rgba(11,11,13,0.5) 48%, transparent 76%)',
+              }}
+            />
           </div>
         ) : (
-          <div className="absolute inset-0 bg-gradient-to-b from-[#18181b] to-[#0a0a0d]" />
+          <div className="absolute inset-0 bg-[#0B0B0D]" />
         )}
 
         {/* Layer 2: Breadcrumbs & Back Navigation */}
@@ -980,7 +983,7 @@ export const Details: React.FC = () => {
                 type="button"
                 onClick={handleOpenPoster}
                 aria-label="Enlarge poster"
-                className="relative w-full text-left rounded-2xl overflow-hidden shadow-2xl shadow-black/80 border border-white/15 aspect-[2/3] bg-[#141418] group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary-color))]"
+                className="relative w-full text-left rounded-lg overflow-hidden shadow-2xl shadow-black/80 border border-white/15 aspect-[2/3] bg-[#141418] group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary-color))]"
               >
                 <img 
                   src={posterUrl} 
@@ -1208,12 +1211,12 @@ export const Details: React.FC = () => {
                   <button
                     onClick={() => openVidyPlayer()}
                     disabled={loadingDetails}
-                    className="flex-1 sm:flex-initial flex items-center justify-center gap-3 py-3.5 px-7 rounded-xl font-bold text-base transition-all duration-200 bg-[rgb(var(--primary-color))] text-white hover:brightness-110 shadow-lg shadow-[rgb(var(--primary-color))]/25 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed group cursor-pointer"
+                    className="flex-1 sm:flex-initial flex items-center justify-center gap-3 py-3.5 px-7 rounded-lg font-semibold text-base transition-colors bg-[#F5F5F7] text-[#0B0B0D] hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed group cursor-pointer"
                   >
                     {loadingDetails ? (
                       <Server className="w-5 h-5 animate-spin" />
                     ) : (
-                      <Play className="w-5 h-5 fill-current transition-transform group-hover:scale-110" />
+                      <Play className="w-5 h-5 fill-current transition-transform group-hover:scale-105" />
                     )}
                     <span>
                       {loadingDetails
@@ -1232,7 +1235,7 @@ export const Details: React.FC = () => {
                   <div className="relative" ref={serverPickerRef}>
                     <button
                       onClick={() => setShowServerPicker(!showServerPicker)}
-                      className="flex items-center gap-2 py-3 px-4 rounded-xl border border-white/20 bg-black/50 hover:bg-black/70 text-white backdrop-blur-md transition-all text-sm font-semibold group cursor-pointer shadow-md hover:border-white/40"
+                      className="flex items-center gap-2 py-3 px-4 rounded-lg border border-white/15 bg-[#151518]/90 hover:bg-[#222227] text-white transition-colors text-sm font-semibold group cursor-pointer"
                       title="Choose Streaming Provider Server"
                     >
                       <Server className="w-4 h-4 text-[rgb(var(--primary-color))]" />
@@ -1244,7 +1247,7 @@ export const Details: React.FC = () => {
                     </button>
 
                     {showServerPicker && (
-                      <div className="absolute top-full left-0 mt-2.5 w-72 max-w-[calc(100vw-2rem)] bg-[#121318]/95 border border-white/15 rounded-2xl shadow-2xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2 backdrop-blur-2xl ring-1 ring-white/10">
+                      <div className="absolute top-full left-0 mt-2.5 w-72 max-w-[calc(100vw-2rem)] bg-[#151518] border border-white/15 rounded-xl shadow-2xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2">
                         <div className="text-[11px] font-bold uppercase tracking-wider text-white/60 px-3 py-1.5 border-b border-white/10 flex items-center justify-between">
                           <span className="flex items-center gap-1.5 text-white/80 font-bold">
                             <Zap className="w-3.5 h-3.5 text-amber-400" /> Fast Stream Servers
@@ -1264,15 +1267,15 @@ export const Details: React.FC = () => {
                                   setShowServerPicker(false);
                                   openVidyPlayer(undefined, undefined, srv.id);
                                 }}
-                                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                                   isSelected 
-                                    ? 'bg-[rgb(var(--primary-color))] text-white shadow-md' 
+                                    ? 'bg-[#F5F5F7] text-[#0B0B0D]' 
                                     : 'text-white/80 hover:text-white hover:bg-white/10'
                                 }`}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   {isSelected ? (
-                                    <Check className="w-4 h-4 text-white shrink-0" />
+                                    <Check className="w-4 h-4 shrink-0" />
                                   ) : (
                                     <Server className="w-4 h-4 text-white/40 shrink-0" />
                                   )}
@@ -1283,12 +1286,12 @@ export const Details: React.FC = () => {
                                   <div className="text-left min-w-0">
                                     <p className="truncate font-bold leading-tight">{srv.name}</p>
                                     {srv.badge && (
-                                      <p className={`text-[10px] ${isSelected ? 'text-white/80' : 'text-amber-400/90'}`}>{srv.badge}</p>
+                                      <p className={`text-[10px] ${isSelected ? 'text-[#0B0B0D]/70' : 'text-amber-400/90'}`}>{srv.badge}</p>
                                     )}
                                   </div>
                                 </div>
-                                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-lg shrink-0 ${
-                                  isSelected ? 'bg-white/20 text-white' : 'bg-white/5 text-white/60 border border-white/10'
+                                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-md shrink-0 ${
+                                  isSelected ? 'bg-[#0B0B0D]/10 text-[#0B0B0D]' : 'bg-white/5 text-white/60 border border-white/10'
                                 }`}>
                                   {srv.speed}
                                 </span>
@@ -1310,7 +1313,7 @@ export const Details: React.FC = () => {
                       setSelectedTrailer(primaryTrailer);
                       setShowTrailerModal(true);
                     }}
-                    className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-3 sm:px-5 rounded-xl font-semibold border border-white/20 bg-black/40 hover:bg-black/60 text-white backdrop-blur-md transition-all hover:border-red-500/60 hover:text-red-400 group cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-3 sm:px-5 rounded-lg font-semibold border border-white/15 bg-[#151518]/90 hover:bg-[#222227] text-white transition-colors hover:border-red-500/60 hover:text-red-400 group cursor-pointer"
                   >
                     <Youtube className="w-4 h-4 text-red-500 group-hover:scale-110 transition-transform" />
                     <span className="text-xs sm:text-sm">Trailer</span>
@@ -1324,7 +1327,7 @@ export const Details: React.FC = () => {
                     setActiveTab('streams');
                     sectionContainerRef.current?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-3 sm:px-5 rounded-xl font-semibold border border-white/15 bg-white/10 hover:bg-white/15 text-white backdrop-blur-md transition-all text-xs sm:text-sm cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-3 sm:px-5 rounded-lg font-semibold border border-white/15 bg-[#151518]/90 hover:bg-[#222227] text-white transition-colors text-xs sm:text-sm cursor-pointer"
                 >
                   <Zap className="w-4 h-4 text-amber-400" />
                   <span>Streams ({streams.length})</span>
@@ -1334,10 +1337,10 @@ export const Details: React.FC = () => {
                 <button
                   type="button"
                   onClick={toggleLibrary}
-                  className={`p-2.5 sm:p-3 rounded-xl border transition-all flex items-center justify-center cursor-pointer ${
+                  className={`p-2.5 sm:p-3 rounded-lg border transition-colors flex items-center justify-center cursor-pointer ${
                     inLibrary
-                      ? 'bg-[rgba(var(--primary-color),0.2)] border-[rgb(var(--primary-color))] text-[rgb(var(--primary-color))]'
-                      : 'bg-black/40 hover:bg-black/60 border-white/15 text-white/80 hover:text-white'
+                      ? 'bg-[rgba(var(--primary-color),0.22)] border-[rgb(var(--primary-color))] text-[rgb(var(--primary-color))]'
+                      : 'bg-[#151518]/90 hover:bg-[#222227] border-white/15 text-white/80 hover:text-white'
                   }`}
                   title={inLibrary ? 'In Watchlist' : 'Add to Watchlist'}
                   aria-label={inLibrary ? 'In Watchlist' : 'Add to Watchlist'}
@@ -1349,7 +1352,7 @@ export const Details: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleShare}
-                  className="p-2.5 sm:p-3 rounded-xl border border-white/15 bg-black/40 hover:bg-black/60 text-white/80 hover:text-white transition-all flex items-center justify-center cursor-pointer"
+                  className="p-2.5 sm:p-3 rounded-lg border border-white/15 bg-[#151518]/90 hover:bg-[#222227] text-white/80 hover:text-white transition-colors flex items-center justify-center cursor-pointer"
                   title="Share"
                   aria-label="Share"
                 >

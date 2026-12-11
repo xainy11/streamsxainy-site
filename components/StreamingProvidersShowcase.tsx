@@ -111,16 +111,16 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
         </h2>
 
         <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-          <div className="flex items-center apple-glass-pill p-1 rounded-xl">
+          <div className="flex items-center bg-[var(--bg-card)] border border-[var(--border-subtle)] p-1 rounded-lg">
             <button
               type="button"
               onClick={() => {
                 setMediaType(MediaType.MOVIE);
                 setSelectedGenre(0);
               }}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 mediaType === MediaType.MOVIE
-                  ? 'bg-[rgb(var(--primary-color))] text-white font-semibold shadow-sm'
+                  ? 'bg-[var(--text-main)] text-[var(--bg-main)] font-semibold'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
             >
@@ -132,9 +132,9 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                 setMediaType(MediaType.TV);
                 setSelectedGenre(0);
               }}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 mediaType === MediaType.TV
-                  ? 'bg-[rgb(var(--primary-color))] text-white font-semibold shadow-sm'
+                  ? 'bg-[var(--text-main)] text-[var(--bg-main)] font-semibold'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
             >
@@ -181,21 +181,20 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
               className="group/item flex flex-col items-center shrink-0 snap-start cursor-pointer focus:outline-none py-1"
             >
               <div
-                className={`w-14 h-14 rounded-2xl flex items-center justify-center p-2.5 transition-all duration-200 ${
+                className={`w-14 h-14 rounded-lg flex items-center justify-center p-2.5 transition-all duration-200 ${
                   isSelected
-                    ? 'bg-zinc-900 scale-105'
-                    : 'border border-[var(--border-subtle)] hover:border-white/30 bg-zinc-950/90 opacity-80 hover:opacity-100 hover:-translate-y-0.5'
+                    ? 'bg-[#151518] scale-105'
+                    : 'border border-[var(--border-subtle)] hover:border-white/25 bg-[#111114] opacity-80 hover:opacity-100'
                 }`}
                 style={isSelected ? {
-                  border: `2px solid ${prov.brandColor}`,
-                  boxShadow: `0 8px 24px -6px ${prov.brandColor}66`,
+                  border: `1.5px solid ${prov.brandColor}`,
                 } : undefined}
               >
                 <img
                   src={`https://image.tmdb.org/t/p/original${prov.logoPath}`}
                   alt={prov.name}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain rounded-lg pointer-events-none"
+                  className="w-full h-full object-contain rounded-md pointer-events-none"
                   loading="lazy"
                 />
               </div>
@@ -213,18 +212,17 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
         })}
       </div>
 
-      {/* Selected Platform Filter Bar with Dynamic Brand Lighting */}
+      {/* Selected Platform Filter Bar */}
       <div
-        className="relative overflow-hidden rounded-3xl apple-glass p-4 sm:p-5 space-y-4"
+        className="relative overflow-hidden rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 sm:p-5 space-y-4"
         style={{
-          backgroundImage: `radial-gradient(ellipse at top left, ${selectedProvider.brandColor}1f, transparent 58%)`,
           borderColor: `${selectedProvider.brandColor}40`,
         }}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
             <div
-              className="w-11 h-11 rounded-xl p-1.5 shrink-0 bg-zinc-950 border flex items-center justify-center shadow-md"
+              className="w-11 h-11 rounded-lg p-1.5 shrink-0 bg-[#0B0B0D] border flex items-center justify-center"
               style={{ borderColor: `${selectedProvider.brandColor}55` }}
             >
               <img
@@ -248,7 +246,7 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
             <button
               type="button"
               onClick={() => setSortBy(s => s === 'popularity.desc' ? 'vote_average.desc' : 'popularity.desc')}
-              className="px-3.5 py-2 rounded-xl bg-[var(--bg-main)]/75 hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[var(--text-main)] text-xs font-semibold transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-lg bg-[var(--bg-main)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[var(--text-main)] text-xs font-semibold transition-colors cursor-pointer"
             >
               Sort: {sortBy === 'popularity.desc' ? 'Popular' : 'Top Rated'}
             </button>
@@ -256,7 +254,7 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
             <button
               type="button"
               onClick={handleViewAll}
-              className="px-4 py-2 rounded-xl bg-[rgb(var(--primary-color))] hover:brightness-110 text-white font-bold text-xs transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-lg shadow-[rgb(var(--primary-color))]/30"
+              className="px-4 py-2 rounded-lg bg-[var(--text-main)] text-[var(--bg-main)] hover:opacity-90 font-semibold text-xs transition-opacity flex items-center gap-1.5 shrink-0 cursor-pointer"
             >
               <span>Explore All</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -344,9 +342,9 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                       onSelect(item);
                     }
                   }}
-                  className="w-64 sm:w-80 shrink-0 group/card cursor-pointer snap-start flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary-color))] rounded-xl"
+                  className="w-64 sm:w-80 shrink-0 group/card cursor-pointer snap-start flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary-color))] rounded-lg"
                 >
-                  <div className="aspect-video w-full rounded-xl overflow-hidden relative bg-[var(--bg-elevated)] border border-[var(--border-subtle)] group-hover/card:border-[rgba(var(--primary-color),0.65)] transition-all duration-200 shadow-lg shadow-black/25">
+                  <div className="aspect-video w-full rounded-lg overflow-hidden relative bg-[var(--bg-elevated)] border border-[var(--border-subtle)] group-hover/card:border-[rgba(var(--primary-color),0.6)] transition-colors duration-200">
                     {backdropUrl ? (
                       <img
                         src={backdropUrl}
@@ -361,10 +359,10 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                       </div>
                     )}
 
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15 pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none" />
 
                     {rating && (
-                      <div className="absolute top-2.5 right-2.5 bg-black/75 backdrop-blur-md px-2 py-0.5 rounded-md text-[11px] font-semibold text-amber-400 flex items-center gap-1 font-mono tabular-nums border border-white/10">
+                      <div className="absolute top-2.5 right-2.5 bg-[#0B0B0D]/85 px-2 py-0.5 rounded-md text-[11px] font-semibold text-amber-400 flex items-center gap-1 font-mono tabular-nums border border-white/10">
                         <Star className="w-3 h-3 fill-amber-400" />
                         <span>{rating}</span>
                       </div>
@@ -373,7 +371,7 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
                     <button
                       type="button"
                       onClick={(e) => handleQuickPlay(e, item)}
-                      className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-[rgb(var(--primary-color))] text-white flex items-center justify-center shadow-xl shadow-[rgb(var(--primary-color))]/40 opacity-90 sm:opacity-0 sm:group-hover/card:opacity-100 scale-95 group-hover/card:scale-100 transition-all duration-200 cursor-pointer"
+                      className="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-[#F5F5F7] text-[#0B0B0D] flex items-center justify-center shadow-lg opacity-90 sm:opacity-0 sm:group-hover/card:opacity-100 scale-95 group-hover/card:scale-100 transition-all duration-200 cursor-pointer"
                       title="Play now"
                       aria-label={`Play ${title}`}
                     >

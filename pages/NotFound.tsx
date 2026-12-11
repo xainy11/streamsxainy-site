@@ -9,10 +9,10 @@ export const NotFound: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="relative min-h-[92vh] flex flex-col items-center justify-center overflow-hidden bg-[#04050a] px-4 select-none">
-      {/* Deep ambient glows */}
+    <div className="relative min-h-[92vh] flex flex-col items-center justify-center overflow-hidden bg-[#0B0B0D] px-4 select-none">
+      {/* Subtle ambient depth */}
       <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-[12%] left-[8%] w-[460px] h-[460px] rounded-full bg-[rgb(var(--primary-color))]/12 blur-[140px]" />
+        <div className="absolute top-[12%] left-[8%] w-[460px] h-[460px] rounded-full bg-[rgb(var(--primary-color))]/[0.06] blur-[140px]" />
         <div className="absolute bottom-[8%] right-[6%] w-[400px] h-[400px] rounded-full bg-cyan-500/[0.07] blur-[140px]" />
         <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black to-transparent" />
@@ -89,13 +89,13 @@ export const NotFound: React.FC = () => {
               {/* Bottom OSD bar */}
               <div className="absolute bottom-0 inset-x-0 h-7 bg-gradient-to-t from-black/70 to-transparent flex items-end justify-between px-3 pb-1">
                 <span className="text-[9px] font-mono text-white/40 tracking-widest">AUDIO: STEREO</span>
-                <span className="text-[9px] font-mono text-white/40 tracking-widest">STREAMHUB PRESENTS</span>
+                <span className="text-[9px] font-mono text-white/40 tracking-widest">XAINY PRESENTS</span>
               </div>
             </div>
 
             {/* TV chin: brand + knobs */}
             <div className="flex items-center justify-between px-4 pt-3 pb-1">
-              <span className="text-[10px] font-black tracking-[0.3em] text-white/30 uppercase">StreamHub</span>
+              <span className="text-[10px] font-black tracking-[0.3em] text-white/30 uppercase">Xainy</span>
               <div className="flex items-center gap-2">
                 <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#2a2e3d] to-[#14161f] border border-white/10 shadow-inner" />
                 <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#2a2e3d] to-[#14161f] border border-white/10 shadow-inner" />
@@ -122,20 +122,20 @@ export const NotFound: React.FC = () => {
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[rgb(var(--primary-color))] hover:brightness-110 text-white text-sm font-bold shadow-lg shadow-[rgb(var(--primary-color))]/30 transition-all active:scale-95"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#F5F5F7] hover:bg-white text-[#0B0B0D] text-sm font-semibold transition-colors"
             >
               <Home className="w-4 h-4" /> Back to Home
             </Link>
             <Link
               to="/discover"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 text-sm font-bold text-[var(--text-main)] transition-colors backdrop-blur-sm"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#151518] hover:bg-[#222227] border border-white/10 text-sm font-semibold text-white transition-colors"
             >
               <Compass className="w-4 h-4 text-[rgb(var(--primary-color))]" /> Discover
             </Link>
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors backdrop-blur-sm"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#151518] hover:bg-[#222227] border border-white/10 text-sm font-semibold text-white/75 hover:text-white transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" /> Go Back
             </button>
@@ -146,8 +146,8 @@ export const NotFound: React.FC = () => {
       {/* ===== END CREDITS ===== */}
       <div className="absolute bottom-8 inset-x-0 overflow-hidden pointer-events-none opacity-60">
         <div className="nf-credits whitespace-nowrap text-center text-[10px] font-mono uppercase tracking-[0.35em] text-white/35">
-          StreamHub presents · Starring you · Directed by the community · Director of photography: your browser ·
-          Special thanks to the archive · No reels were harmed · StreamHub presents · Starring you ·
+          Xainy presents · Starring you · Directed by the community · Director of photography: your browser ·
+          Special thanks to the archive · No reels were harmed · Xainy presents · Starring you ·
           Directed by the community · Director of photography: your browser · Special thanks to the archive · No reels were harmed ·
         </div>
       </div>

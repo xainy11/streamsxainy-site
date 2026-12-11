@@ -508,7 +508,7 @@ export const VidyPlayer: React.FC = () => {
       }
       if (animeProvider === 'ishowstream') {
         const ishowParams = new URLSearchParams({
-          branding: 'streamsxainy',
+          branding: 'xainy',
           loading: '3',
           subtitle: animeLang === 'dub' ? 'English' : 'Japanese',
         });
@@ -527,7 +527,7 @@ export const VidyPlayer: React.FC = () => {
     switch (provider) {
       case 'ishowstream': {
         const ishowParams = new URLSearchParams({
-          branding: 'streamsxainy',
+          branding: 'xainy',
           loading: '3',
           subtitle: 'English',
         });
@@ -604,7 +604,7 @@ export const VidyPlayer: React.FC = () => {
         return is5tvEmbedMode ? (activeFiveTvEmbed?.embedUrl || '') : '';
       default: {
         const ishowParams = new URLSearchParams({
-          branding: 'streamsxainy',
+          branding: 'xainy',
           loading: '3',
           subtitle: 'English',
         });

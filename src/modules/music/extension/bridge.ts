@@ -569,8 +569,8 @@ export class XainyMusicBridge {
 
     const payload = JSON.stringify({ url, method, headers, body: serializedBody });
     const bases = this.localProxyUnavailable
-      ? ['https://streamsxainy-site.vercel.app/api/youtubei']
-      : ['/api/youtubei', 'https://streamsxainy-site.vercel.app/api/youtubei'];
+      ? ['https://www.xainy.me/api/youtubei']
+      : ['/api/youtubei', 'https://www.xainy.me/api/youtubei'];
     let data: any = null;
     for (const base of bases) {
       try {

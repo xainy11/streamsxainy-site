@@ -727,7 +727,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
                             key={m.id}
                             className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.06]"
                           >
-                            <div className="relative w-7 h-7 rounded-full bg-gradient-to-br from-purple-500/45 to-zinc-700/60 border border-white/15 flex items-center justify-center text-[10px] font-bold text-white shrink-0">
+                            <div className="relative w-7 h-7 rounded-full bg-[#222227] border border-white/15 flex items-center justify-center text-[10px] font-bold text-white shrink-0">
                               {initials(m.name)}
                               <span
                                 className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#111114] ${
@@ -1204,7 +1204,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
                     onClick={() => setStartWithOpenDj((v) => !v)}
                     className={`whitespace-nowrap shrink-0 px-3 py-1 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${
                       startWithOpenDj
-                        ? 'bg-[rgba(var(--primary-color),0.22)] border-[rgba(var(--primary-color),0.45)] text-purple-200'
+                        ? 'bg-[rgba(var(--primary-color),0.18)] border-[rgba(var(--primary-color),0.45)] text-[rgb(var(--primary-color))]'
                         : 'bg-white/[0.07] border-white/12 text-white/70'
                     }`}
                   >
@@ -1216,7 +1216,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
                   type="button"
                   onClick={handleCreateParty}
                   disabled={isBusy || !isPartyBackendConfigured}
-                  className="w-full py-3 rounded-2xl bg-[rgb(var(--primary-color))] hover:brightness-110 disabled:opacity-40 text-white text-xs font-bold shadow-[0_12px_32px_rgba(147,51,234,0.35)] flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
+                  className="w-full py-3 rounded-lg bg-[#F5F5F7] hover:bg-white disabled:opacity-40 text-[#0B0B0D] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   <Users className="w-4 h-4" />
                   <span>{isBusy ? 'Starting room…' : 'Start New Party'}</span>

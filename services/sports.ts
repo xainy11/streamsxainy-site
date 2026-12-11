@@ -1069,7 +1069,7 @@ export const createGoogleCalendarUrl = (match: SportsMatch): string => {
   const end = new Date(match.date + (getExpectedMatchDurationMs(match.category) || 2 * 3600 * 1000)).toISOString().replace(/-|:|\.\d\d\d/g, '');
   const title = encodeURIComponent(`${match.title} · ${match.competition || match.category}`);
   const details = encodeURIComponent(
-    `Match: ${match.title}\nCompetition: ${match.competition || match.category}\nVenue: ${match.venue || match.venueCity || 'Stadium'}\nWatch on StreamHub: ${window.location.origin}/sports`
+    `Match: ${match.title}\nCompetition: ${match.competition || match.category}\nVenue: ${match.venue || match.venueCity || 'Stadium'}\nWatch on Xainy: ${window.location.origin}/sports`
   );
   const location = encodeURIComponent([match.venue, match.venueCity].filter(Boolean).join(', ') || 'Stadium');
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&details=${details}&location=${location}`;
@@ -1083,16 +1083,16 @@ export const downloadIcsCalendar = (match: SportsMatch): void => {
   const end = new Date(match.date + (getExpectedMatchDurationMs(match.category) || 2 * 3600 * 1000)).toISOString().replace(/-|:|\.\d\d\d/g, '');
   const summary = `${match.title} (${match.competition || match.category})`;
   const location = [match.venue, match.venueCity].filter(Boolean).join(', ') || 'Stadium';
-  const description = `Live Sports on StreamHub: ${match.title}\\nCompetition: ${match.competition || match.category}\\nWatch live stream: ${window.location.origin}/sports`;
+  const description = `Live Sports on Xainy: ${match.title}\\nCompetition: ${match.competition || match.category}\\nWatch live stream: ${window.location.origin}/sports`;
 
   const icsContent = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//StreamHub//Sports Schedule//EN',
+    'PRODID:-//Xainy//Sports Schedule//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
-    `UID:match-${match.id}@streamhub.app`,
+    `UID:match-${match.id}@xainy.me`,
     `DTSTAMP:${start}`,
     `DTSTART:${start}`,
     `DTEND:${end}`,

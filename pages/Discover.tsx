@@ -255,13 +255,13 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
 
         {/* Media Type Segmented Switcher + Integrated Roulette CTA */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="flex items-center gap-1 apple-glass-pill p-1 rounded-xl">
+          <div className="flex items-center gap-1 bg-[var(--bg-card)] border border-[var(--border-subtle)] p-1 rounded-lg">
             <button
               type="button"
               onClick={() => handleMediaTypeChange(MediaType.MOVIE)}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 mediaType === MediaType.MOVIE
-                  ? 'bg-[rgb(var(--primary-color))] text-white shadow-md shadow-[rgb(var(--primary-color))]/30'
+                  ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
             >
@@ -271,9 +271,9 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
             <button
               type="button"
               onClick={() => handleMediaTypeChange(MediaType.TV)}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 mediaType === MediaType.TV
-                  ? 'bg-[rgb(var(--primary-color))] text-white shadow-md shadow-[rgb(var(--primary-color))]/30'
+                  ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
             >
@@ -285,7 +285,7 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
           <button
             type="button"
             onClick={() => setIsRouletteOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.55)] text-xs sm:text-sm font-semibold text-[var(--text-main)] transition-all cursor-pointer whitespace-nowrap"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.55)] text-xs sm:text-sm font-semibold text-[var(--text-main)] transition-colors cursor-pointer whitespace-nowrap"
           >
             <Dices className="w-4 h-4 text-[rgb(var(--primary-color))]" />
             <span>Surprise Me</span>
@@ -294,7 +294,7 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
       </div>
 
       {/* Filter Selectors Bar */}
-      <div className="apple-glass p-4 sm:p-5 rounded-2xl mb-7 space-y-4">
+      <div className="bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 sm:p-5 rounded-xl mb-7 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* Quick Title Filter */}
           <div className="flex flex-col gap-1">
@@ -309,7 +309,7 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
                 placeholder="Match title..."
-                className="w-full bg-[var(--bg-main)] border border-[var(--border-subtle)] text-[var(--text-main)] placeholder-[var(--text-muted)] text-xs sm:text-sm rounded-xl pl-8 pr-8 py-2.5 focus:border-[rgb(var(--primary-color))] outline-none font-medium"
+                className="w-full bg-[var(--bg-main)] border border-[var(--border-subtle)] text-[var(--text-main)] placeholder-[var(--text-muted)] text-xs sm:text-sm rounded-lg pl-8 pr-8 py-2.5 focus:border-[rgb(var(--primary-color))] outline-none font-medium"
               />
               {keyword && (
                 <button
@@ -423,9 +423,9 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
               setSelectedProvider(undefined);
               setCurrentPage(1);
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
               !selectedProvider
-                ? 'bg-[rgb(var(--primary-color))] text-white shadow-sm'
+                ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                 : 'bg-[var(--bg-main)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
             }`}
           >
@@ -441,9 +441,9 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
                   setSelectedProvider(active ? undefined : p.id);
                   setCurrentPage(1);
                 }}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 border transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0 border transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[rgba(var(--primary-color),0.16)] border-[rgb(var(--primary-color))] text-[var(--text-main)] shadow-sm'
+                    ? 'bg-[rgba(var(--primary-color),0.16)] border-[rgb(var(--primary-color))] text-[var(--text-main)]'
                     : 'bg-[var(--bg-main)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
@@ -519,14 +519,14 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
             {[...Array(18)].map((_, i) => (
               <div key={i} className="space-y-2.5">
-                <div className="aspect-[2/3] skeleton-loader rounded-2xl border border-[var(--border-subtle)]" />
+                <div className="aspect-[2/3] skeleton-loader rounded-lg border border-[var(--border-subtle)]" />
                 <div className="h-3.5 w-4/5 skeleton-loader rounded" />
                 <div className="h-3 w-1/2 skeleton-loader rounded" />
               </div>
             ))}
           </div>
         ) : visibleItems.length === 0 ? (
-          <div className="text-center py-24 text-[var(--text-muted)] bg-[var(--bg-card)] rounded-3xl border border-[var(--border-subtle)] p-8">
+          <div className="text-center py-24 text-[var(--text-muted)] bg-[var(--bg-card)] rounded-xl border border-[var(--border-subtle)] p-8">
             <Filter className="w-10 h-10 mx-auto mb-3 opacity-40" />
             <h3 className="font-display text-lg font-bold text-[var(--text-main)] mb-1">No matching titles</h3>
             <p className="text-sm max-w-sm mx-auto mb-5">
@@ -535,7 +535,7 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
             <button
               type="button"
               onClick={handleResetFilters}
-              className="px-5 py-2.5 rounded-xl bg-[rgb(var(--primary-color))] text-white text-xs font-bold hover:brightness-110 transition-all cursor-pointer"
+              className="px-5 py-2.5 rounded-lg bg-[var(--text-main)] text-[var(--bg-main)] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
             >
               Reset Filters
             </button>
@@ -664,7 +664,7 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
                   type="button"
                   onClick={handleSpin}
                   disabled={spinning}
-                  className="w-full py-3 bg-[rgb(var(--primary-color))] hover:brightness-110 text-white rounded-xl font-semibold text-sm disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 bg-[var(--text-main)] text-[var(--bg-main)] hover:opacity-90 rounded-lg font-semibold text-sm disabled:opacity-50 transition-opacity flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {spinning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Dices className="w-4 h-4" />}
                   <span>{spinning ? 'Selecting...' : 'Spin Roulette'}</span>
@@ -674,7 +674,7 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
                   <button
                     type="button"
                     onClick={handleSpin}
-                    className="py-3 bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    className="py-3 bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <RefreshCw className="w-4 h-4" /> Spin Again
                   </button>
@@ -684,7 +684,7 @@ export const Discover: React.FC<DiscoverProps> = ({ onSelect }) => {
                       handleRouletteClose();
                       onSelect(rouletteWinner);
                     }}
-                    className="py-3 bg-[rgb(var(--primary-color))] hover:brightness-110 text-white rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[rgb(var(--primary-color))]/25 transition-transform hover:scale-[1.02] cursor-pointer"
+                    className="py-3 bg-[#F5F5F7] hover:bg-white text-[#0B0B0D] rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <Play className="w-4 h-4 fill-current" /> Watch Now
                   </button>

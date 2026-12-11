@@ -94,7 +94,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
       onFocus={handleIntentPrefetch}
     >
       {/* Poster Container */}
-      <div className="aspect-[2/3] rounded-2xl overflow-hidden bg-[var(--bg-card)] relative border border-[var(--glass-border)] ring-1 ring-inset ring-white/[0.06] group-hover:border-[rgba(var(--primary-color),0.7)] transition-all duration-300 shadow-[0_12px_28px_-8px_rgba(0,0,0,0.45)] group-hover:shadow-[0_18px_36px_-10px_rgba(var(--primary-color),0.42)]">
+      <div className="aspect-[2/3] rounded-lg overflow-hidden bg-[var(--bg-card)] relative border border-[var(--border-subtle)] group-hover:border-[rgba(var(--primary-color),0.6)] transition-colors duration-200">
 
         <div
           aria-hidden="true"
@@ -127,8 +127,8 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/25 opacity-75 group-hover:opacity-95 transition-opacity" />
 
         {/* Hover Play Affordance */}
-        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none">
-          <div className="w-11 h-11 rounded-full bg-[rgb(var(--primary-color))] text-white flex items-center justify-center shadow-xl shadow-[rgb(var(--primary-color))]/50 ring-1 ring-inset ring-white/30 scale-90 group-hover:scale-100 transition-transform duration-200">
+        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
+          <div className="w-10 h-10 rounded-full bg-[#F5F5F7] text-[#0B0B0D] flex items-center justify-center shadow-lg scale-95 group-hover:scale-100 transition-transform duration-200">
             <Play className="w-4 h-4 fill-current ml-0.5" />
           </div>
         </div>
@@ -140,10 +140,10 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
             onClick={handleToggleWatchlist}
             aria-label={inWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
             title={inWatchlist ? 'In Watchlist' : 'Add to Watchlist'}
-            className={`absolute top-2 left-2 p-2 rounded-xl backdrop-blur-xl border border-white/15 transition-all duration-150 hover:scale-105 active:scale-95 ${
+            className={`absolute top-2 left-2 p-2 rounded-md border transition-colors duration-150 ${
               inWatchlist
-                ? 'bg-[rgb(var(--primary-color))] text-white opacity-100 shadow-md'
-                : 'bg-black/65 text-white/90 hover:text-white hover:bg-black/85 opacity-90 sm:opacity-0 sm:group-hover:opacity-100'
+                ? 'bg-[#F5F5F7] text-[#0B0B0D] border-[#F5F5F7] opacity-100'
+                : 'bg-[#0B0B0D]/80 border-white/15 text-white/90 hover:text-white hover:bg-[#0B0B0D] opacity-90 sm:opacity-0 sm:group-hover:opacity-100'
             }`}
           >
             {inWatchlist ? <Check className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
@@ -152,7 +152,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
 
         {/* Rating Readout */}
         {typeof item.vote_average === 'number' && item.vote_average > 0 && (
-          <div className="absolute top-2 right-2 bg-black/75 backdrop-blur-md px-1.5 py-0.5 rounded-md text-[11px] font-medium text-amber-400 flex items-center gap-1 font-mono tabular-nums z-10 border border-white/10">
+          <div className="absolute top-2 right-2 bg-[#0B0B0D]/85 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-amber-400 flex items-center gap-1 font-mono tabular-nums z-10 border border-white/10">
             <Star className="w-3 h-3 fill-amber-400" />
             <span>{item.vote_average.toFixed(1)}</span>
           </div>

@@ -164,7 +164,7 @@ export const MediaShelf: React.FC<MediaShelfProps> = ({
               {isThisPlaying && (
                 <div className="absolute bottom-2.5 left-2.5 flex items-end gap-[3px] h-4 px-1.5 py-1 rounded-md bg-black/60 backdrop-blur-sm pointer-events-none">
                   <span className="w-[3px] bg-white rounded-full animate-pulse" style={{ height: '40%' }} />
-                  <span className="w-[3px] bg-white rounded-full animate-bounce" style={{ height: '90%', animationDelay: '150ms' }} />
+                  <span className="w-[3px] bg-white rounded-full animate-pulse" style={{ height: '90%', animationDelay: '150ms' }} />
                   <span className="w-[3px] bg-white rounded-full animate-pulse" style={{ height: '60%', animationDelay: '300ms' }} />
                 </div>
               )}

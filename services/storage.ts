@@ -5,8 +5,10 @@ import { TORRENTIO_BASE_URL } from '../constants';
 
 const WATCHLIST_KEY = 'streamhub_watchlist';
 const HISTORY_KEY = 'streamhub_history';
-const THEME_KEY = 'streamhub_theme';
-const MODE_KEY = 'streamhub_mode';
+const THEME_KEY = 'xainy_theme';
+const MODE_KEY = 'xainy_mode';
+const LEGACY_THEME_KEY = 'streamhub_theme';
+const LEGACY_MODE_KEY = 'streamhub_mode';
 const TV_FAVORITES_KEY = 'streamhub_tv_favorites';
 const TV_RECENT_KEY = 'streamhub_tv_recent';
 const PROGRESS_KEY = 'streamhub_progress';
@@ -424,9 +426,11 @@ export const saveStreamProviders = (providers: StreamProvider[]) => {
 // --- Settings & Data ---
 export const getTheme = (): string => {
   try {
-    return localStorage.getItem(THEME_KEY) || 'purple';
+    const val = localStorage.getItem(THEME_KEY) || localStorage.getItem(LEGACY_THEME_KEY);
+    if (!val || val === 'purple') return 'amber';
+    return val;
   } catch {
-    return 'purple';
+    return 'amber';
   }
 };
 export const setTheme = (color: string) => {
@@ -437,10 +441,15 @@ export const setTheme = (color: string) => {
 
 /** Preset id or "#rrggbb" custom hex → "r, g, b" string for rgb(var(--primary-color)) */
 export const THEME_RGB: Record<string, string> = {
-  purple: '147, 51, 234',
-  red: '220, 38, 38',
+  amber: '229, 160, 13',
+  crimson: '225, 29, 72',
+  cobalt: '37, 99, 235',
+  emerald: '16, 185, 129',
+  copper: '234, 88, 12',
+  // Legacy preset fallbacks
+  red: '225, 29, 72',
   blue: '37, 99, 235',
-  green: '22, 163, 74',
+  green: '16, 185, 129',
   orange: '234, 88, 12',
 };
 
@@ -451,11 +460,12 @@ export const themeToRgb = (theme: string): string => {
     const n = parseInt(hex.slice(1), 16);
     return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
   }
-  return THEME_RGB['purple'];
+  return THEME_RGB['amber'];
 };
 export const getMode = (): 'dark' | 'light' => {
   try {
-    return localStorage.getItem(MODE_KEY) === 'light' ? 'light' : 'dark';
+    const raw = localStorage.getItem(MODE_KEY) || localStorage.getItem(LEGACY_MODE_KEY);
+    return raw === 'light' ? 'light' : 'dark';
   } catch {
     return 'dark';
   }

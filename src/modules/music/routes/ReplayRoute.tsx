@@ -41,46 +41,46 @@ export const ReplayRoute: React.FC = () => {
     ctx.arc(540, 400, 350, 0, Math.PI * 2);
     ctx.fill();
 
-    // Top StreamHub Music Replay Logo & Year
+    // Top Xainy Music Replay Logo & Year
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 36px "DM Sans", sans-serif';
-    ctx.fillText('STREAMHUB MUSIC REPLAY', 90, 160);
+    ctx.font = 'bold 36px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('XAINY MUSIC REPLAY', 90, 160);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 120px "DM Sans", sans-serif';
+    ctx.font = '900 120px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(`${stats.year}`, 90, 290);
 
     // Total Minutes Pill
     ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.roundRect(90, 340, 900, 180, 32);
+    ctx.roundRect(90, 340, 900, 180, 20);
     ctx.fill();
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
-    ctx.font = '600 32px "DM Sans", sans-serif';
+    ctx.font = '600 32px "Plus Jakarta Sans", sans-serif';
     ctx.fillText('MINUTES STREAMED', 140, 410);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 84px "DM Sans", sans-serif';
+    ctx.font = '900 84px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(`${stats.totalMinutesListened.toLocaleString()} mins`, 140, 490);
 
     // Top Songs List
     ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-    ctx.font = 'bold 34px "DM Sans", sans-serif';
+    ctx.font = 'bold 34px "Plus Jakarta Sans", sans-serif';
     ctx.fillText('TOP SONGS', 90, 600);
 
     const topSongs = stats.topTracks.slice(0, 5);
     let yPos = 680;
     topSongs.forEach((item, i) => {
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 44px "DM Sans", sans-serif';
+      ctx.font = 'bold 44px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(`#${i + 1}`, 90, yPos);
 
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 38px "DM Sans", sans-serif';
+      ctx.font = 'bold 38px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(item.track.title.substring(0, 24), 180, yPos);
 
       ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-      ctx.font = '500 28px "DM Sans", sans-serif';
+      ctx.font = '500 28px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(`${item.track.artist} · ${item.plays} plays`, 180, yPos + 38);
 
       yPos += 120;
@@ -88,18 +88,18 @@ export const ReplayRoute: React.FC = () => {
 
     // Top Artists
     ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-    ctx.font = 'bold 34px "DM Sans", sans-serif';
+    ctx.font = 'bold 34px "Plus Jakarta Sans", sans-serif';
     ctx.fillText('TOP ARTISTS', 90, 1320);
 
     const topArtists = stats.topArtists.slice(0, 4);
     let aPos = 1390;
     topArtists.forEach((a, i) => {
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 34px "DM Sans", sans-serif';
+      ctx.font = 'bold 34px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(`${i + 1}. ${a.name}`, 90, aPos);
 
       ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-      ctx.font = '500 26px "DM Sans", sans-serif';
+      ctx.font = '500 26px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(`${a.plays} songs played · ${a.minutes} min`, 90, aPos + 34);
 
       aPos += 90;
@@ -107,15 +107,15 @@ export const ReplayRoute: React.FC = () => {
 
     // Footer
     ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-    ctx.font = '500 28px "DM Sans", sans-serif';
-    ctx.fillText('StreamHub Music · Audio Experience', 90, 1820);
+    ctx.font = '500 28px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Xainy Music · Audio Experience', 90, 1820);
 
     // Trigger download
     setTimeout(() => {
       const dataUrl = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = dataUrl;
-      a.download = `StreamHub-Music-Replay-${stats.year}.png`;
+      a.download = `Xainy-Music-Replay-${stats.year}.png`;
       a.click();
       setIsExporting(false);
     }, 200);
@@ -128,13 +128,13 @@ export const ReplayRoute: React.FC = () => {
       <canvas ref={posterCanvasRef} className="hidden" />
 
       {/* 1. Hero Spotlight */}
-      <div className="relative rounded-3xl overflow-hidden p-6 sm:p-12 border border-white/10 bg-gradient-to-br from-[#1e1e22] via-[#161618] to-[#0a0a0c] shadow-2xl flex flex-col sm:flex-row items-center sm:items-end justify-between gap-6">
+      <div className="relative rounded-xl overflow-hidden p-6 sm:p-12 border border-white/10 bg-[#151518] flex flex-col sm:flex-row items-center sm:items-end justify-between gap-6">
         <div className="space-y-3 text-center sm:text-left">
           <div className="flex items-center justify-center sm:justify-start gap-2">
-            <span className="text-xs font-mono font-bold uppercase tracking-wider text-white bg-white/10 px-3 py-1 rounded-full border border-white/20 flex items-center gap-1.5">
-              <Trophy className="w-3.5 h-3.5 text-white" /> StreamHub Replay
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-white bg-white/10 px-3 py-1 rounded-full border border-white/15 flex items-center gap-1.5">
+              <Trophy className="w-3.5 h-3.5 text-[rgb(var(--primary-color))]" /> Xainy Replay
             </span>
-            <span className="text-xs font-mono text-white/50">
+            <span className="text-xs font-mono text-white/50 tabular-nums">
               {stats.year}
             </span>
           </div>
@@ -150,7 +150,7 @@ export const ReplayRoute: React.FC = () => {
         <button
           onClick={handleDownloadPoster}
           disabled={isExporting}
-          className="px-6 py-3 rounded-2xl bg-white hover:bg-white/90 text-black font-bold text-xs shadow-xl flex items-center gap-2 hover:scale-105 active:scale-95 transition-all cursor-pointer shrink-0"
+          className="px-6 py-3 rounded-lg bg-[#F5F5F7] hover:bg-white text-[#0B0B0D] font-bold text-xs flex items-center gap-2 transition-colors cursor-pointer shrink-0"
         >
           <Download className="w-4 h-4" />
           <span>{isExporting ? 'Generating Poster...' : 'Share Replay Poster'}</span>

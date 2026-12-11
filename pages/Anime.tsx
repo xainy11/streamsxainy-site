@@ -442,7 +442,7 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
           type="button"
           onClick={handleRetry}
           disabled={isFetching}
-          className="flex items-center gap-2 bg-[rgb(var(--primary-color))] text-white px-6 py-2.5 rounded-xl font-bold hover:brightness-110 transition-all shadow-lg disabled:opacity-60 cursor-pointer"
+          className="flex items-center gap-2 bg-[var(--text-main)] text-[var(--bg-main)] px-6 py-2.5 rounded-lg font-semibold hover:opacity-90 transition-opacity disabled:opacity-60 cursor-pointer"
         >
           <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
           <span>{isFetching ? 'Retrying...' : 'Retry'}</span>
@@ -458,15 +458,15 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
           <Skeleton className="w-full h-full" />
           <div className="absolute bottom-0 left-0 w-full px-6 pb-16 max-w-7xl mx-auto space-y-4">
             <Skeleton width={180} height={22} className="rounded-md" />
-            <Skeleton width="55%" height={58} className="rounded-xl" />
+            <Skeleton width="55%" height={58} className="rounded-lg" />
             <Skeleton width="40%" height={20} className="rounded-md" />
             <div className="flex gap-4 pt-2">
-              <Skeleton width={160} height={46} variant="rectangular" className="rounded-xl" />
-              <Skeleton width={140} height={46} variant="rectangular" className="rounded-xl" />
+              <Skeleton width={160} height={46} variant="rectangular" className="rounded-lg" />
+              <Skeleton width={140} height={46} variant="rectangular" className="rounded-lg" />
             </div>
           </div>
         </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
           <RowSkeleton />
           <RowSkeleton />
         </div>
@@ -479,7 +479,7 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
       
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2.5 bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-main)] px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-5">
+        <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2.5 bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-main)] px-4 py-3 rounded-lg shadow-2xl animate-in fade-in slide-in-from-bottom-5">
           <CheckCircle2 className="w-4 h-4 text-[rgb(var(--primary-color))]" />
           <span className="text-sm font-medium">{toastMessage}</span>
         </div>
@@ -492,7 +492,7 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
           onClick={() => setMatchCandidateDialog(null)}
         >
           <div 
-            className="w-full max-w-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-3xl p-6 shadow-2xl"
+            className="w-full max-w-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-xl p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
@@ -589,10 +589,13 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
               </div>
             ))}
 
-            {/* Layered Contrast Scrims */}
-            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 via-black/35 to-transparent pointer-events-none z-10" />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/68 to-transparent w-full lg:w-3/5 z-10 pointer-events-none" />
-            <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[var(--bg-main)] via-[var(--bg-main)]/45 to-transparent pointer-events-none z-10" />
+            {/* Single smooth bottom-left vignette */}
+            <div
+              className="absolute inset-0 pointer-events-none z-10"
+              style={{
+                background: 'linear-gradient(to top, var(--bg-main) 0%, rgba(11,11,13,0.45) 42%, transparent 78%), radial-gradient(ellipse 85% 80% at 0% 100%, rgba(11,11,13,0.92) 0%, rgba(11,11,13,0.45) 46%, transparent 75%)',
+              }}
+            />
           </div>
 
           {/* Desktop Hero Chevrons */}
@@ -694,7 +697,7 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                   type="button"
                   onClick={() => handleAnimeSelect(mapAniListToTMDB(currentHero))}
                   disabled={loadingHero}
-                  className="inline-flex items-center gap-2 bg-[rgb(var(--primary-color))] hover:brightness-110 active:scale-[0.98] text-white px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-xs sm:text-sm shadow-xl shadow-[rgb(var(--primary-color))]/40 ring-1 ring-inset ring-white/25 transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-2 bg-[#F5F5F7] hover:bg-white text-[#0B0B0D] px-5 sm:px-6 py-2.5 sm:py-3 rounded-lg font-semibold text-xs sm:text-sm transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   {loadingHero ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -707,7 +710,7 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                 <button
                   type="button"
                   onClick={() => handleAnimeSelect(mapAniListToTMDB(currentHero))}
-                  className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 border border-white/20 text-white px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl font-semibold text-xs sm:text-sm backdrop-blur-md transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-2 bg-[#151518]/90 hover:bg-[#222227] border border-white/15 text-white px-4 sm:px-5 py-2.5 sm:py-3 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Info className="w-4 h-4" />
                   <span>Details</span>
@@ -718,10 +721,10 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                   onClick={toggleHeroWatchlist}
                   aria-label={heroInWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
                   title={heroInWatchlist ? 'In Watchlist' : 'Add to Watchlist'}
-                  className={`p-2.5 sm:p-3 rounded-xl border backdrop-blur-xl transition-all inline-flex items-center justify-center cursor-pointer shrink-0 ${
+                  className={`p-2.5 sm:p-3 rounded-lg border transition-colors inline-flex items-center justify-center cursor-pointer shrink-0 ${
                     heroInWatchlist
-                      ? 'bg-[rgb(var(--primary-color))]/35 border-[rgb(var(--primary-color))] text-white'
-                      : 'bg-white/12 hover:bg-white/20 border-white/20 text-white/90 hover:text-white'
+                      ? 'bg-[rgba(var(--primary-color),0.22)] border-[rgb(var(--primary-color))] text-white'
+                      : 'bg-[#151518]/90 hover:bg-[#222227] border-white/15 text-white/90 hover:text-white'
                   }`}
                 >
                   {heroInWatchlist ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
@@ -730,7 +733,7 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
             </div>
 
             {/* Desktop Carousel Thumbnail Switcher */}
-            <div className="hidden lg:flex items-center gap-2 absolute bottom-16 right-8 z-20 bg-black/55 p-1.5 rounded-2xl border border-white/15 backdrop-blur-xl">
+            <div className="hidden lg:flex items-center gap-2 absolute bottom-16 right-8 z-20 bg-[#111114]/90 p-1.5 rounded-xl border border-white/15">
               {featuredAnime.map((item, idx) => (
                 <button
                   key={item.id}
@@ -776,10 +779,10 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
       )}
 
       {/* Main Anime Content Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 relative z-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12 relative z-20">
 
-        {/* Floating Glass Genre Navigation & Audio Switcher */}
-        <div className="-mt-14 sm:-mt-16 mb-2 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-[var(--bg-card)]/90 backdrop-blur-xl border border-[var(--border-subtle)] p-2 rounded-2xl shadow-2xl">
+        {/* Genre Navigation & Audio Switcher */}
+        <div className="-mt-14 sm:-mt-16 mb-2 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-[var(--bg-card)] border border-[var(--border-subtle)] p-2 rounded-xl">
           
           {/* Genre Tabs */}
           <div className="flex items-center gap-1 overflow-x-auto custom-scrollbar pb-1 md:pb-0 flex-1">
@@ -789,9 +792,9 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                 <button
                   key={genre.id}
                   onClick={() => setActiveGenre(genre.id)}
-                  className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                  className={`shrink-0 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     isActive 
-                      ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/30' 
+                      ? 'bg-[var(--text-main)] text-[var(--bg-main)]' 
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]/70'
                   }`}
                 >
@@ -802,7 +805,7 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
           </div>
 
           {/* Subbed vs Dubbed Audio Mode Switcher */}
-          <div className="flex items-center gap-1 bg-[var(--bg-main)] p-1 rounded-xl border border-[var(--border-subtle)] shrink-0 self-start md:self-auto">
+          <div className="flex items-center gap-1 bg-[var(--bg-main)] p-1 rounded-lg border border-[var(--border-subtle)] shrink-0 self-start md:self-auto">
             <span className="text-[11px] font-semibold text-[var(--text-muted)] px-2">
               Audio
             </span>
@@ -815,9 +818,9 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                 key={opt.id}
                 type="button"
                 onClick={() => setAudioMode(opt.id)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                   audioMode === opt.id
-                    ? 'bg-[rgb(var(--primary-color))] text-white shadow-sm'
+                    ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
@@ -889,7 +892,7 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
         )}
 
         {/* Studios Directory Section */}
-        <div className="bg-[var(--bg-card)] p-6 rounded-2xl border border-[var(--border-subtle)] shadow-xl relative overflow-hidden">
+        <div className="bg-[var(--bg-card)] p-6 rounded-xl border border-[var(--border-subtle)] relative overflow-hidden">
           <div className="mb-5">
             <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)]">
               Animation Studios
@@ -907,9 +910,9 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                   type="button"
                   key={studio.name}
                   onClick={() => setSelectedStudio(isSelected ? null : studio)}
-                  className={`p-4 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border text-left transition-all cursor-pointer group hover:-translate-y-0.5 ${
+                  className={`p-4 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border text-left transition-colors cursor-pointer group ${
                     isSelected
-                      ? 'border-[rgb(var(--primary-color))] ring-1 ring-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.08)] shadow-lg shadow-[rgb(var(--primary-color))]/15'
+                      ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.08)]'
                       : 'border-[var(--border-subtle)] hover:border-[rgba(var(--primary-color),0.45)]'
                   }`}
                 >
@@ -973,7 +976,7 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                     onClick={() => onSelect(anime as TMDBResult)}
                     className="group text-left cursor-pointer flex flex-col gap-1.5"
                   >
-                    <div className="aspect-[2/3] w-full rounded-xl overflow-hidden bg-[var(--bg-main)] border border-[var(--border-subtle)] group-hover:border-[rgba(var(--primary-color),0.6)] transition-colors relative">
+                    <div className="aspect-[2/3] w-full rounded-lg overflow-hidden bg-[var(--bg-main)] border border-[var(--border-subtle)] group-hover:border-[rgba(var(--primary-color),0.6)] transition-colors relative">
                       <img 
                         src={`https://image.tmdb.org/t/p/w342${anime.poster_path}`} 
                         alt={anime.title}
