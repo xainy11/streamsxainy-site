@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Download, Sparkles, Trophy, Music, Disc, Clock, Share2, Layers, ListMusic } from 'lucide-react';
+import { Play, Download, Trophy, Music, Disc, Clock, Share2, Layers, ListMusic } from 'lucide-react';
 import { replayRecorder } from '../api/replay';
 import { ReplayStats, MusicTrack } from '../types';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
@@ -132,7 +132,7 @@ export const ReplayRoute: React.FC = () => {
         <div className="space-y-3 text-center sm:text-left">
           <div className="flex items-center justify-center sm:justify-start gap-2">
             <span className="text-xs font-mono font-bold uppercase tracking-wider text-white bg-white/10 px-3 py-1 rounded-full border border-white/20 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-white" /> Apple Music Replay
+              <Trophy className="w-3.5 h-3.5 text-white" /> StreamHub Replay
             </span>
             <span className="text-xs font-mono text-white/50">
               {stats.year}

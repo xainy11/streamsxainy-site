@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { 
   ArrowLeft, Expand, ExternalLink, RotateCw, 
   Server, ChevronLeft, ChevronRight, AlertCircle, Tv, Film,
-  Ghost, Sparkles, Volume2, Subtitles, Check, Clock,
+  Ghost, Volume2, Subtitles, Check, Clock,
   Maximize2, Minimize2, Keyboard, Sun, Moon, ListVideo, Zap, X,
   Star, Share2, Plus, Bookmark, Users, ChevronDown, Play, RotateCcw
 } from 'lucide-react';
@@ -1934,7 +1934,7 @@ export const VidyPlayer: React.FC = () => {
         {recommendationsQuery.data && recommendationsQuery.data.length > 0 && !isTheaterMode && (
           <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-4 sm:p-5 shadow-xl">
             <div className="flex items-center gap-2 mb-4">
-              <Sparkles className="w-4 h-4 text-amber-500" />
+              <Film className="w-4 h-4 text-[rgb(var(--primary-color))]" />
               <h3 className="text-xs sm:text-sm font-bold text-[var(--text-main)] uppercase tracking-wider">
                 You May Also Like
               </h3>

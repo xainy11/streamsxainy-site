@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   Search, Home, LayoutGrid, Clock, Mic2, Disc, Music2, Heart,
   UserCheck, History, Settings, ExternalLink, ChevronsUpDown,
-  Film, Users, Radio, LogOut, Check, Music, Terminal, ListMusic, LayoutList, Puzzle,
+  Film, Users, Radio, LogOut, Check, Music, ListMusic, LayoutList, Puzzle,
   Cloud, ArrowDownCircle
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -187,7 +187,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const sidebarContent = (
     <div 
       className="w-[230px] h-full bg-[#121212] text-[#a3a3a3] flex flex-col justify-between select-none border-r border-[#1a1a1a] pb-40 lg:pb-0"
-      style={{ fontFamily: 'var(--bitchord-font)' }}
+      style={{ fontFamily: 'var(--music-font)' }}
     >
       
       {/* Top Section */}
@@ -519,11 +519,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         </div>
 
-        {/* StreamHub Music Extension Status */}
+        {/* StreamHub Music Companion Extension */}
         {extensionConnected ? (
           <div 
             className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium bg-[#161616] text-[#a3a3a3]"
-            title="StreamHub Music Extension Active (Full YouTube Engine)"
+            title="Companion Extension Connected"
           >
             <div className="flex items-center gap-2.5">
               <Puzzle className="w-4 h-4 text-white/60" />
@@ -537,7 +537,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             target="_blank"
             rel="noreferrer"
             className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium bg-[#161616] hover:bg-[#1a1a1a] text-[#a3a3a3] hover:text-white transition-colors cursor-pointer"
-            title="Click to install StreamHub Music Companion Extension"
+            title="Install Companion Extension"
           >
             <div className="flex items-center gap-2.5">
               <Puzzle className="w-4 h-4 text-white/60" />
@@ -547,7 +547,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </a>
         )}
 
-        {/* Cloud Profile Sync + Debug */}
+        {/* Cloud Profile Sync */}
         <div className="flex items-center justify-between gap-2 px-1 pt-1">
           {cloudUser ? (
             <Link
@@ -565,22 +565,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => void signInWithCloudGoogle()}
               disabled={cloudSigningIn}
               className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#161616] hover:bg-[#1e1e1e] border border-white/5 text-[11px] font-medium text-[#a3a3a3] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
-              title="Sign in with Google to sync Desktop & Phone"
+              title="Sign in with Google to sync across devices"
             >
               <Cloud className="w-3.5 h-3.5 shrink-0 text-sky-400" />
               <span className="truncate">{cloudSigningIn ? 'Connecting…' : 'Cloud Sync'}</span>
             </button>
           )}
-          <div className="flex items-center gap-1 shrink-0">
-            <Link 
-              to="/music/debug"
-              onClick={onCloseMobile}
-              className="p-1.5 rounded-lg text-[#777777] hover:text-white transition-colors cursor-pointer"
-              title="Extension Debug Inspector"
-            >
-              <Terminal className="w-3.5 h-3.5" />
-            </Link>
-          </div>
         </div>
 
         {/* Cinema Switcher */}

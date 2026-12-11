@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Search, X, Settings, Sun, Moon, Command,
   Github, Instagram, ChevronRight, Home, Compass,
-  Sparkles, Trophy, Tv, Music2, Bookmark, PanelLeft
+  Flame, Trophy, Tv, Music2, Bookmark, PanelLeft
 } from 'lucide-react';
 import { CommandSearchModal } from './CommandSearchModal';
 import { TMDBResult, MediaType } from '../types';
@@ -111,7 +111,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
   const navLinks = [
     { path: '/', label: 'Home', icon: Home, description: 'Featured films, series and resume queue' },
     { path: '/discover', label: 'Discover', icon: Compass, description: 'Filter by genre, year, platform and rating' },
-    { path: '/anime', label: 'Anime', icon: Sparkles, description: 'Seasonal simulcasts, top series and studios' },
+    { path: '/anime', label: 'Anime', icon: Flame, description: 'Seasonal simulcasts, top series and studios' },
     { path: '/sports', label: 'Sports', icon: Trophy, description: 'Live match fixtures, scores and standings' },
     { path: '/livetv', label: 'Live TV', icon: Tv, description: 'Global broadcast channels and EPG guide' },
     { path: '/music', label: 'Music', icon: Music2, description: 'Tracks, soundtracks and live radio' },
@@ -155,14 +155,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-3 min-w-0">
 
-            {/* Left: Frosted Glass Sidebar Toggle + Brand Lockup */}
+            {/* Left: Sidebar Toggle + Brand Lockup */}
             <div className="flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsSidebarOpen(true)}
                 aria-label="Open navigation sidebar"
                 aria-expanded={isSidebarOpen}
-                title="Open Glass Sidebar"
+                title="Navigation Menu"
                 className="p-2.5 sm:p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl apple-glass-pill text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[rgba(var(--primary-color),0.5)] transition-all cursor-pointer shrink-0"
               >
                 <PanelLeft className="w-4 h-4" />
@@ -180,7 +180,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
               </Link>
             </div>
 
-            {/* Center: Apple Frosted-Glass Segmented Navigation Bar with Icons */}
+            {/* Center: Segmented Navigation Bar */}
             <div className="hidden lg:flex items-center gap-0.5 xl:gap-1 apple-glass-pill rounded-full p-1 shrink-0">
               {navLinks.map(link => {
                 const Icon = link.icon;
@@ -266,7 +266,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
         </div>
       </nav>
 
-      {/* Apple-Inspired Frosted Glass Sidebar Drawer */}
+      {/* Navigation Sidebar Drawer */}
       {isSidebarOpen && (
         <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-label="Navigation sidebar">
           <div

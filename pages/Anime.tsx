@@ -36,12 +36,12 @@ const ANIME_GENRES = [
   { id: 'Supernatural', label: 'Supernatural' },
 ];
 
-// Legendary Anime Studios with real verified TMDB series data
+// Curated Anime Studios
 const ANIME_STUDIOS = [
   { 
     name: 'MAPPA', 
     badge: 'Jujutsu Kaisen · Chainsaw Man · Vinland Saga',
-    description: 'Pioneers of visceral digital animation, breakneck sakuga, and dark modern shonen.',
+    description: 'Studio behind Jujutsu Kaisen, Chainsaw Man, and Attack on Titan: The Final Season.',
     masterpieces: [
       { id: 95479, anilist_id: 113415, title: 'JUJUTSU KAISEN', poster_path: '/6qQzMJG27XOJsyAEEIisoJB45j2.jpg', media_type: MediaType.TV, vote_average: 8.6, first_air_date: '2020-10-03' },
       { id: 114410, anilist_id: 127230, title: 'Chainsaw Man', poster_path: '/npdB6eFzizki0WaZ1OvKcJrWe97.jpg', media_type: MediaType.TV, vote_average: 8.5, first_air_date: '2022-10-12' },
@@ -53,7 +53,7 @@ const ANIME_STUDIOS = [
   { 
     name: 'Ufotable', 
     badge: 'Demon Slayer · Fate/Zero · Unlimited Blade Works',
-    description: 'The pinnacle of digital lighting, 3D camera sweeps, and legendary battle sequences.',
+    description: 'Known for high-contrast digital compositing across Demon Slayer and the Fate series.',
     masterpieces: [
       { id: 85937, anilist_id: 101922, title: 'Demon Slayer: Kimetsu no Yaiba', poster_path: '/xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg', media_type: MediaType.TV, vote_average: 8.6, first_air_date: '2019-04-06' },
       { id: 45845, anilist_id: 10087, title: 'Fate/Zero', poster_path: '/chUbHBiMX7buj8TzOEIjHHPCJfF.jpg', media_type: MediaType.TV, vote_average: 8.0, first_air_date: '2011-10-02' },
@@ -63,7 +63,7 @@ const ANIME_STUDIOS = [
   { 
     name: 'Wit Studio', 
     badge: 'Attack on Titan · Spy x Family · Ranking of Kings',
-    description: 'Masters of kinetic maneuvering, rich world-building, and expressive character acting.',
+    description: 'Animation studio recognized for early Attack on Titan seasons, Spy x Family, and Ranking of Kings.',
     masterpieces: [
       { id: 1429, anilist_id: 16498, title: 'Attack on Titan', poster_path: '/hTP1DtLGFamjfu8WqjnuQdP1n4i.jpg', media_type: MediaType.TV, vote_average: 8.7, first_air_date: '2013-04-07' },
       { id: 120089, anilist_id: 140960, title: 'SPY x FAMILY', poster_path: '/7NAvPYPAu7MeHwP8E9sn81PqsRh.jpg', media_type: MediaType.TV, vote_average: 8.5, first_air_date: '2022-04-09' },
@@ -73,7 +73,7 @@ const ANIME_STUDIOS = [
   { 
     name: 'Bones', 
     badge: 'Fullmetal Alchemist · Mob Psycho 100 · My Hero',
-    description: 'Legendary studio renowned for fluid hand-drawn mechanics and beloved action epics.',
+    description: 'Action-focused studio behind Fullmetal Alchemist: Brotherhood, Mob Psycho 100, and My Hero Academia.',
     masterpieces: [
       { id: 31911, anilist_id: 5114, title: 'Fullmetal Alchemist: Brotherhood', poster_path: '/5ZFUEOULaVml7pQuXxhpR2SmVUw.jpg', media_type: MediaType.TV, vote_average: 8.7, first_air_date: '2009-04-05' },
       { id: 67075, anilist_id: 21507, title: 'Mob Psycho 100', poster_path: '/vR7hwaGQ0ySRoq1WobiNRaPs4WO.jpg', media_type: MediaType.TV, vote_average: 8.5, first_air_date: '2016-07-12' },
@@ -83,7 +83,7 @@ const ANIME_STUDIOS = [
   { 
     name: 'Madhouse', 
     badge: 'Frieren · Hunter x Hunter · Death Note · Monster',
-    description: 'The historic cornerstone of Japanese animation history spanning 50 years of timeless classics.',
+    description: 'Long-running Tokyo studio behind Frieren: Beyond Journey\'s End, Hunter x Hunter, and Death Note.',
     masterpieces: [
       { id: 209867, anilist_id: 154587, title: "Frieren: Beyond Journey's End", poster_path: '/dqZENchTd7lp5zht7BdlqM7RBhD.jpg', media_type: MediaType.TV, vote_average: 8.8, first_air_date: '2023-09-29' },
       { id: 46298, anilist_id: 11061, title: 'Hunter x Hunter', poster_path: '/eobAuhCJA8oRp814V67WhezVXtQ.jpg', media_type: MediaType.TV, vote_average: 8.9, first_air_date: '2011-10-02' },
@@ -93,7 +93,7 @@ const ANIME_STUDIOS = [
   { 
     name: 'CloverWorks', 
     badge: 'Bocchi the Rock! · Horimiya · Wind Breaker',
-    description: 'Creators of youth culture icons, infectious musical comedy, and heartfelt character dramas.',
+    description: 'Studio behind Bocchi the Rock!, Horimiya, and Wind Breaker.',
     masterpieces: [
       { id: 119100, anilist_id: 130003, title: 'BOCCHI THE ROCK!', poster_path: '/Af4tZ3eKjKWXG4vfiQ8R1NJomAP.jpg', media_type: MediaType.TV, vote_average: 8.4, first_air_date: '2022-10-09' },
       { id: 110070, anilist_id: 124080, title: 'Horimiya', poster_path: '/iSOKGl5KIeOCAtigUDCfFZe2cOi.jpg', media_type: MediaType.TV, vote_average: 8.5, first_air_date: '2021-01-10' },
@@ -451,9 +451,9 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
         <div className="w-16 h-16 bg-red-500/10 rounded-2xl flex items-center justify-center mb-4 border border-red-500/20">
           <AlertTriangle className="w-8 h-8 text-red-500" />
         </div>
-        <h2 className="text-2xl font-bold text-[var(--text-main)] mb-2">AniList Network Hiccup</h2>
+        <h2 className="text-2xl font-bold text-[var(--text-main)] mb-2">Unable to Load Anime Feed</h2>
         <p className="text-[var(--text-muted)] mb-6 text-sm max-w-md">
-          Unable to synchronize anime feeds. This could be due to rate limits or connectivity.
+          AniList did not respond in time. Please check your connection and try again.
         </p>
         <button 
           type="button"
@@ -520,10 +520,12 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                 </p>
               </div>
               <button 
+                type="button"
+                aria-label="Close dialog"
                 onClick={() => setMatchCandidateDialog(null)}
-                className="p-1.5 rounded-lg bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                className="p-1.5 rounded-lg bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -669,7 +671,7 @@ export const Anime: React.FC<AnimeProps> = ({ onSelect }) => {
                 {currentHero.title.english || currentHero.title.romaji}
               </h1>
 
-              {/* Clean Zero-Pill Inline Metadata */}
+              {/* Inline Metadata */}
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-medium text-white/85 tabular-nums">
                 {currentHero.averageScore && (
                   <span className="inline-flex items-center gap-1 text-amber-400 font-semibold font-mono">

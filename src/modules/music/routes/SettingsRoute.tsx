@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Sparkles, CheckCircle2,
+  CheckCircle2,
   ExternalLink, ArrowLeft, RefreshCw, Sliders, Download, Upload,
-  Plus, Trash2, AlertTriangle, Check, ListMusic, Users, Cloud, LogOut, Smartphone
+  Plus, Trash2, AlertTriangle, Check, ListMusic, Users, Cloud, LogOut, Smartphone, Link2
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { extensionBridge } from '../extension/bridge';
@@ -263,7 +263,7 @@ export const SettingsRoute: React.FC = () => {
   return (
     <div
       className="max-w-3xl mx-auto py-8 px-4 space-y-8 animate-fade-in pb-4"
-      style={{ fontFamily: 'var(--bitchord-font)' }}
+      style={{ fontFamily: 'var(--music-font)' }}
     >
 
       {/* Header */}
@@ -280,11 +280,6 @@ export const SettingsRoute: React.FC = () => {
             <h1 className="text-2xl font-bold text-white tracking-tight">Settings</h1>
             <p className="text-xs text-[#a3a3a3] mt-0.5">Playback, integrations, addons, and your music data</p>
           </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-[#a3a3a3]">
-          <span>Version</span>
-          <span className="font-mono text-white font-semibold">0.5.0</span>
         </div>
       </div>
 
@@ -343,9 +338,9 @@ export const SettingsRoute: React.FC = () => {
 
       {/* INTEGRATIONS */}
       <Section
-        icon={<Sparkles className="w-4 h-4 text-purple-400" />}
+        icon={<Link2 className="w-4 h-4 text-purple-400" />}
         title="Integrations"
-        desc="Connected services powering your music"
+        desc="Connect your external music accounts"
       >
         {/* YouTube Music */}
         <Row

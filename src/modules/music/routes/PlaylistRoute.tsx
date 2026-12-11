@@ -1,6 +1,6 @@
 import React from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Play, Shuffle, Heart, Music2, Share2, Sparkles, ArrowLeft, Disc, Loader2, Check, Cloud, Trash2, Search, Pencil, Download, Link2, GripVertical, X, ArrowDownCircle, CheckCircle2 } from 'lucide-react';
+import { Play, Shuffle, Heart, Music2, Share2, ArrowLeft, Disc, Loader2, Check, Cloud, Trash2, Search, Pencil, Download, Link2, GripVertical, X, ArrowDownCircle, CheckCircle2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { TrackRow } from '../components/TrackRow';
@@ -227,7 +227,7 @@ export const PlaylistRoute: React.FC = () => {
   return (
     <div 
       className="space-y-8 animate-fade-in pb-4 max-w-7xl mx-auto px-1 sm:px-4"
-      style={{ fontFamily: 'var(--bitchord-font)' }}
+      style={{ fontFamily: 'var(--music-font)' }}
     >
       {/* Back button */}
       <Link 

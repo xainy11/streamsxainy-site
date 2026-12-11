@@ -58,11 +58,9 @@ export const QueueDrawer: React.FC = () => {
   return (
     <aside 
       className="fixed lg:relative inset-y-0 right-0 z-40 w-[300px] sm:w-[320px] shrink-0 h-full bg-[#141416]/98 lg:bg-[#141416] border-l border-white/[0.08] flex flex-col justify-between animate-in slide-in-from-right duration-200 select-none shadow-2xl lg:shadow-none"
-      style={{ fontFamily: 'var(--bitchord-font)' }}
+      style={{ fontFamily: 'var(--music-font)' }}
     >
-      {/* ======================================================================= */}
-      {/* 1. TOP HEADER: "Up next" on left + "Clear" in Apple red on right         */}
-      {/* ======================================================================= */}
+      {/* Header */}
       <div className="px-5 pt-5 pb-3 shrink-0 border-b border-white/[0.06]">
         <div className="flex items-center justify-between">
           <h3 className="text-[20px] font-bold text-white tracking-tight">
@@ -157,9 +155,7 @@ export const QueueDrawer: React.FC = () => {
         </button>
       )}
 
-      {/* ======================================================================= */}
-      {/* 2. TRACK LIST: Clean Apple Music Rows Matching Image 2                  */}
-      {/* ======================================================================= */}
+      {/* Queue Track List */}
       <div 
         className="flex-1 overflow-y-auto px-3 py-2 space-y-1 am-scrollbar"
         style={{ paddingBottom: '110px' }}

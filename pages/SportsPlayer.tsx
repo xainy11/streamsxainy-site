@@ -6,7 +6,7 @@ import { getMatchStreams, getAllMatches, getExpectedMatchDurationMs, getLiveScor
 import {
   ArrowLeft, RotateCw, ExternalLink, Expand,
   AlertCircle, Loader2, Radio, Zap, Globe, Calendar, Clock,
-  Trophy, Heart, Check, Play, Info, Sparkles, Volume2,
+  Trophy, Heart, Check, Play, Info, Volume2,
   Activity, Languages, BarChart2, ChevronDown, ChevronUp, Tv, Flame
 } from 'lucide-react';
 import {
@@ -24,20 +24,6 @@ import {
 } from '../services/clockSync';
 import { SportsMultiviewModal } from '../components/SportsMultiviewModal';
 import { TeamLogo, LeagueLogo } from '../components/TeamLogo';
-
-const getSportIcon = (cat?: string) => {
-  const c = (cat || '').toLowerCase();
-  if (c.includes('foot') || c.includes('soccer')) return '⚽';
-  if (c.includes('basket') || c.includes('nba')) return '🏀';
-  if (c.includes('fight') || c.includes('ufc') || c.includes('mma') || c.includes('box')) return '🥊';
-  if (c.includes('motor') || c.includes('f1') || c.includes('race')) return '🏎️';
-  if (c.includes('american') || c.includes('nfl')) return '🏈';
-  if (c.includes('base') || c.includes('mlb')) return '⚾';
-  if (c.includes('hock') || c.includes('nhl')) return '🏒';
-  if (c.includes('tenn')) return '🎾';
-  if (c.includes('cric')) return '🏏';
-  return '🏆';
-};
 
 export const SportsPlayer: React.FC = () => {
   const location = useLocation();
@@ -282,7 +268,7 @@ export const SportsPlayer: React.FC = () => {
       else if (l.includes('spanish')) langs.add('Spanish');
       else if (l.includes('arabic')) langs.add('Arabic');
       else if (l.includes('french')) langs.add('French');
-      else if (l.includes('streamfree') || l.includes('fast')) langs.add('Fast ⚡');
+      else if (l.includes('streamfree') || l.includes('fast')) langs.add('Fast');
     });
     return Array.from(langs);
   }, [currentStreams]);
@@ -290,7 +276,7 @@ export const SportsPlayer: React.FC = () => {
   const handleQuickAudioSwitch = (lang: string) => {
     setSelectedLanguageFilter(lang);
     if (lang === 'all') return;
-    const clean = lang.toLowerCase().replace(' ⚡', '');
+    const clean = lang.toLowerCase();
     const target = currentStreams.find(s => s.language.toLowerCase().includes(clean)) ||
                    currentStreams.find(s => s.source.toLowerCase().includes(clean));
     if (target) {
@@ -301,7 +287,7 @@ export const SportsPlayer: React.FC = () => {
 
   const filteredMirrors = useMemo(() => {
     if (selectedLanguageFilter === 'all') return currentStreams;
-    const clean = selectedLanguageFilter.toLowerCase().replace(' ⚡', '');
+    const clean = selectedLanguageFilter.toLowerCase();
     return currentStreams.filter(s => 
       s.language.toLowerCase().includes(clean) ||
       s.source.toLowerCase().includes(clean)
@@ -329,7 +315,6 @@ export const SportsPlayer: React.FC = () => {
     );
   }
 
-  const sportIcon = getSportIcon(match.category);
   const hasTeams = match.teams?.home && match.teams?.away;
   const matchIsFinished = isMatchFinished(match);
   const matchIsLive = !matchIsFinished && (
@@ -340,7 +325,7 @@ export const SportsPlayer: React.FC = () => {
   return (
     <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] pb-24 lg:pb-8 flex flex-col transition-colors duration-300">
       
-      {/* Top Navigation & Toolbar (Matching VidyPlayer) */}
+      {/* Top Navigation & Toolbar */}
       <header className="sticky top-0 z-40 bg-[var(--bg-main)]/90 backdrop-blur-xl border-b border-[var(--border-subtle)] px-4 py-3 transition-colors duration-300">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
           
@@ -357,7 +342,7 @@ export const SportsPlayer: React.FC = () => {
 
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm">{sportIcon}</span>
+                <Trophy className="w-4 h-4 text-[rgb(var(--primary-color))] shrink-0" />
                 <h1 className="text-sm sm:text-base font-black truncate text-[var(--text-main)] tracking-tight">
                   {match.title}
                 </h1>
@@ -371,7 +356,7 @@ export const SportsPlayer: React.FC = () => {
                     <span>•</span>
                     <span className="inline-flex items-center gap-1 max-w-[190px]">
                       {match.category === 'football' && (
-                        <LeagueLogo name={match.competition} fallbackEmoji="🏆" className="w-3.5 h-3.5" emojiClassName="text-[10px]" />
+                        <LeagueLogo name={match.competition} className="w-3.5 h-3.5" emojiClassName="text-[10px]" />
                       )}
                       <span className="truncate text-[10px]">{match.competition}</span>
                     </span>
@@ -711,7 +696,7 @@ export const SportsPlayer: React.FC = () => {
                   <div key={i} className="flex items-center justify-between text-xs py-1.5 px-3 bg-[var(--bg-input)] rounded-xl border border-[var(--border-subtle)]">
                     <span className="font-mono font-bold text-amber-600 dark:text-amber-400 w-8 tabular-nums">{ev.minute}'</span>
                     <span className="font-medium text-[var(--text-main)] flex-1 text-center">
-                      {ev.type === 'goal' ? '⚽ Goal! ' : ev.type === 'yellow_card' ? '🟨 Card: ' : 'Inc: '}
+                      {ev.type === 'goal' ? 'Goal: ' : ev.type === 'yellow_card' ? 'Card: ' : 'Inc: '}
                       {ev.player} {ev.description ? `(${ev.description})` : ''}
                     </span>
                     <span className="text-[10px] font-bold uppercase text-[var(--text-muted)] w-16 text-right truncate">
@@ -752,9 +737,9 @@ export const SportsPlayer: React.FC = () => {
                   >
                     <span>
                       {isStreamFree 
-                        ? `⚡ Server ${idx + 1} (StreamFree FHD · strmfree.st)` 
+                        ? `Server ${idx + 1} (StreamFree FHD · strmfree.st)` 
                         : isPpv 
-                          ? `💎 Server ${idx + 1} (PPV.st Broadcast)` 
+                          ? `Server ${idx + 1} (PPV.st Broadcast)` 
                           : `Server ${idx + 1} (${source.source.toUpperCase()})`}
                     </span>
                     {isSelected && <Check className="w-3 h-3" />}
@@ -766,11 +751,11 @@ export const SportsPlayer: React.FC = () => {
               )}
             </div>
 
-            {/* Stream Protection Tip */}
+            {/* Stream Switch Hint */}
             <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
               <Info className="w-3.5 h-3.5 text-[rgb(var(--primary-color))] shrink-0" />
               <span className="text-[11px]">
-                Ad-blocking shield active. If black screen occurs, click "Open in New Tab".
+                If a stream stalls inside the player, try Open in New Tab.
               </span>
             </div>
 
@@ -799,16 +784,12 @@ export const SportsPlayer: React.FC = () => {
                   type="button"
                   onClick={() => handleQuickAudioSwitch(lang)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-all flex items-center gap-1 border ${
-                    selectedLanguageFilter.toLowerCase().includes(lang.toLowerCase().replace(' ⚡', ''))
+                    selectedLanguageFilter.toLowerCase().includes(lang.toLowerCase())
                       ? 'bg-[rgb(var(--primary-color))] text-white border-[rgb(var(--primary-color))] font-bold shadow-sm'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)] border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
-                  {lang.toLowerCase().includes('english') && '🇬🇧 '}
-                  {lang.toLowerCase().includes('spanish') && '🇪🇸 '}
-                  {lang.toLowerCase().includes('arabic') && '🇸🇦 '}
-                  {lang.toLowerCase().includes('french') && '🇫🇷 '}
-                  {lang.toLowerCase().includes('fast') && '⚡ '}
+                  {lang.toLowerCase().includes('fast') && <Zap className="w-3 h-3" />}
                   <span>{lang}</span>
                 </button>
               ))}
@@ -842,7 +823,7 @@ export const SportsPlayer: React.FC = () => {
                       </span>
                     ) : (
                       <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/20 text-amber-400 font-mono font-black">
-                        FAST ⚡
+                        SD
                       </span>
                     )}
                     <span className="text-[10px] text-[var(--text-muted)] font-normal">

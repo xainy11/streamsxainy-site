@@ -43,7 +43,7 @@ import {
   CheckCircle2, ArrowRight, Pause, Flame, Rocket,
   Clapperboard, Smile, Ghost, ShieldAlert, Globe,
   LayoutGrid, Award, Ticket, Trophy, Radio,
-  Sparkles, Music2,
+  Music2,
 } from 'lucide-react';
 import { RowSkeleton, Skeleton } from '../components/Skeleton';
 import { Reveal } from '../components/Reveal';
@@ -110,7 +110,7 @@ const PLATFORM_PILLARS = [
     path: '/anime',
     title: 'Anime',
     subtitle: 'Seasonal simulcasts & studio collections',
-    icon: Sparkles,
+    icon: Flame,
   },
   {
     path: '/music',
@@ -160,7 +160,7 @@ const InteractiveRow = React.memo(({
   if (!items || items.length === 0) return null;
 
   return (
-    <Reveal className="mb-12 relative group/row cv-row">
+    <Reveal className="mb-12 relative group/row">
       <div className="flex items-end justify-between mb-4 px-4 sm:px-6">
         <div className="min-w-0">
           {eyebrow && (
@@ -274,7 +274,7 @@ const Top10Showcase = React.memo(({
   };
 
   return (
-    <Reveal className="mb-12 relative group/top10 z-10 cv-row">
+    <Reveal className="mb-12 relative group/top10 z-10">
       {/* Shared SVG gradient definitions for sculptural StreamHub numerals (dark & light theme reactive) */}
       <svg aria-hidden="true" className="absolute w-0 h-0 overflow-hidden pointer-events-none">
         <defs>
@@ -801,7 +801,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
         </div>
       )}
 
-      {/* Cinematic Hero Spotlight Carousel (Zero-Pill Editorial Metadata) */}
+      {/* Hero Spotlight Carousel */}
       {currentHero && (
         <section
           aria-label="Featured Spotlight"
@@ -1056,7 +1056,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
 
         {/* Continue Watching Row (Fixed AniList URL resolution + Keyboard Accessible) */}
         {continueWatchingList.length > 0 && activeCategory === 'all' && (
-          <Reveal className="mb-10 animate-fade-in cv-row">
+          <Reveal className="mb-10 animate-fade-in">
             <div className="flex items-end justify-between mb-4 px-4 sm:px-6 gap-3">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[rgb(var(--primary-color))] block mb-0.5">
@@ -1163,7 +1163,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
 
         {/* Unified Destinations Bento Strip (Surfaces Sports, Live TV, Anime, Music cleanly) */}
         {activeCategory === 'all' && (
-          <Reveal className="px-4 sm:px-6 cv-row">
+          <Reveal className="px-4 sm:px-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {PLATFORM_PILLARS.map((pillar) => {
                 const Icon = pillar.icon;

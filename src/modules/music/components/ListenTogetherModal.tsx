@@ -7,7 +7,6 @@ import {
   Play,
   Pause,
   LogOut,
-  Sparkles,
   Crown,
   AlertTriangle,
   Send,
@@ -680,7 +679,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
                 </div>
               )}
 
-              {/* Apple Segmented Tabs: Room | Queue | Chat */}
+              {/* Segmented Tabs: Room | Queue | Chat */}
               <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-white/[0.05] border border-white/[0.08]">
                 {(
                   [
@@ -1219,7 +1218,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
                   disabled={isBusy || !isPartyBackendConfigured}
                   className="w-full py-3 rounded-2xl bg-[rgb(var(--primary-color))] hover:brightness-110 disabled:opacity-40 text-white text-xs font-bold shadow-[0_12px_32px_rgba(147,51,234,0.35)] flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
                 >
-                  <Sparkles className="w-4 h-4" />
+                  <Users className="w-4 h-4" />
                   <span>{isBusy ? 'Starting room…' : 'Start New Party'}</span>
                 </button>
               </div>
@@ -1258,7 +1257,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
               </form>
 
               <p className="text-[10px] text-white/35 text-center leading-relaxed">
-                Sub-50ms clock sync · Collaborative queue · Democratic vote-skip · QR invite
+                Synced playback · Shared queue · Vote to skip · QR invite
               </p>
             </div>
           )}

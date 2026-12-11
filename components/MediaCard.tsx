@@ -82,7 +82,6 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
       tabIndex={0}
       aria-label={`View details for ${title}`}
       className="group relative flex-shrink-0 w-[148px] sm:w-[170px] md:w-[185px] text-left cursor-pointer transition-transform duration-200 hover:-translate-y-1 hover:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary-color))] rounded-xl select-none"
-      style={{ containIntrinsicSize: '185px 278px' }}
       onClick={() => onClick(item)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {

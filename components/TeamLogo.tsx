@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Trophy } from 'lucide-react';
 import { getTeamLogoUrl, getTeamBrand } from '../data/clubLogos';
 import {
   loadFootballLogosIndex,
@@ -140,7 +141,7 @@ export interface LeagueLogoProps {
 }
 
 export const LeagueLogo: React.FC<LeagueLogoProps> = React.memo(
-  ({ name, fallbackEmoji = '🏆', className = 'w-5 h-5', emojiClassName = 'text-base leading-none' }) => {
+  ({ name, fallbackEmoji, className = 'w-5 h-5', emojiClassName = 'text-base leading-none' }) => {
     const [logosRevision, setLogosRevision] = useState(0);
     const [failed, setFailed] = useState(false);
 
@@ -178,6 +179,10 @@ export const LeagueLogo: React.FC<LeagueLogoProps> = React.memo(
       );
     }
 
-    return <span className={`shrink-0 inline-flex items-center justify-center ${emojiClassName}`}>{fallbackEmoji}</span>;
+    return (
+      <span className={`shrink-0 inline-flex items-center justify-center ${emojiClassName}`}>
+        {fallbackEmoji || <Trophy className="w-3.5 h-3.5 text-amber-400" />}
+      </span>
+    );
   }
 );

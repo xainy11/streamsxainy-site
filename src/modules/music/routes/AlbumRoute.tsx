@@ -66,7 +66,7 @@ export const AlbumRoute: React.FC = () => {
   return (
     <div 
       className="space-y-8 animate-fade-in pb-4 max-w-7xl mx-auto px-1 sm:px-4"
-      style={{ fontFamily: 'var(--bitchord-font)' }}
+      style={{ fontFamily: 'var(--music-font)' }}
     >
       
       {/* Back button */}

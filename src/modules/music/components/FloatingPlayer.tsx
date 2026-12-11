@@ -257,17 +257,15 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
 
   return (
     <>
-      {/* Xainy Music Apple Music Authentic Floating Player Pill */}
+      {/* Floating Player Bar */}
       <div 
         className="fixed bottom-[calc(4.9rem+env(safe-area-inset-bottom))] lg:bottom-5 inset-x-3 lg:inset-x-auto lg:left-1/2 lg:-translate-x-1/2 z-50 lg:max-w-[860px] lg:w-auto"
-        style={{ fontFamily: 'var(--bitchord-font)' }}
+        style={{ fontFamily: 'var(--music-font)' }}
       >
         <div 
-          className="bitchord-floating-pill rounded-3xl lg:rounded-full px-3.5 py-2 lg:px-5 lg:py-2.5 flex items-center justify-between gap-3 lg:gap-5 select-none transition-all shadow-[0_20px_50px_rgba(0,0,0,0.85)] border border-white/15 relative"
+          className="music-floating-pill rounded-3xl lg:rounded-full px-3.5 py-2 lg:px-5 lg:py-2.5 flex items-center justify-between gap-3 lg:gap-5 select-none transition-all shadow-[0_20px_50px_rgba(0,0,0,0.85)] border border-white/15 relative"
         >
-          {/* ========================================================================= */}
-          {/* MOBILE (< lg): Compact Apple-Music Mini-Player Pill matching Reference 1  */}
-          {/* ========================================================================= */}
+          {/* Mobile mini player */}
           {currentTrack && (
             <div className="flex lg:hidden items-center justify-between gap-2.5 w-full min-h-[44px]">
               <button
@@ -535,7 +533,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 <Star className={`w-3.5 h-3.5 ${isLiked ? 'fill-current' : ''}`} />
               </button>
 
-              {/* Three Dots More (with Apple Music popover anchored above) */}
+              {/* Track actions menu */}
               <div className="relative inline-flex items-center" ref={moreMenuRef}>
                 <button
                   type="button"
@@ -556,7 +554,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                   <MoreHorizontal className="w-3.5 h-3.5" />
                 </button>
 
-                {/* Apple Music Context Menu Popover */}
+                {/* Context menu popover */}
                 {showMoreMenu && currentTrack && (
                   <div 
                     onClick={(e) => e.stopPropagation()}
@@ -855,7 +853,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 </button>
               )}
 
-              {/* Inline Volume Control (Apple Music Desktop Style) */}
+              {/* Volume control */}
               <div
                 ref={volumeRef}
                 className="flex items-center gap-1.5 pl-1"

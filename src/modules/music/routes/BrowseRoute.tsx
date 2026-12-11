@@ -341,7 +341,7 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
   return (
     <div
       className="relative space-y-6 lg:space-y-10 animate-fade-in pb-4 max-w-7xl mx-auto px-0.5 sm:px-4"
-      style={{ fontFamily: 'var(--bitchord-font)' }}
+      style={{ fontFamily: 'var(--music-font)' }}
     >
       {/* Dynamic Artwork Ambient Glow */}
       {currentTrack?.artwork && (

@@ -115,7 +115,7 @@ body {
   will-change: transform, opacity;
 }
 
-/* Snappy 160ms Fluid Settling Curves */
+/* 160ms easing transitions */
 .snappy-transition {
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   transition-duration: 160ms;
@@ -126,18 +126,6 @@ body {
   -webkit-overflow-scrolling: touch;
   scroll-behavior: smooth;
   overscroll-behavior-x: contain;
-}
-
-/* CSS Content Visibility Containment (Skips layout/paint for off-screen cards) */
-.contain-content {
-  content-visibility: auto;
-  contain-intrinsic-size: 185px 278px;
-}
-
-/* Row-level containment — browser skips layout/paint for off-screen shelves */
-.cv-row {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 520px;
 }
 
 /* Custom Scrollbar */
@@ -177,7 +165,7 @@ body {
   background-color: rgba(var(--primary-color), 0.8);
 }
 
-/* Apple-Music-style thin scrollbar used across the music module */
+/* Thin scrollbar for music views */
 .am-scrollbar::-webkit-scrollbar {
   width: 5px;
   height: 5px;

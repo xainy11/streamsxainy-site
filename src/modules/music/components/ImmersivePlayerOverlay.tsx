@@ -1807,7 +1807,7 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
               )}
             </div>
 
-            {/* Apple Music Minimalist Transport Controls */}
+            {/* Transport Controls */}
             <div className="w-full flex items-center justify-between pt-0.5 select-none">
               <button
                 type="button"
