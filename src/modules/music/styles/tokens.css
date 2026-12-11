@@ -1,32 +1,32 @@
-/* Xainy Music Authentic Apple Music Design Tokens & CSS Custom Properties */
+/* Music Module Design Tokens & Styles */
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..900;1,9..40,300..900&display=swap');
 
 :root {
-  --bitchord-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --bitchord-bg-main: #0f0f0f;
-  --bitchord-bg-sidebar: #121212;
-  --bitchord-bg-surface: #121212;
-  --bitchord-bg-card: #181818;
-  --bitchord-bg-card-hover: #242424;
-  --bitchord-bg-pill: rgba(32, 32, 34, 0.78);
-  --bitchord-border: rgba(255, 255, 255, 0.08);
-  --bitchord-border-strong: rgba(255, 255, 255, 0.15);
-  --bitchord-text-primary: #ffffff;
-  --bitchord-text-secondary: #98989d;
-  --bitchord-text-muted: #666666;
-  --bitchord-accent-white: #ffffff;
-  --bitchord-card-radius: 8px;
+  --music-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --music-bg-main: #0f0f0f;
+  --music-bg-sidebar: #121212;
+  --music-bg-surface: #121212;
+  --music-bg-card: #181818;
+  --music-bg-card-hover: #242424;
+  --music-bg-pill: rgba(32, 32, 34, 0.78);
+  --music-border: rgba(255, 255, 255, 0.08);
+  --music-border-strong: rgba(255, 255, 255, 0.15);
+  --music-text-primary: #ffffff;
+  --music-text-secondary: #98989d;
+  --music-text-muted: #666666;
+  --music-accent-white: #ffffff;
+  --music-card-radius: 8px;
 }
 
-.bitchord-shell {
-  font-family: var(--bitchord-font);
-  background-color: var(--bitchord-bg-main);
-  color: var(--bitchord-text-primary);
+.music-shell {
+  font-family: var(--music-font);
+  background-color: var(--music-bg-main);
+  color: var(--music-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom Minimal WebKit Scrollbar (Width: 8px, #333 on transparent track) */
+/* Custom Minimal WebKit Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -42,19 +42,13 @@
   background: #484848;
 }
 
-.bitchord-shell {
-  font-family: var(--bitchord-font);
-  background-color: var(--bitchord-bg-main);
-  color: var(--bitchord-text-primary);
+.music-sidebar {
+  background-color: var(--music-bg-sidebar);
+  border-right: 1px solid var(--music-border);
 }
 
-.bitchord-sidebar {
-  background-color: var(--bitchord-bg-sidebar);
-  border-right: 1px solid var(--bitchord-border);
-}
-
-/* Seamless Frosted Glass Floating Player Pill */
-.bitchord-floating-pill {
+/* Floating Player Pill */
+.music-floating-pill {
   background: rgba(30, 30, 32, 0.88) !important;
   backdrop-filter: blur(32px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(32px) saturate(180%) !important;
@@ -62,8 +56,8 @@
   box-shadow: 0 16px 45px rgba(0, 0, 0, 0.75) !important;
 }
 
-/* Slim Micro Scrubber */
-.bitchord-micro-scrubber {
+/* Slim Scrubber */
+.music-micro-scrubber {
   height: 3px;
   background: rgba(255, 255, 255, 0.18);
   border-radius: 9999px;
@@ -71,10 +65,10 @@
   position: relative;
   transition: height 0.15s ease;
 }
-.bitchord-micro-scrubber:hover {
+.music-micro-scrubber:hover {
   height: 5px;
 }
-.bitchord-micro-scrubber-fill {
+.music-micro-scrubber-fill {
   background: #ffffff;
   border-radius: 9999px;
   height: 100%;

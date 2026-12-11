@@ -306,8 +306,7 @@ export async function resolveStreamUrl(
 }
 
 /**
- * Proactively prefetches the audio stream for upcoming queue tracks
- * so skips and auto-advances begin with 0ms buffering delay.
+ * Prefetches the audio stream for upcoming queue tracks for faster track skips.
  */
 const prefetchAttempted = new Set<string>();
 export async function prefetchStreamUrl(track: MusicTrack | null | undefined): Promise<void> {
@@ -1354,7 +1353,7 @@ export async function resolveAlbumId(track: { title: string; artist: string; alb
 }
 
 // ---------------------------------------------------------------------------
-// Curated Apple Music High-Fidelity Catalogs (UI Metadata & High-Res Artwork)
+// Curated Browse Catalogs
 // ---------------------------------------------------------------------------
 
 export const APPLE_MUSIC_BROWSE_SECTIONS = {

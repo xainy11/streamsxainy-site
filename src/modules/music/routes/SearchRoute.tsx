@@ -214,12 +214,10 @@ export const SearchRoute: React.FC = () => {
   return (
     <div 
       className="space-y-10 animate-fade-in pb-4 max-w-7xl mx-auto px-1 sm:px-4"
-      style={{ fontFamily: 'var(--bitchord-font)' }}
+      style={{ fontFamily: 'var(--music-font)' }}
     >
       
-      {/* ========================================================================= */}
-      {/* 1. TOP CENTER GLOBAL SEARCH BAR & AUTOCOMPLETE DROPDOWN                   */}
-      {/* ========================================================================= */}
+      {/* Search Bar */}
       <div className="flex flex-col items-center justify-center pt-2 sm:pt-4">
         <div ref={searchContainerRef} className="relative w-full max-w-2xl">
           

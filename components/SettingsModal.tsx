@@ -32,7 +32,7 @@ const THEME_OPTIONS = [
 ];
 
 const SERVER_OPTIONS = [
-  { id: 'ishowstream', name: 'iShowStream (Ultra Fast ⚡ · Default)' },
+  { id: 'ishowstream', name: 'iShowStream (Fast · Default)' },
   { id: 'cinemaos', name: 'CinemaOS (High Bitrate)' },
   { id: 'vidy', name: 'Vidy Prime (Fast Multi-Audio)' },
   { id: 'vidlypro', name: 'Vidly Pro (4K · Ultra)' },
@@ -294,7 +294,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                     </div>
                     <div>
                       <p className="text-sm font-bold text-[var(--text-main)]">Crisp Light</p>
-                      <p className="text-xs text-[var(--text-muted)]">Clean Apple contrast</p>
+                      <p className="text-xs text-[var(--text-muted)]">High-contrast daytime palette</p>
                     </div>
                   </button>
                 </div>

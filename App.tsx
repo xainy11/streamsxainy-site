@@ -28,7 +28,7 @@ const lazyWithRetry = <T extends React.ComponentType<any>>(
     )
   );
 
-// Performance: Code-split routes so initial bundle is ultralight
+// Code-split routes to keep the initial bundle small
 const Details = lazyWithRetry(() => import('./pages/Details').then(m => ({ default: m.Details })));
 const VidyPlayer = lazyWithRetry(() => import('./pages/VidyPlayer').then(m => ({ default: m.VidyPlayer })));
 const Library = lazyWithRetry(() => import('./pages/Library').then(m => ({ default: m.Library })));
@@ -139,7 +139,7 @@ const App: React.FC = () => {
   }, [isSettingsOpen]);
 
   useEffect(() => {
-    // Warm key route chunks when browser is idle for 0ms navigation latency
+    // Preload common route chunks while idle
     warmIdleRoutes();
   }, []);
 
@@ -152,7 +152,7 @@ const App: React.FC = () => {
 
   const handleMediaSelect = (item: TMDBResult) => {
     if (!item || !item.id) return;
-    // Pass the item object in state for Optimistic UI
+    // Pass the selected item in router state for immediate header display
     const state = { item };
     
     if (item.media_type === 'movie') {

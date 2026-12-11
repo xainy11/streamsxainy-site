@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   RefreshCw, ThumbsUp, AlertCircle, Search, Play, Trash2,
-  Cloud, Loader2, Check, ChevronDown, Sparkles, Music2, X,
+  Cloud, Loader2, Check, ChevronDown, ListMusic, Music2, X,
 } from 'lucide-react';
 import { CardGridSkeleton } from '../components/Skeletons';
 import { getLibraryPlaylists } from '../api/innertube';
@@ -258,7 +258,7 @@ export const PlaylistsRoute: React.FC = () => {
   );
 
   return (
-    <div className="space-y-8 animate-fade-in pb-4 max-w-7xl mx-auto px-1 sm:px-4" style={{ fontFamily: 'var(--bitchord-font)' }}>
+    <div className="space-y-8 animate-fade-in pb-4 max-w-7xl mx-auto px-1 sm:px-4" style={{ fontFamily: 'var(--music-font)' }}>
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">All Playlists</h1>
@@ -273,7 +273,7 @@ export const PlaylistsRoute: React.FC = () => {
             }`}
             title="Generate a playlist from your most-played songs"
           >
-            {mixFlash ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : <Sparkles className="w-3.5 h-3.5" />}
+            {mixFlash ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : <ListMusic className="w-3.5 h-3.5" />}
             {mixFlash ? 'Created!' : 'Smart Mix'}
           </button>
           <button
@@ -437,7 +437,7 @@ const Section: React.FC<{ title: string; icon: React.ReactNode; children: React.
 
 const EmptyState: React.FC<{ hasQuery?: boolean }> = ({ hasQuery }) => (
   <div className="py-20 text-center rounded-2xl bg-[#121212] border border-white/5 p-8">
-    <Sparkles className="w-9 h-9 text-white/20 mx-auto mb-3" />
+    <Music2 className="w-9 h-9 text-white/20 mx-auto mb-3" />
     <h3 className="text-base font-semibold text-white">
       {hasQuery ? 'No playlists match your search' : 'No playlists yet'}
     </h3>

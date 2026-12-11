@@ -45,7 +45,7 @@ export const Details: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   
-  // Optimistic UI: Use state from router for immediate rendering
+  // Pre-populate from router state for immediate rendering
   const initialItem = location.state?.item;
   const anilistParam = new URLSearchParams(location.search).get('anilistId');
   const anilistId = Number(anilistParam || initialItem?.anilist_id) || undefined;
@@ -1138,7 +1138,7 @@ export const Details: React.FC = () => {
                   </p>
                 )}
 
-                {/* Desktop Metadata Line (Zero-Pill Discipline) */}
+                {/* Desktop Metadata Line */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-white/80">
                   <div className="inline-flex items-center gap-1.5 text-amber-400 font-bold">
                     <Star className="w-4 h-4 fill-amber-400" /> 

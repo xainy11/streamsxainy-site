@@ -16,7 +16,7 @@ import {
   Trophy, Calendar, PlayCircle, Clock, Loader2, Search,
   Heart, LayoutGrid, List, Timer, ChevronUp, Radio,
   RotateCw, Play, Flame, X, ChevronDown, Activity, Globe,
-  Check, ExternalLink, Sparkles, Tv, Award, Share2, Download,
+  Check, ExternalLink, Tv, Award, Share2, Download,
   MapPin, Shield, Volume2, VolumeX, Bell, BellRing, Zap,
   BarChart3, Users
 } from 'lucide-react';
@@ -183,19 +183,7 @@ const getLiveMatchMinute = (dateNum: number, category?: string, nowMs = Date.now
   return 'LIVE';
 };
 
-const getSportIcon = (cat?: string) => {
-  const c = (cat || '').toLowerCase();
-  if (c.includes('foot') || c.includes('soccer')) return '⚽';
-  if (c.includes('basket') || c.includes('nba')) return '🏀';
-  if (c.includes('fight') || c.includes('ufc') || c.includes('mma') || c.includes('box')) return '🥊';
-  if (c.includes('motor') || c.includes('f1') || c.includes('race')) return '🏎️';
-  if (c.includes('american') || c.includes('nfl')) return '🏈';
-  if (c.includes('base') || c.includes('mlb')) return '⚾';
-  if (c.includes('hock') || c.includes('nhl')) return '🏒';
-  if (c.includes('tenn')) return '🎾';
-  if (c.includes('cric')) return '🏏';
-  return '🏆';
-};
+const getSportIcon = (_cat?: string) => null;
 
 const getMatchUniqueId = (match: SportsMatch): string => {
   return match.id || btoa(`${match.title}-${match.date}-${match.category || ''}`).slice(0, 16);
@@ -727,7 +715,7 @@ const TacticalPitchView: React.FC<{
         </div>
       </div>
 
-      {/* 🏟️ STADIUM TACTICAL PITCH BOARD */}
+      {/* Tactical Pitch View */}
       <div className="relative w-full aspect-[4/5] sm:aspect-[4/4.5] max-h-[440px] rounded-3xl overflow-hidden border border-emerald-500/30 shadow-2xl bg-gradient-to-b from-emerald-950/90 via-emerald-900/70 to-emerald-950/95 p-3 select-none">
         {/* Grass Texture Pattern */}
         <div className="absolute inset-0 opacity-15 pointer-events-none" style={{
@@ -1074,7 +1062,6 @@ const MatchGridCard = React.memo(({
     match.teams?.away?.name && 
     match.teams.home.name.trim().toLowerCase() !== match.teams.away.name.trim().toLowerCase()
   );
-  const sportEmoji = getSportIcon(match.category);
   const isMorocco = isMoroccanMatch(match);
   const fixtureOffset = getNearTermTimezoneOffset(match.date, now, timezoneOffsetMs);
   const timeFormatted = formatTimeForTz(match.date, getScheduleTimezone(selectedRegion), fixtureOffset);
@@ -1132,7 +1119,7 @@ const MatchGridCard = React.memo(({
                   {match.teams.home.name.split(/\s+/).map(part => part[0]).slice(0, 3).join('').toUpperCase()}
                 </span>
               )}
-              <span className="absolute inset-0 flex items-center justify-center text-4xl opacity-[0.12]">{sportEmoji}</span>
+              <Trophy className="w-8 h-8 opacity-[0.08]" />
               {match.teams?.away?.name && (
                 <span className="text-7xl sm:text-8xl opacity-[0.09] rotate-12 select-none">
                   {match.teams.away.name.split(/\s+/).map(part => part[0]).slice(0, 3).join('').toUpperCase()}
@@ -1147,14 +1134,13 @@ const MatchGridCard = React.memo(({
       {/* Top Header Tags */}
       <div className="relative z-10 flex justify-between items-start gap-2 mb-3">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-xs">{sportEmoji}</span>
           <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg bg-[var(--bg-main)]/90 backdrop-blur-md text-[var(--text-main)] border border-[var(--border-subtle)] shadow-sm">
             {match.category}
           </span>
           {match.competition && (
             <span className="max-w-[170px] inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-lg bg-black/50 backdrop-blur-md text-white/85 border border-white/10">
               {match.category === 'football' && (
-                <LeagueLogo name={match.competition} fallbackEmoji="🏆" className="w-3.5 h-3.5" emojiClassName="text-[10px]" />
+                <LeagueLogo name={match.competition} className="w-3.5 h-3.5" emojiClassName="text-[10px]" />
               )}
               <span className="truncate">{match.competition}</span>
             </span>
@@ -1295,7 +1281,15 @@ const MatchGridCard = React.memo(({
           <div className="mt-2 flex flex-wrap items-center justify-center gap-1 text-[10px] text-[var(--text-muted)] font-mono truncate max-w-full">
             {match.events.slice(0, 2).map((ev, i) => (
               <span key={i} className="inline-flex items-center gap-1 bg-black/40 px-1.5 py-0.5 rounded border border-white/5 truncate max-w-[130px]">
-                <span>{ev.type === 'goal' ? '⚽' : ev.type === 'red_card' ? '🟥' : '🟨'}</span>
+                <span
+                  className={
+                    ev.type === 'goal'
+                      ? 'w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0'
+                      : ev.type === 'red_card'
+                        ? 'w-1.5 h-2.5 rounded-[1px] bg-red-500 shrink-0'
+                        : 'w-1.5 h-2.5 rounded-[1px] bg-amber-400 shrink-0'
+                  }
+                />
                 <span className="truncate">{ev.player} {ev.minute}'</span>
               </span>
             ))}
@@ -1396,7 +1390,6 @@ const MatchListRow = React.memo(({
 }) => {
   const hasTeams = match.teams?.home && match.teams?.away;
   const isMorocco = isMoroccanMatch(match);
-  const sportEmoji = getSportIcon(match.category);
   const fixtureOffset = getNearTermTimezoneOffset(match.date, now, timezoneOffsetMs);
   const timeFormatted = formatTimeForTz(match.date, getScheduleTimezone(selectedRegion), fixtureOffset);
   const liveMinute = isLive ? getLiveMatchMinute(match.date, match.category, now) : null;
@@ -1507,7 +1500,7 @@ const MatchListRow = React.memo(({
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="text-sm">{sportEmoji}</span>
+              <Trophy className="w-3.5 h-3.5 text-[rgb(var(--primary-color))] shrink-0" />
               <h3 className="font-bold text-xs sm:text-sm text-[var(--text-main)] truncate group-hover:text-[rgb(var(--primary-color))] transition-colors">
                 {match.title}
               </h3>
@@ -1516,7 +1509,7 @@ const MatchListRow = React.memo(({
           {match.competition && (
             <p className="mt-1 text-[10px] text-[var(--text-muted)] truncate flex items-center gap-1">
               {match.category === 'football' && (
-                <LeagueLogo name={match.competition} fallbackEmoji="🏆" className="w-3.5 h-3.5" emojiClassName="text-[10px]" />
+                <LeagueLogo name={match.competition} className="w-3.5 h-3.5" emojiClassName="text-[10px]" />
               )}
               <span className="truncate">{match.competition}{match.venueCity ? ` · ${match.venueCity}` : ''}</span>
             </p>
@@ -1664,18 +1657,18 @@ const matchesScheduleDay = (m: SportsMatch, dayFilter: string, tz: string, nowMs
 };
 
 const COMPETITION_FILTERS = [
-  { id: 'ALL', label: 'All Leagues', icon: '🏆' },
-  { id: 'UCL', label: 'Champions League', icon: '⭐' },
-  { id: 'PL', label: 'Premier League', icon: '🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
-  { id: 'LALIGA', label: 'La Liga', icon: '🇪🇸' },
-  { id: 'SERIEA', label: 'Serie A', icon: '🇮🇹' },
-  { id: 'BUNDESLIGA', label: 'Bundesliga', icon: '🇩🇪' },
-  { id: 'LIGUE1', label: 'Ligue 1', icon: '🇫🇷' },
-  { id: 'NBA', label: 'NBA', icon: '🏀' },
-  { id: 'FIGHT', label: 'UFC & Combat', icon: '🥊' },
-  { id: 'MOTOR', label: 'Formula 1', icon: '🏎️' },
-  { id: 'TENNIS', label: 'Tennis', icon: '🎾' },
-  { id: 'NFL', label: 'NFL', icon: '🏈' },
+  { id: 'ALL', label: 'All Leagues' },
+  { id: 'UCL', label: 'Champions League' },
+  { id: 'PL', label: 'Premier League' },
+  { id: 'LALIGA', label: 'La Liga' },
+  { id: 'SERIEA', label: 'Serie A' },
+  { id: 'BUNDESLIGA', label: 'Bundesliga' },
+  { id: 'LIGUE1', label: 'Ligue 1' },
+  { id: 'NBA', label: 'NBA' },
+  { id: 'FIGHT', label: 'UFC & Combat' },
+  { id: 'MOTOR', label: 'Formula 1' },
+  { id: 'TENNIS', label: 'Tennis' },
+  { id: 'NFL', label: 'NFL' },
 ];
 
 const SCHEDULE_DAY_OPTIONS = [
@@ -1778,9 +1771,9 @@ export const Sports: React.FC = () => {
         playScoreAlertSound('kickoff');
       }
       if (granted) {
-        setNotificationToast(`🔔 Kickoff alert set! We'll notify you 10 mins before.`);
+        setNotificationToast(`Kickoff alert set — we'll notify you 10 mins before.`);
       } else {
-        setNotificationToast(`🔔 Kickoff reminder saved in-app!`);
+        setNotificationToast(`Kickoff reminder saved in-app.`);
       }
       setTimeout(() => setNotificationToast(null), 3500);
     }
@@ -2151,7 +2144,7 @@ export const Sports: React.FC = () => {
   return (
     <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] pb-24">
       
-      {/* 🔴 REAL-TIME LIVE SCORES & KICKOFF PULSE TICKER */}
+      {/* Live Scores Ticker */}
       <LiveScoresTicker
         matches={matches}
         selectedRegion={selectedRegion}
@@ -2618,7 +2611,6 @@ export const Sports: React.FC = () => {
                             : 'bg-[var(--bg-card)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                         }`}
                       >
-                        <span>{comp.icon}</span>
                         <span className="whitespace-nowrap">{comp.label}</span>
                         {count > 0 && (
                           <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono tabular-nums ${
@@ -3365,7 +3357,7 @@ export const Sports: React.FC = () => {
                               <th className="py-3 px-3 sm:px-4">Club</th>
                               <th className="py-3 px-2 sm:px-3 text-center">Matches</th>
                               <th className="py-3 px-2 sm:px-3 text-center hidden sm:table-cell">Assists</th>
-                              <th className="py-3 px-3 sm:px-4 text-center font-black text-amber-400">Goals ⚽</th>
+                              <th className="py-3 px-3 sm:px-4 text-center font-black text-amber-400">Goals</th>
                               <th className="py-3 px-3 sm:px-4 text-center hidden md:table-cell text-[var(--text-muted)]">Goals/Match</th>
                             </tr>
                           </thead>
@@ -3373,13 +3365,22 @@ export const Sports: React.FC = () => {
                             {topScorersData.map((scorer: LeagueTopScorer) => {
                               const played = scorer.playedGames ?? 0;
                               const ratio = played > 0 ? (scorer.goals / played).toFixed(2) : '-';
-                              const medal = scorer.rank === 1 ? '🥇' : scorer.rank === 2 ? '🥈' : scorer.rank === 3 ? '🥉' : null;
+                              const rankBadgeClass =
+                                scorer.rank === 1
+                                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/35'
+                                  : scorer.rank === 2
+                                    ? 'bg-zinc-400/20 text-zinc-200 border border-zinc-400/35'
+                                    : scorer.rank === 3
+                                      ? 'bg-orange-500/20 text-orange-400 border border-orange-500/35'
+                                      : null;
 
                               return (
                                 <tr key={`${scorer.rank}-${scorer.name}`} className="hover:bg-[var(--bg-hover)]/40 transition-colors">
                                   <td className="py-3 px-3 sm:px-4 text-center font-black">
-                                    {medal ? (
-                                      <span className="text-base" title={`Rank ${scorer.rank}`}>{medal}</span>
+                                    {rankBadgeClass ? (
+                                      <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-mono font-bold ${rankBadgeClass}`}>
+                                        {scorer.rank}
+                                      </span>
                                     ) : (
                                       <span className="text-[var(--text-muted)] font-mono">{scorer.rank}</span>
                                     )}
@@ -3458,7 +3459,7 @@ export const Sports: React.FC = () => {
             
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
-                <span>{getSportIcon(previewMatch.category)}</span>
+                <Trophy className="w-3.5 h-3.5 text-[rgb(var(--primary-color))]" />
                 <span>{previewMatch.category} · Match Center</span>
               </span>
               <button
@@ -3713,7 +3714,15 @@ export const Sports: React.FC = () => {
                         <div key={idx} className="flex items-center justify-between text-xs py-1 px-2.5 rounded-lg bg-[var(--bg-main)]/80 border border-white/5">
                           <div className="flex items-center gap-2 min-w-0">
                             <span className="font-mono font-bold text-amber-400 shrink-0 w-8">{ev.minute}'</span>
-                            <span className="text-sm shrink-0">{ev.type === 'goal' ? '⚽' : ev.type === 'red_card' ? '🟥' : '🟨'}</span>
+                            <span
+                              className={
+                                ev.type === 'goal'
+                                  ? 'w-2 h-2 rounded-full bg-emerald-400 shrink-0'
+                                  : ev.type === 'red_card'
+                                    ? 'w-2 h-3 rounded-[2px] bg-red-500 shrink-0'
+                                    : 'w-2 h-3 rounded-[2px] bg-amber-400 shrink-0'
+                              }
+                            />
                             <span className="font-semibold text-[var(--text-main)] truncate">{ev.player}</span>
                           </div>
                           <span className="text-[10px] text-[var(--text-muted)] font-mono uppercase ml-2 shrink-0">{ev.team}</span>
@@ -3807,7 +3816,7 @@ export const Sports: React.FC = () => {
                             </span>
                           </div>
                           <span className="text-[9px] font-mono font-black text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 shrink-0">
-                            {qualityTag} ⚡
+                            {qualityTag}
                           </span>
                         </button>
                       );

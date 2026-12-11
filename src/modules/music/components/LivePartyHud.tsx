@@ -55,7 +55,7 @@ export const LivePartyHud: React.FC<LivePartyHudProps> = ({ onUnlockAudio }) => 
           ? 'bottom-[calc(9.45rem+env(safe-area-inset-bottom))] lg:bottom-[88px]'
           : 'bottom-[calc(5.1rem+env(safe-area-inset-bottom))] lg:bottom-6'
       }`}
-      style={{ fontFamily: 'var(--bitchord-font)' }}
+      style={{ fontFamily: 'var(--music-font)' }}
     >
       {/* Floating live reaction bursts */}
       {reactions.length > 0 && (

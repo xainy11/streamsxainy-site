@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X, Mic2, Disc, Maximize2, Minimize2, Sparkles } from 'lucide-react';
+import { X, Mic2, Disc, Maximize2, Minimize2 } from 'lucide-react';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { fetchLyrics } from '../api/lyrics';
 import { SteeredClock } from '../player/SteeredClock';
@@ -177,7 +177,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
         {isLoadingLyrics ? (
           <div className="flex flex-col items-center justify-center h-full text-white/40 gap-3">
             <Disc className="w-8 h-8 animate-spin text-white/60" />
-            <p className="text-sm font-semibold">Synchronizing lyrics with audio clock...</p>
+            <p className="text-sm font-semibold">Loading synchronized lyrics...</p>
           </div>
         ) : activeLyrics?.synced && activeLyrics.synced.length > 0 ? (
           /* Synced Lines with glowing focus, blur transitions & click-to-seek */
@@ -222,12 +222,9 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
       </div>
       )}
 
-      {/* Footer Branding */}
-      <div className="relative z-10 px-6 py-3 border-t border-white/10 backdrop-blur-xl bg-black/30 flex items-center justify-between text-[11px] font-mono text-white/40">
-        <span>Steered Audio Clock: {steeredTime.toFixed(2)}s</span>
-        <span className="flex items-center gap-1 text-white/70">
-          <Sparkles className="w-3 h-3" /> StreamHub Music am-lyrics Engine
-        </span>
+      <div className="relative z-10 px-6 py-3 border-t border-white/10 backdrop-blur-xl bg-black/30 flex items-center justify-between text-[11px] text-white/45">
+        <span>{hasWordTiming ? 'Word-synced lyrics' : 'Synchronized lyrics'}</span>
+        <span className="text-white/60">Click any line to seek</span>
       </div>
 
     </div>

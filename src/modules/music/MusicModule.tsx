@@ -15,10 +15,8 @@ import { listenTogetherClient } from './api/listenTogether';
 import { useListenTogetherStore } from './store/useListenTogetherStore';
 import { LivePartyHud } from './components/LivePartyHud';
 
-// Keep home feed static for 0ms initial render
 import { BrowseRoute } from './routes/BrowseRoute';
 
-// Code-split secondary routes for lightweight initial bundle
 const PlaylistsRoute = lazy(() => import('./routes/PlaylistsRoute').then(m => ({ default: m.PlaylistsRoute })));
 const NewRoute = lazy(() => import('./routes/NewRoute').then(m => ({ default: m.NewRoute })));
 const SearchRoute = lazy(() => import('./routes/SearchRoute').then(m => ({ default: m.SearchRoute })));
@@ -30,11 +28,9 @@ const RadioRoute = lazy(() => import('./routes/RadioRoute').then(m => ({ default
 const LibraryRoute = lazy(() => import('./routes/LibraryRoute').then(m => ({ default: m.LibraryRoute })));
 const ReplayRoute = lazy(() => import('./routes/ReplayRoute').then(m => ({ default: m.ReplayRoute })));
 const SettingsRoute = lazy(() => import('./routes/SettingsRoute').then(m => ({ default: m.SettingsRoute })));
-const DebugInspectorRoute = lazy(() => import('./routes/DebugInspectorRoute').then(m => ({ default: m.DebugInspectorRoute })));
 const SpotifyRoute = lazy(() => import('./routes/SpotifyRoute').then(m => ({ default: m.SpotifyRoute })));
 const SpotifyPlaylistRoute = lazy(() => import('./routes/SpotifyPlaylistRoute').then(m => ({ default: m.SpotifyPlaylistRoute })));
 
-// Lazy-load secondary overlay modals
 const ListenTogetherModal = lazy(() => import('./components/ListenTogetherModal').then(m => ({ default: m.ListenTogetherModal })));
 const YouTubeAccountModal = lazy(() => import('./components/YouTubeAccountModal').then(m => ({ default: m.YouTubeAccountModal })));
 
@@ -249,8 +245,8 @@ export const MusicModule: React.FC = () => {
 
   return (
     <div 
-      className="bitchord-shell h-full w-full flex bg-[#0f0f0f] text-[#ffffff] relative overflow-hidden"
-      style={{ fontFamily: 'var(--bitchord-font)' }}
+      className="music-shell h-full w-full flex bg-[#0f0f0f] text-[#ffffff] relative overflow-hidden"
+      style={{ fontFamily: 'var(--music-font)' }}
     >
       {/* Full-Height Left Sidebar */}
       <Sidebar
@@ -342,8 +338,6 @@ export const MusicModule: React.FC = () => {
             <Route path="/radio" element={<RadioRoute />} />
             <Route path="/replay" element={<ReplayRoute />} />
             <Route path="/settings" element={<SettingsRoute />} />
-            <Route path="/debug" element={<DebugInspectorRoute />} />
-            <Route path="/inspector" element={<DebugInspectorRoute />} />
             <Route path="/library/playlists" element={<PlaylistsRoute />} />
             <Route path="/library/recent" element={<LibraryRoute defaultTab="recent" />} />
             <Route path="/library/songs" element={<LibraryRoute defaultTab="songs" />} />

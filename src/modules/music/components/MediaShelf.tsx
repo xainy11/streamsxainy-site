@@ -113,7 +113,7 @@ export const MediaShelf: React.FC<MediaShelfProps> = ({
       <div 
         ref={scrollRef}
         className="flex items-start gap-4 overflow-x-auto pb-4 pt-1 am-scrollbar scroll-smooth"
-        style={{ fontFamily: 'var(--bitchord-font)' }}
+        style={{ fontFamily: 'var(--music-font)' }}
       >
         {items.map((item) => {
           const isThisPlaying =
@@ -126,7 +126,7 @@ export const MediaShelf: React.FC<MediaShelfProps> = ({
             aria-label={item.title}
             className="w-40 sm:w-48 shrink-0 group relative text-left"
           >
-            {/* Artwork Container: Apple Music perfectly square with 6-8px border radius */}
+            {/* Artwork Container */}
             <div className={`relative w-full ${
               aspectRatio === 'video' ? 'aspect-video' : 'aspect-square'
             } rounded-[8px] overflow-hidden bg-[#18181b] border border-white/10 shadow-md mb-2 transition-all duration-200 group-hover:scale-[1.02] group-hover:shadow-xl`}>

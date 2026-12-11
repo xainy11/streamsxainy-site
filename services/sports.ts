@@ -106,7 +106,7 @@ const normalizeCategory = (cat?: string): string => {
 };
 
 /**
- * 1. PPV.st Live Events Engine (Filters out all 24/7 continuous channels)
+ * 1. PPV.st Live Events (excludes 24/7 continuous channels)
  */
 export const fetchPpvStreams = async (): Promise<SportsMatch[]> => {
   const matches: SportsMatch[] = [];
@@ -204,7 +204,7 @@ export const fetchPpvStreams = async (): Promise<SportsMatch[]> => {
 };
 
 /**
- * 2. StreamFree (strmfree.st / streamfree.top) Live Engine
+ * 2. StreamFree (strmfree.st / streamfree.top) Live Feed
  */
 export const fetchStreamFreeStreams = async (): Promise<SportsMatch[]> => {
   const matches: SportsMatch[] = [];
@@ -887,7 +887,7 @@ export const getMatchStreams = async (source: string, id: string): Promise<Sport
         streams.push({
           id: `sf-${streamKey}-${s.quality || idx}`,
           streamNo: streams.length + 1,
-          language: `StreamFree ${s.quality || 'HD'} (Official Embed ⚡)`,
+          language: `StreamFree ${s.quality || 'HD'}`,
           hd: s.quality === 'FHD' || s.quality === '4K',
           embedUrl: s.url,
           source: 'StreamFree'
@@ -899,7 +899,7 @@ export const getMatchStreams = async (source: string, id: string): Promise<Sport
         {
           id: `sf-${streamKey}-fhd`,
           streamNo: 1,
-          language: 'StreamFree FHD 1080p (strmfree.st ⚡)',
+          language: 'StreamFree FHD 1080p (strmfree.st)',
           hd: true,
           embedUrl: `https://strmfree.st/embed/${category}/${streamKey}1080p`,
           source: 'StreamFree'
@@ -907,7 +907,7 @@ export const getMatchStreams = async (source: string, id: string): Promise<Sport
         {
           id: `sf-${streamKey}-sd`,
           streamNo: 2,
-          language: 'StreamFree SD 540p (Fast Load ⚡)',
+          language: 'StreamFree SD 540p (strmfree.st)',
           hd: false,
           embedUrl: `https://strmfree.st/embed/${category}/${streamKey}540p`,
           source: 'StreamFree'
@@ -934,7 +934,7 @@ export const getMatchStreams = async (source: string, id: string): Promise<Sport
       streams.push({
         id: `ppv-${id}-fhd`,
         streamNo: 1,
-        language: 'PPV HD Broadcast (Direct Player ⚡)',
+        language: 'PPV HD Broadcast',
         hd: true,
         embedUrl: meta.iframe,
         source: 'PPV.st HD'
@@ -961,7 +961,7 @@ export const getMatchStreams = async (source: string, id: string): Promise<Sport
       streams.push({
         id: `ppv-${id}-web`,
         streamNo: streams.length + 1,
-        language: 'PPV Web Portal (Direct ⚡)',
+        language: 'PPV Web Player',
         hd: true,
         embedUrl: `https://ppv.st/live/${encodeURIComponent(meta.uri_name)}`,
         source: 'PPV.st'
@@ -976,7 +976,7 @@ export const getMatchStreams = async (source: string, id: string): Promise<Sport
       {
         id: `sf-fallback-1080p`,
         streamNo: 1,
-        language: 'StreamFree FHD 1080p (strmfree.st ⚡)',
+        language: 'StreamFree FHD 1080p (strmfree.st)',
         hd: true,
         embedUrl: `https://strmfree.st/embed/soccer/${cleanId}1080p`,
         source: 'StreamFree'
@@ -984,7 +984,7 @@ export const getMatchStreams = async (source: string, id: string): Promise<Sport
       {
         id: `sf-fallback-540p`,
         streamNo: 2,
-        language: 'StreamFree SD 540p (strmfree.st ⚡)',
+        language: 'StreamFree SD 540p (strmfree.st)',
         hd: false,
         embedUrl: `https://strmfree.st/embed/soccer/${cleanId}540p`,
         source: 'StreamFree'

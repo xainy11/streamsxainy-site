@@ -1,7 +1,6 @@
 /**
- * Steered Audio Clock for Apple Music Lyrics & Visualizers
- * Synchronizes high-resolution performance.now() with HTMLMediaElement timeupdate,
- * smoothing out browser 250ms timeupdate quantization and preventing lyric jitter.
+ * Audio playback clock for lyrics & visualizers.
+ * Interpolates high-resolution performance.now() with HTMLMediaElement timeupdate.
  */
 export class SteeredClock {
   private audioElement: HTMLAudioElement;

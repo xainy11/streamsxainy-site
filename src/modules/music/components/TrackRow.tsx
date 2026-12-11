@@ -77,7 +77,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
           ? 'bg-white/[0.08] text-white'
           : 'hover:bg-white/[0.04] text-white/90'
       }`}
-      style={{ fontFamily: 'var(--bitchord-font)' }}
+      style={{ fontFamily: 'var(--music-font)' }}
     >
       {/* 1. Song Column (Cover + Title) */}
       <div className={`col-span-12 sm:col-span-6 ${showAlbum ? 'md:col-span-5' : 'md:col-span-6'} flex items-center gap-3 min-w-0 pr-2`}>

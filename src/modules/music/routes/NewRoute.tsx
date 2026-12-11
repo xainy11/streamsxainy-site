@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Play, ChevronLeft, ChevronRight, Sparkles, Video, Disc, Loader2 } from 'lucide-react';
+import { Play, ChevronLeft, ChevronRight, Video, Disc, Loader2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { getExploreNewReleases } from '../api/innertube';
@@ -47,7 +47,7 @@ export const NewRoute: React.FC = () => {
   // No invented "featured" release: show loading / the real error / an honest empty state.
   if (!featured) {
     return (
-      <div className="space-y-6 pb-4 pt-2 px-1 sm:px-4 max-w-7xl mx-auto text-white" style={{ fontFamily: 'var(--bitchord-font)' }}>
+      <div className="space-y-6 pb-4 pt-2 px-1 sm:px-4 max-w-7xl mx-auto text-white" style={{ fontFamily: 'var(--music-font)' }}>
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">New</h1>
         {isLoading ? (
           <div className="space-y-8">
@@ -72,7 +72,7 @@ export const NewRoute: React.FC = () => {
   return (
     <div 
       className="space-y-10 animate-fade-in pb-4 pt-2 px-1 sm:px-4 max-w-7xl mx-auto text-white"
-      style={{ fontFamily: 'var(--bitchord-font)' }}
+      style={{ fontFamily: 'var(--music-font)' }}
     >
       {/* 1. Header */}
       <div className="flex items-center justify-between">
@@ -109,7 +109,7 @@ export const NewRoute: React.FC = () => {
 
           <div className="space-y-2 max-w-lg">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-white/90 bg-white/10 px-2.5 py-0.5 rounded-full border border-white/20 inline-flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-white" /> Featured New Album
+              <Disc className="w-3 h-3 text-white" /> Featured Release
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
               {featured.title}
