@@ -687,19 +687,21 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
   if (isLoadingInitial) {
     return (
       <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] pb-20">
-        <div className="relative h-[calc(100vh-4.5rem)] min-h-[460px] max-h-[700px] w-full bg-[var(--bg-card)] animate-pulse mb-8">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-full flex flex-col justify-end pb-16 space-y-4">
-            <Skeleton width={180} height={20} variant="rectangular" className="rounded-md" />
-            <Skeleton width={380} height={56} variant="rectangular" className="rounded-xl" />
-            <Skeleton width={260} height={18} variant="rectangular" className="rounded-md" />
-            <Skeleton width={500} height={64} variant="rectangular" className="rounded-xl" />
-            <div className="flex gap-3 pt-2">
-              <Skeleton width={150} height={46} variant="rectangular" className="rounded-xl" />
-              <Skeleton width={120} height={46} variant="rectangular" className="rounded-xl" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-5 mb-8">
+          <div className="relative h-[440px] sm:h-[490px] lg:h-[540px] w-full rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] animate-pulse overflow-hidden">
+            <div className="px-6 sm:px-10 h-full flex flex-col justify-end pb-10 space-y-4">
+              <Skeleton width={180} height={20} variant="rectangular" className="rounded-md" />
+              <Skeleton width={380} height={52} variant="rectangular" className="rounded-xl" />
+              <Skeleton width={260} height={18} variant="rectangular" className="rounded-md" />
+              <Skeleton width={480} height={56} variant="rectangular" className="rounded-xl" />
+              <div className="flex gap-3 pt-2">
+                <Skeleton width={150} height={44} variant="rectangular" className="rounded-lg" />
+                <Skeleton width={120} height={44} variant="rectangular" className="rounded-lg" />
+              </div>
             </div>
           </div>
         </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <RowSkeleton />
           <RowSkeleton />
         </div>
@@ -756,167 +758,209 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
 
       {/* Hero Spotlight Carousel */}
       {currentHero && (
-        <section
-          aria-label="Featured Spotlight"
-          className="relative h-[clamp(420px,68vh,580px)] lg:h-[clamp(470px,72vh,620px)] w-full group/hero overflow-hidden bg-black"
-          onMouseEnter={() => setIsHeroHovered(true)}
-          onMouseLeave={() => setIsHeroHovered(false)}
-        >
-          {/* Backdrop Images with Smooth Cross-Fade */}
-          <div className="absolute inset-0 z-0 overflow-hidden">
-            {featuredList.map((item, idx) => (
-              <div
-                key={`${item.media_type || 'hero'}-${item.id}`}
-                className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
-                  idx === heroIndex ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                }`}
-              >
-                <img
-                  src={`${TMDB_BACKDROP_W1280}${item.backdrop_path}`}
-                  srcSet={item.backdrop_path ? `${TMDB_BACKDROP_W780}${item.backdrop_path} 780w, ${TMDB_BACKDROP_W1280}${item.backdrop_path} 1280w` : undefined}
-                  sizes="100vw"
-                  alt={item.title || item.name}
-                  referrerPolicy="no-referrer"
-                  loading={idx === 0 ? 'eager' : 'lazy'}
-                  decoding="async"
-                  {...(idx === 0 ? ({ fetchpriority: 'high' } as any) : {})}
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = BACKDROP_FALLBACK_SVG;
-                  }}
-                  className="w-full h-full object-cover object-center transform scale-100 group-hover/hero:scale-105 transition-transform duration-[12s] ease-out"
-                />
-              </div>
-            ))}
-
-            {/* Single smooth bottom-left vignette + base blend */}
-            <div
-              className="absolute inset-0 pointer-events-none z-10"
-              style={{
-                background: 'linear-gradient(to top, var(--bg-main) 0%, rgba(11,11,13,0.45) 42%, transparent 78%), radial-gradient(ellipse 85% 80% at 0% 100%, rgba(11,11,13,0.92) 0%, rgba(11,11,13,0.45) 46%, transparent 75%)',
-              }}
-            />
-          </div>
-
-          {/* Desktop Direct Hero Chevrons */}
-          <button
-            type="button"
-            onClick={goToPrevHero}
-            className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-black/50 hover:bg-black/80 border border-white/15 text-white items-center justify-center opacity-0 group-hover/hero:opacity-100 backdrop-blur-md transition-all cursor-pointer"
-            aria-label="Previous Spotlight"
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-5">
+          <section
+            aria-label="Featured Spotlight"
+            className="relative h-[440px] sm:h-[490px] lg:h-[540px] w-full rounded-xl overflow-hidden border border-[var(--border-subtle)] bg-[#0B0B0D] group/hero shadow-sm"
+            onMouseEnter={() => setIsHeroHovered(true)}
+            onMouseLeave={() => setIsHeroHovered(false)}
           >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <button
-            type="button"
-            onClick={goToNextHero}
-            className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-black/50 hover:bg-black/80 border border-white/15 text-white items-center justify-center opacity-0 group-hover/hero:opacity-100 backdrop-blur-md transition-all cursor-pointer"
-            aria-label="Next Spotlight"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-
-          {/* Hero Content Body */}
-          <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex flex-col justify-end pb-10 sm:pb-12 lg:pb-14">
-            <div className="max-w-2xl flex flex-col gap-2.5 sm:gap-3">
-              {/* Hero Media Label */}
-              <div className="flex items-center gap-2.5 text-xs font-medium text-white/80">
-                <span className="text-[rgb(var(--primary-color))] font-semibold">
-                  {currentHero.media_type === 'tv' || (!currentHero.title && currentHero.name) ? 'Featured Series' : 'Featured Film'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIsHeroPaused((p) => !p)}
-                  className="p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                  title={isHeroPaused ? 'Resume spotlight rotation' : 'Pause spotlight rotation'}
-                  aria-label={isHeroPaused ? 'Resume spotlight rotation' : 'Pause spotlight rotation'}
-                >
-                  {isHeroPaused ? <Play className="w-3 h-3 fill-current" /> : <Pause className="w-3 h-3 fill-current" />}
-                </button>
-              </div>
-
-              {/* Hero Display Title */}
-              <h1
-                className="font-display font-extrabold text-white leading-[1.04] tracking-tight line-clamp-2 max-w-2xl drop-shadow-[0_8px_28px_rgba(0,0,0,0.85)]"
-                style={{ fontSize: 'clamp(2rem, 4.4vw, 3.75rem)', textWrap: 'balance' }}
-              >
-                {currentHero.title || currentHero.name}
-              </h1>
-
-              {/* Clean Unboxed Inline Metadata */}
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-medium text-white/85 tabular-nums">
-                {typeof currentHero.vote_average === 'number' && currentHero.vote_average > 0 && (
-                  <>
-                    <span className="inline-flex items-center gap-1 text-amber-400 font-semibold font-mono">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 shrink-0" />
-                      <span>{currentHero.vote_average.toFixed(1)}</span>
-                    </span>
-                    <span aria-hidden="true" className="text-white/35">·</span>
-                  </>
-                )}
-                {heroMetaParts.map((part, idx) => (
-                  <React.Fragment key={part}>
-                    {idx > 0 && <span aria-hidden="true" className="text-white/35">·</span>}
-                    <span className={/^\d{4}$/.test(part) ? 'font-mono' : ''}>{part}</span>
-                  </React.Fragment>
-                ))}
-              </div>
-
-              {/* Synopsis */}
-              <p className="text-zinc-200/90 text-xs sm:text-sm line-clamp-2 max-w-xl font-normal leading-relaxed drop-shadow">
-                {currentHero.overview}
-              </p>
-
-              {/* Action Row (Single crisp row at 390px mobile and desktop) */}
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2.5 pt-2 relative z-30">
-                <button
-                  type="button"
-                  onClick={() => handleQuickPlay(currentHero)}
-                  className="inline-flex items-center gap-1.5 sm:gap-2 bg-[#F5F5F7] hover:bg-white text-[#0B0B0D] px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
-                  <span>Watch Now</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleOpenTrailer(currentHero)}
-                  className="inline-flex items-center gap-1.5 bg-[#151518]/90 hover:bg-[#222227] border border-white/15 text-white px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Youtube className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[rgb(var(--primary-color))]" />
-                  <span>Trailer</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSelect(currentHero)}
-                  className="inline-flex items-center gap-1.5 bg-[#151518]/90 hover:bg-[#222227] border border-white/15 text-white px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  <span>Details</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={toggleWatchlistForHero}
-                  className={`p-2.5 sm:p-3 rounded-lg border transition-colors inline-flex items-center justify-center cursor-pointer shrink-0 ${
-                    inWatchlistState
-                      ? 'bg-[rgba(var(--primary-color),0.22)] border-[rgb(var(--primary-color))] text-white'
-                      : 'bg-[#151518]/90 hover:bg-[#222227] border-white/15 text-white/90 hover:text-white'
+            {/* Backdrop Images with Smooth Cross-Fade */}
+            <div className="absolute inset-0 z-0 overflow-hidden">
+              {featuredList.map((item, idx) => (
+                <div
+                  key={`${item.media_type || 'hero'}-${item.id}`}
+                  className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+                    idx === heroIndex ? 'opacity-100' : 'opacity-0 pointer-events-none'
                   }`}
-                  title={inWatchlistState ? 'In Watchlist' : 'Add to Watchlist'}
-                  aria-label={inWatchlistState ? 'In Watchlist' : 'Add to Watchlist'}
                 >
-                  {inWatchlistState ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                </button>
-              </div>
+                  <img
+                    src={`${TMDB_BACKDROP_W1280}${item.backdrop_path}`}
+                    srcSet={item.backdrop_path ? `${TMDB_BACKDROP_W780}${item.backdrop_path} 780w, ${TMDB_BACKDROP_W1280}${item.backdrop_path} 1280w` : undefined}
+                    sizes="(max-width: 1280px) 100vw, 1280px"
+                    alt={item.title || item.name}
+                    referrerPolicy="no-referrer"
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    {...(idx === 0 ? ({ fetchpriority: 'high' } as any) : {})}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = BACKDROP_FALLBACK_SVG;
+                    }}
+                    className="w-full h-full object-cover object-[center_22%]"
+                  />
+                </div>
+              ))}
+
+              {/* Self-contained bottom-left cinematic scrim (crisp in both Light and Dark page modes) */}
+              <div
+                className="absolute inset-0 pointer-events-none z-10"
+                style={{
+                  background: 'linear-gradient(to top, rgba(11,11,13,0.92) 0%, rgba(11,11,13,0.45) 42%, transparent 78%), radial-gradient(ellipse 85% 80% at 0% 100%, rgba(11,11,13,0.88) 0%, rgba(11,11,13,0.38) 48%, transparent 75%)',
+                }}
+              />
             </div>
 
-            {/* Carousel Thumbnail Strip (Bottom Right Desktop) */}
-            <div className="hidden xl:flex items-center gap-2 absolute bottom-8 right-8 z-20 bg-[#111114]/90 p-1.5 rounded-xl border border-white/15">
-              {featuredList.map((item, idx) => {
-                const isActive = idx === heroIndex;
-                return (
+            {/* Desktop Direct Hero Chevrons */}
+            <button
+              type="button"
+              onClick={goToPrevHero}
+              className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 text-white items-center justify-center opacity-0 group-hover/hero:opacity-100 backdrop-blur-md transition-all cursor-pointer"
+              aria-label="Previous Spotlight"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={goToNextHero}
+              className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 text-white items-center justify-center opacity-0 group-hover/hero:opacity-100 backdrop-blur-md transition-all cursor-pointer"
+              aria-label="Next Spotlight"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+
+            {/* Hero Content Body */}
+            <div className="relative z-20 px-6 sm:px-9 lg:px-10 h-full flex flex-col justify-end pb-7 sm:pb-9 lg:pb-10">
+              <div className="max-w-xl flex flex-col gap-2 sm:gap-2.5">
+                {/* Hero Media Label */}
+                <div className="flex items-center gap-2.5 text-xs font-medium text-white/85">
+                  <span className="text-amber-400 font-semibold">
+                    {currentHero.media_type === 'tv' || (!currentHero.title && currentHero.name) ? 'Featured Series' : 'Featured Film'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsHeroPaused((p) => !p)}
+                    className="p-1 rounded-md text-white/65 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    title={isHeroPaused ? 'Resume spotlight rotation' : 'Pause spotlight rotation'}
+                    aria-label={isHeroPaused ? 'Resume spotlight rotation' : 'Pause spotlight rotation'}
+                  >
+                    {isHeroPaused ? <Play className="w-3 h-3 fill-current" /> : <Pause className="w-3 h-3 fill-current" />}
+                  </button>
+                </div>
+
+                {/* Hero Display Title */}
+                <h1
+                  className="font-display font-extrabold text-white leading-[1.06] tracking-tight line-clamp-2 max-w-xl drop-shadow-[0_6px_22px_rgba(0,0,0,0.8)]"
+                  style={{ fontSize: 'clamp(1.75rem, 3.6vw, 3.1rem)', textWrap: 'balance' }}
+                >
+                  {currentHero.title || currentHero.name}
+                </h1>
+
+                {/* Clean Unboxed Inline Metadata */}
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-medium text-white/85 tabular-nums">
+                  {typeof currentHero.vote_average === 'number' && currentHero.vote_average > 0 && (
+                    <>
+                      <span className="inline-flex items-center gap-1 text-amber-400 font-semibold font-mono">
+                        <Star className="w-3.5 h-3.5 fill-amber-400 shrink-0" />
+                        <span>{currentHero.vote_average.toFixed(1)}</span>
+                      </span>
+                      <span aria-hidden="true" className="text-white/35">·</span>
+                    </>
+                  )}
+                  {heroMetaParts.map((part, idx) => (
+                    <React.Fragment key={part}>
+                      {idx > 0 && <span aria-hidden="true" className="text-white/35">·</span>}
+                      <span className={/^\d{4}$/.test(part) ? 'font-mono' : ''}>{part}</span>
+                    </React.Fragment>
+                  ))}
+                </div>
+
+                {/* Synopsis */}
+                <p className="text-zinc-200/90 text-xs sm:text-sm line-clamp-2 max-w-lg font-normal leading-relaxed drop-shadow">
+                  {currentHero.overview}
+                </p>
+
+                {/* Action Row */}
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2.5 pt-2 relative z-30">
+                  <button
+                    type="button"
+                    onClick={() => handleQuickPlay(currentHero)}
+                    className="inline-flex items-center gap-1.5 sm:gap-2 bg-[#F5F5F7] hover:bg-white text-[#0B0B0D] px-4 sm:px-5 py-2.5 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
+                    <span>Watch Now</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenTrailer(currentHero)}
+                    className="inline-flex items-center gap-1.5 bg-[#151518]/90 hover:bg-[#222227] border border-white/15 text-white px-3 sm:px-4 py-2.5 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Youtube className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
+                    <span>Trailer</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(currentHero)}
+                    className="inline-flex items-center gap-1.5 bg-[#151518]/90 hover:bg-[#222227] border border-white/15 text-white px-3 sm:px-4 py-2.5 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <span>Details</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={toggleWatchlistForHero}
+                    className={`p-2.5 rounded-lg border transition-colors inline-flex items-center justify-center cursor-pointer shrink-0 ${
+                      inWatchlistState
+                        ? 'bg-[rgba(var(--primary-color),0.25)] border-amber-400 text-white'
+                        : 'bg-[#151518]/90 hover:bg-[#222227] border-white/15 text-white/90 hover:text-white'
+                    }`}
+                    title={inWatchlistState ? 'In Watchlist' : 'Add to Watchlist'}
+                    aria-label={inWatchlistState ? 'In Watchlist' : 'Add to Watchlist'}
+                  >
+                    {inWatchlistState ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* Carousel Thumbnail Strip (Bottom Right Desktop) */}
+              <div className="hidden xl:flex items-center gap-2 absolute bottom-7 right-8 z-20 bg-[#111114]/90 p-1.5 rounded-xl border border-white/15">
+                {featuredList.map((item, idx) => {
+                  const isActive = idx === heroIndex;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        resetHeroTimer();
+                        setHeroIndex(idx);
+                      }}
+                      aria-label={`Spotlight ${idx + 1}: ${item.title || item.name}`}
+                      className={`relative w-16 h-10 rounded-lg overflow-hidden border transition-all cursor-pointer ${
+                        isActive
+                          ? 'border-white opacity-100'
+                          : 'border-transparent opacity-50 hover:opacity-90'
+                      }`}
+                      title={item.title || item.name}
+                    >
+                      <img
+                        src={`${TMDB_BACKDROP_W300}${item.backdrop_path}`}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                      {isActive && (
+                        <div className="absolute inset-x-0 bottom-0 h-0.5 bg-black/50 overflow-hidden">
+                          <div
+                            key={heroIndex}
+                            className="h-full w-full bg-[rgb(var(--primary-color))] origin-left"
+                            style={{
+                              animation: `heroProgress ${SLIDE_DURATION_MS}ms linear forwards`,
+                              animationPlayState: (isHeroHovered || isHeroPaused) ? 'paused' : 'running',
+                            }}
+                          />
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Mobile / Tablet Pager Dots */}
+              <div className="flex xl:hidden items-center justify-start gap-1.5 pt-4">
+                {featuredList.map((item, idx) => (
                   <button
                     key={item.id}
                     type="button"
@@ -924,56 +968,16 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
                       resetHeroTimer();
                       setHeroIndex(idx);
                     }}
-                    aria-label={`Spotlight ${idx + 1}: ${item.title || item.name}`}
-                    className={`relative w-16 h-10 rounded-lg overflow-hidden border transition-all cursor-pointer ${
-                      isActive
-                        ? 'border-white opacity-100'
-                        : 'border-transparent opacity-50 hover:opacity-90'
+                    aria-label={`Go to slide ${idx + 1}`}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      idx === heroIndex ? 'w-6 bg-[rgb(var(--primary-color))]' : 'w-2 bg-white/40'
                     }`}
-                    title={item.title || item.name}
-                  >
-                    <img
-                      src={`${TMDB_BACKDROP_W300}${item.backdrop_path}`}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                    {isActive && (
-                      <div className="absolute inset-x-0 bottom-0 h-0.5 bg-black/50 overflow-hidden">
-                        <div
-                          key={heroIndex}
-                          className="h-full w-full bg-[rgb(var(--primary-color))] origin-left"
-                          style={{
-                            animation: `heroProgress ${SLIDE_DURATION_MS}ms linear forwards`,
-                            animationPlayState: (isHeroHovered || isHeroPaused) ? 'paused' : 'running',
-                          }}
-                        />
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
+                  />
+                ))}
+              </div>
             </div>
-
-            {/* Mobile / Tablet Pager Dots */}
-            <div className="flex xl:hidden items-center justify-start gap-1.5 pt-4">
-              {featuredList.map((item, idx) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    resetHeroTimer();
-                    setHeroIndex(idx);
-                  }}
-                  aria-label={`Go to slide ${idx + 1}`}
-                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                    idx === heroIndex ? 'w-6 bg-[rgb(var(--primary-color))]' : 'w-2 bg-white/40'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-        </section>
+          </section>
+        </div>
       )}
 
       {/* Main Content Layout */}

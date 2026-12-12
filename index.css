@@ -3,6 +3,24 @@
 @tailwind utilities;
 
 :root {
+  --bg-main: #FFFFFF;
+  --bg-elevated: #FAFAFB;
+  --bg-card: #F5F5F7;
+  --bg-input: #EFEFF3;
+  --bg-hover: #E5E5EB;
+  --border-color: #DCDCE2;
+  --border-subtle: rgba(11, 11, 13, 0.09);
+  --text-main: #0B0B0D;
+  --text-muted: #5A5A64;
+  --primary-color: 217, 119, 6;
+  --glass-bg: rgba(255, 255, 255, 0.88);
+  --glass-sidebar-bg: rgba(255, 255, 255, 0.96);
+  --glass-border: rgba(11, 11, 13, 0.09);
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 18px 44px rgba(11, 11, 13, 0.08);
+}
+
+:root[data-theme="dark"] {
   --bg-main: #0B0B0D;
   --bg-elevated: #111114;
   --bg-card: #151518;
@@ -20,32 +38,15 @@
   --glass-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
 }
 
-:root[data-theme="light"] {
-  --bg-main: #f8fafc;
-  --bg-elevated: #ffffff;
-  --bg-card: #ffffff;
-  --bg-input: #eef2f6;
-  --bg-hover: #e2e8f0;
-  --border-color: #cbd5e1;
-  --border-subtle: rgba(15, 23, 42, 0.1);
-  --text-main: #0f172a;
-  --text-muted: #475569;
-  --glass-bg: rgba(255, 255, 255, 0.9);
-  --glass-sidebar-bg: rgba(248, 250, 252, 0.96);
-  --glass-border: rgba(15, 23, 42, 0.1);
-  --glass-highlight: rgba(255, 255, 255, 0.9);
-  --glass-shadow: 0 18px 44px rgba(15, 23, 42, 0.1);
-}
-
 html {
   text-size-adjust: 100%;
   overflow-x: clip;
   max-width: 100vw;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
-:root[data-theme="light"] {
-  color-scheme: light;
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 body {
@@ -139,18 +140,18 @@ body {
   height: 8px;
 }
 .fancy-scrollbar::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--border-subtle);
   border-radius: 10px;
   margin: 0 10px;
 }
 .fancy-scrollbar::-webkit-scrollbar-thumb {
-  background: linear-gradient(90deg, rgba(var(--primary-color), 0.3), rgba(var(--primary-color), 0.6));
+  background: linear-gradient(90deg, rgba(var(--primary-color), 0.35), rgba(var(--primary-color), 0.65));
   border-radius: 10px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 .fancy-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(var(--primary-color), 0.8);
+  background-color: rgba(var(--primary-color), 0.85);
 }
 
 /* Thin scrollbar for music views */
@@ -162,15 +163,15 @@ body {
   background: transparent;
 }
 .am-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.14);
+  background-color: var(--border-color);
   border-radius: 10px;
 }
 .am-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.28);
+  background-color: var(--text-muted);
 }
 .am-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  scrollbar-color: var(--border-color) transparent;
 }
 
 /* Actually hides scrollbars (class was referenced but never defined) */

@@ -42,7 +42,7 @@ const saveCachedShelves = (channelId: string, data: HomeShelf[]) => {
 
 const QUICK_TILES = [
   { to: '/music/library/liked', label: 'Liked Songs', sub: 'Your favorites', icon: Heart, bg: 'from-rose-500/85 to-pink-700/90' },
-  { to: '/music/radio', label: 'Radio', sub: 'Live stations', icon: Radio, bg: 'from-violet-500/85 to-purple-800/90' },
+  { to: '/music/radio', label: 'Radio', sub: 'Live stations', icon: Radio, bg: 'from-cyan-600/85 to-slate-800/95' },
   { to: '/music/replay', label: 'Replay', sub: 'Your year in music', icon: History, bg: 'from-emerald-500/85 to-teal-800/90' },
   { to: '/music/library/playlists', label: 'Playlists', sub: 'Your mixes', icon: ListMusic, bg: 'from-sky-500/85 to-blue-800/90' },
   { to: '/music/new', label: 'New Releases', sub: 'Fresh drops', icon: Disc3, bg: 'from-amber-500/85 to-orange-800/90' },

@@ -9,27 +9,22 @@ export const NotFound: React.FC = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="relative min-h-[92vh] flex flex-col items-center justify-center overflow-hidden bg-[#0B0B0D] px-4 select-none">
+    <div className="relative min-h-[92vh] flex flex-col items-center justify-center overflow-hidden bg-[var(--bg-main)] text-[var(--text-main)] px-4 select-none">
       {/* Subtle ambient depth */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-[12%] left-[8%] w-[460px] h-[460px] rounded-full bg-[rgb(var(--primary-color))]/[0.06] blur-[140px]" />
-        <div className="absolute bottom-[8%] right-[6%] w-[400px] h-[400px] rounded-full bg-cyan-500/[0.07] blur-[140px]" />
-        <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black to-transparent" />
+        <div className="absolute bottom-[8%] right-[6%] w-[400px] h-[400px] rounded-full bg-cyan-500/[0.06] blur-[140px]" />
       </div>
 
       {/* VHS static noise overlay */}
-      <div className="nf-static absolute inset-0 opacity-[0.05] pointer-events-none mix-blend-overlay" />
-      {/* Vignette */}
-      <div className="absolute inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.55) 100%)' }} />
+      <div className="nf-static absolute inset-0 opacity-[0.035] dark:opacity-[0.05] pointer-events-none mix-blend-overlay" />
 
       {/* Film-strip sprocket holes */}
       <div className="absolute top-5 inset-x-0 flex justify-center gap-2.5 opacity-30 pointer-events-none">
-        {[...Array(24)].map((_, i) => <div key={i} className="w-2.5 h-4 rounded-[3px] bg-white/20" />)}
+        {[...Array(24)].map((_, i) => <div key={i} className="w-2.5 h-4 rounded-[3px] bg-[var(--text-main)]/20" />)}
       </div>
       <div className="absolute bottom-24 inset-x-0 flex justify-center gap-2.5 opacity-30 pointer-events-none">
-        {[...Array(24)].map((_, i) => <div key={i} className="w-2.5 h-4 rounded-[3px] bg-white/20" />)}
+        {[...Array(24)].map((_, i) => <div key={i} className="w-2.5 h-4 rounded-[3px] bg-[var(--text-main)]/20" />)}
       </div>
 
       {/* Film countdown leader */}
@@ -37,10 +32,10 @@ export const NotFound: React.FC = () => {
         {[3, 2, 1].map((n, i) => (
           <div
             key={n}
-            className="nf-count w-9 h-9 rounded-full border border-white/20 bg-black/60 flex items-center justify-center"
+            className="nf-count w-9 h-9 rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] flex items-center justify-center"
             style={{ animationDelay: `${i * 1.2}s` }}
           >
-            <span className="text-xs font-black text-white/70 font-mono">{n}</span>
+            <span className="text-xs font-black text-[var(--text-main)]/75 font-mono">{n}</span>
           </div>
         ))}
         <div className="nf-crosshair w-3 h-3 rotate-45 border border-[rgb(var(--primary-color))]/60" />
@@ -122,20 +117,20 @@ export const NotFound: React.FC = () => {
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#F5F5F7] hover:bg-white text-[#0B0B0D] text-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[var(--text-main)] hover:opacity-90 text-[var(--bg-main)] text-sm font-semibold transition-opacity"
             >
               <Home className="w-4 h-4" /> Back to Home
             </Link>
             <Link
               to="/discover"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#151518] hover:bg-[#222227] border border-white/10 text-sm font-semibold text-white transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-sm font-semibold text-[var(--text-main)] transition-colors"
             >
               <Compass className="w-4 h-4 text-[rgb(var(--primary-color))]" /> Discover
             </Link>
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#151518] hover:bg-[#222227] border border-white/10 text-sm font-semibold text-white/75 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" /> Go Back
             </button>
@@ -145,7 +140,7 @@ export const NotFound: React.FC = () => {
 
       {/* ===== END CREDITS ===== */}
       <div className="absolute bottom-8 inset-x-0 overflow-hidden pointer-events-none opacity-60">
-        <div className="nf-credits whitespace-nowrap text-center text-[10px] font-mono uppercase tracking-[0.35em] text-white/35">
+        <div className="nf-credits whitespace-nowrap text-center text-[10px] font-mono uppercase tracking-[0.35em] text-[var(--text-muted)]">
           Xainy presents · Starring you · Directed by the community · Director of photography: your browser ·
           Special thanks to the archive · No reels were harmed · Xainy presents · Starring you ·
           Directed by the community · Director of photography: your browser · Special thanks to the archive · No reels were harmed ·

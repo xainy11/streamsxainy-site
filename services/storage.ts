@@ -441,7 +441,7 @@ export const setTheme = (color: string) => {
 
 /** Preset id or "#rrggbb" custom hex → "r, g, b" string for rgb(var(--primary-color)) */
 export const THEME_RGB: Record<string, string> = {
-  amber: '229, 160, 13',
+  amber: '217, 119, 6',
   crimson: '225, 29, 72',
   cobalt: '37, 99, 235',
   emerald: '16, 185, 129',
@@ -465,9 +465,9 @@ export const themeToRgb = (theme: string): string => {
 export const getMode = (): 'dark' | 'light' => {
   try {
     const raw = localStorage.getItem(MODE_KEY) || localStorage.getItem(LEGACY_MODE_KEY);
-    return raw === 'light' ? 'light' : 'dark';
+    return raw === 'dark' ? 'dark' : 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 };
 export const setMode = (mode: 'dark' | 'light') => {

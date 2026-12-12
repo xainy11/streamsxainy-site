@@ -1113,7 +1113,7 @@ const MatchGridCard = React.memo(({
             style={{ backgroundImage: `radial-gradient(circle at 12% 15%, ${homeBrand.primary}88 0%, transparent 48%), radial-gradient(circle at 88% 82%, ${awayBrand.primary}66 0%, transparent 52%), linear-gradient(140deg, var(--bg-card), var(--bg-hover) 55%, var(--bg-main))` }}
             aria-hidden="true"
           >
-            <div className="absolute inset-0 flex items-center justify-between px-4 overflow-hidden text-white font-black">
+            <div className="absolute inset-0 flex items-center justify-between px-4 overflow-hidden text-[var(--text-main)] font-black">
               {match.teams?.home?.name && (
                 <span className="text-7xl sm:text-8xl opacity-[0.09] -rotate-12 select-none">
                   {match.teams.home.name.split(/\s+/).map(part => part[0]).slice(0, 3).join('').toUpperCase()}
@@ -1146,7 +1146,7 @@ const MatchGridCard = React.memo(({
             </span>
           )}
           {isMorocco && (
-            <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-sm flex items-center gap-1">
+            <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 shadow-sm flex items-center gap-1">
               <span>🇲🇦</span> Maroc
             </span>
           )}
@@ -1250,7 +1250,7 @@ const MatchGridCard = React.memo(({
                   )}
                 </div>
               ) : (
-                <span className={`text-xs font-black italic px-2 py-0.5 rounded-lg bg-[var(--bg-main)]/90 border border-[var(--border-subtle)] shadow-sm ${isLive ? 'text-amber-300' : 'text-[var(--text-muted)]'}`}>
+                <span className={`text-xs font-black italic px-2 py-0.5 rounded-lg bg-[var(--bg-main)]/90 border border-[var(--border-subtle)] shadow-sm ${isLive ? 'text-amber-700 dark:text-amber-300' : 'text-[var(--text-muted)]'}`}>
                   {isLive ? 'Score pending' : 'VS'}
                 </span>
               )}
@@ -3173,17 +3173,17 @@ export const Sports: React.FC = () => {
               const sourceBadge = (() => {
                 if (!liveStandingsData) {
                   return isLoadingStandings
-                    ? { label: 'Loading live table · snapshot shown', badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30' }
-                    : { label: 'Bundled snapshot · may be out of date', badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30' };
+                    ? { label: 'Loading live table · snapshot shown', badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' }
+                    : { label: 'Bundled snapshot · may be out of date', badgeClass: 'bg-zinc-500/15 text-[var(--text-muted)] border-[var(--border-color)]' };
                 }
                 const src = liveStandingsData?.source;
                 if (src === 'football-data.org') {
-                  return { label: 'Football-Data.org · Live', badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' };
+                  return { label: 'Football-Data.org · Live', badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30' };
                 }
                 if (src === 'espn') {
-                  return { label: 'ESPN · Live', badgeClass: 'bg-blue-500/15 text-blue-400 border-blue-500/30' };
+                  return { label: 'ESPN · Live', badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30' };
                 }
-                return { label: 'Bundled season snapshot · May be out of date', badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30' };
+                return { label: 'Bundled season snapshot · May be out of date', badgeClass: 'bg-zinc-500/15 text-[var(--text-muted)] border-[var(--border-color)]' };
               })();
 
               return (

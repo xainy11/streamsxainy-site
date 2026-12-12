@@ -746,7 +746,7 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] font-mono font-semibold text-white cursor-pointer"
               title="Open Listen Together room"
             >
-              <Users className="w-3 h-3 text-purple-300" />
+              <Users className="w-3 h-3 text-[rgb(var(--primary-color))]" />
               <span>{partyCode}</span>
             </button>
           ) : (

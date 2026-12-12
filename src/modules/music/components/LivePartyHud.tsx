@@ -100,7 +100,7 @@ export const LivePartyHud: React.FC<LivePartyHudProps> = ({ onUnlockAudio }) => 
             </span>
           )}
           {roomSettings.controlMode === 'everyone' && (
-            <span className="hidden md:inline-block text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[rgba(var(--primary-color),0.22)] text-purple-200 border border-[rgba(var(--primary-color),0.35)]">
+            <span className="hidden md:inline-block text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[rgba(var(--primary-color),0.22)] text-[rgb(var(--primary-color))] border border-[rgba(var(--primary-color),0.35)]">
               Open DJ
             </span>
           )}
@@ -141,7 +141,7 @@ export const LivePartyHud: React.FC<LivePartyHudProps> = ({ onUnlockAudio }) => 
             disabled={hasVotedSkip}
             className={`flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold border transition-colors cursor-pointer ${
               hasVotedSkip
-                ? 'bg-[rgba(var(--primary-color),0.2)] border-[rgba(var(--primary-color),0.4)] text-purple-200'
+                ? 'bg-[rgba(var(--primary-color),0.2)] border-[rgba(var(--primary-color),0.4)] text-[rgb(var(--primary-color))]'
                 : 'bg-white/5 hover:bg-white/10 border-white/10 text-white/75 hover:text-white'
             }`}
             title="Vote to skip current track"

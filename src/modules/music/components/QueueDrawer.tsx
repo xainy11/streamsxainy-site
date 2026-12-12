@@ -107,7 +107,7 @@ export const QueueDrawer: React.FC = () => {
         {/* Subtitle: Playing from [context] · N songs · total time */}
         <p className="text-[12px] text-[#98989d] truncate mt-1 font-normal flex items-center gap-1.5">
           {partyCode && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[rgba(var(--primary-color),0.2)] text-purple-200 text-[10px] font-mono shrink-0">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[rgba(var(--primary-color),0.2)] text-[rgb(var(--primary-color))] text-[10px] font-mono shrink-0">
               <Users className="w-2.5 h-2.5" />
               Party {partyCode}
             </span>

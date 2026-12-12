@@ -219,7 +219,7 @@ export const NewRoute: React.FC = () => {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-              <Video className="w-5 h-5 text-purple-400" />
+              <Video className="w-5 h-5 text-[rgb(var(--primary-color))]" />
               <span>Trending Music Videos</span>
             </h3>
             <p className="text-xs text-[#a3a3a3] mt-0.5">

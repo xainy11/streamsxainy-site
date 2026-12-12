@@ -1374,9 +1374,9 @@ export const Details: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
-              className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
+              className={`px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors flex items-center gap-2 shrink-0 cursor-pointer ${
                 activeTab === 'overview'
-                  ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
+                  ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                   : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)]/40'
               }`}
             >
@@ -1388,9 +1388,9 @@ export const Details: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('episodes')}
-                className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
+                className={`px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors flex items-center gap-2 shrink-0 cursor-pointer ${
                   activeTab === 'episodes'
-                    ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
+                    ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                     : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)]/40'
                 }`}
               >
@@ -1398,7 +1398,7 @@ export const Details: React.FC = () => {
                 <span>Episodes</span>
                 {seasonData?.episodes && (
                   <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-mono tabular-nums ${
-                    activeTab === 'episodes' ? 'bg-white/20 text-white' : 'bg-[var(--bg-hover)] text-[var(--text-muted)]'
+                    activeTab === 'episodes' ? 'bg-[var(--bg-main)]/20 text-[var(--bg-main)]' : 'bg-[var(--bg-hover)] text-[var(--text-muted)]'
                   }`}>
                     {seasonData.episodes.length}
                   </span>
@@ -1409,9 +1409,9 @@ export const Details: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('streams')}
-              className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
+              className={`px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors flex items-center gap-2 shrink-0 cursor-pointer ${
                 activeTab === 'streams'
-                  ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
+                  ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                   : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)]/40'
               }`}
             >
@@ -1419,7 +1419,7 @@ export const Details: React.FC = () => {
               <span>Torrents & Streams</span>
               {streams.length > 0 && (
                 <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-mono tabular-nums ${
-                  activeTab === 'streams' ? 'bg-white/20 text-white' : 'bg-[var(--bg-hover)] text-[var(--text-muted)]'
+                  activeTab === 'streams' ? 'bg-[var(--bg-main)]/20 text-[var(--bg-main)]' : 'bg-[var(--bg-hover)] text-[var(--text-muted)]'
                 }`}>
                   {streams.length}
                 </span>
@@ -1430,9 +1430,9 @@ export const Details: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('videos')}
-                className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
+                className={`px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors flex items-center gap-2 shrink-0 cursor-pointer ${
                   activeTab === 'videos'
-                    ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
+                    ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                     : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)]/40'
                 }`}
               >
@@ -1445,16 +1445,16 @@ export const Details: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('photos')}
-                className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
+                className={`px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors flex items-center gap-2 shrink-0 cursor-pointer ${
                   activeTab === 'photos'
-                    ? 'bg-[rgb(var(--primary-color))] text-white shadow-lg shadow-[rgb(var(--primary-color))]/25'
+                    ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                     : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--text-muted)]/40'
                 }`}
               >
-                <Image className="w-4 h-4 text-purple-500 dark:text-purple-400" />
+                <Image className={`w-4 h-4 ${activeTab === 'photos' ? '' : 'text-[rgb(var(--primary-color))]'}`} />
                 <span>Wallpapers & Logos</span>
                 <span className={`text-[11px] px-1.5 py-0.5 rounded-md font-mono tabular-nums ${
-                  activeTab === 'photos' ? 'bg-white/20 text-white' : 'bg-[var(--bg-hover)] text-[var(--text-muted)]'
+                  activeTab === 'photos' ? 'bg-[var(--bg-main)]/20 text-[var(--bg-main)]' : 'bg-[var(--bg-hover)] text-[var(--text-muted)]'
                 }`}>
                   {allGalleryAssets.length}
                 </span>
@@ -2242,7 +2242,7 @@ export const Details: React.FC = () => {
                   onClick={() => setVideoFilter('all')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     videoFilter === 'all'
-                      ? 'bg-[rgb(var(--primary-color))] text-white shadow-sm'
+                      ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                       : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
@@ -2253,7 +2253,7 @@ export const Details: React.FC = () => {
                     onClick={() => setVideoFilter('trailers')}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       videoFilter === 'trailers'
-                        ? 'bg-[rgb(var(--primary-color))] text-white shadow-sm'
+                        ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                         : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
@@ -2265,7 +2265,7 @@ export const Details: React.FC = () => {
                     onClick={() => setVideoFilter('clips')}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       videoFilter === 'clips'
-                        ? 'bg-[rgb(var(--primary-color))] text-white shadow-sm'
+                        ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                         : 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
@@ -2320,10 +2320,10 @@ export const Details: React.FC = () => {
           {activeTab === 'photos' && (
             <div className="space-y-6 animate-fade-in">
               {/* Header and Filter Pills */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[var(--bg-card)] p-4 sm:p-5 rounded-2xl border border-[var(--border-color)]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[var(--bg-card)] p-4 sm:p-5 rounded-xl border border-[var(--border-color)]">
                 <div>
                   <h3 className="text-lg font-bold text-[var(--text-main)] flex items-center gap-2">
-                    <Image className="w-5 h-5 text-purple-400" />
+                    <Image className="w-5 h-5 text-[rgb(var(--primary-color))]" />
                     <span>Official Wallpapers, Logos & Artwork</span>
                   </h3>
                   <p className="text-xs text-[var(--text-muted)] mt-1">
@@ -2335,9 +2335,9 @@ export const Details: React.FC = () => {
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 shrink-0">
                   <button
                     onClick={() => setGalleryFilter('all')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       galleryFilter === 'all'
-                        ? 'bg-[rgb(var(--primary-color))] text-white shadow'
+                        ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                         : 'bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
@@ -2346,9 +2346,9 @@ export const Details: React.FC = () => {
                   {wallpapersList.length > 0 && (
                     <button
                       onClick={() => setGalleryFilter('wallpapers')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                         galleryFilter === 'wallpapers'
-                          ? 'bg-[rgb(var(--primary-color))] text-white shadow'
+                          ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                           : 'bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                       }`}
                     >
@@ -2359,9 +2359,9 @@ export const Details: React.FC = () => {
                   {logosList.length > 0 && (
                     <button
                       onClick={() => setGalleryFilter('logos')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                         galleryFilter === 'logos'
-                          ? 'bg-[rgb(var(--primary-color))] text-white shadow'
+                          ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                           : 'bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                       }`}
                     >
@@ -2372,9 +2372,9 @@ export const Details: React.FC = () => {
                   {postersList.length > 0 && (
                     <button
                       onClick={() => setGalleryFilter('posters')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                         galleryFilter === 'posters'
-                          ? 'bg-[rgb(var(--primary-color))] text-white shadow'
+                          ? 'bg-[var(--text-main)] text-[var(--bg-main)]'
                           : 'bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                       }`}
                     >
@@ -2416,7 +2416,7 @@ export const Details: React.FC = () => {
                           asset.width >= 3840 
                             ? 'bg-amber-400 text-black font-black' 
                             : isLogo 
-                              ? 'bg-purple-600/90 text-white' 
+                              ? 'bg-[rgb(var(--primary-color))] text-white' 
                               : 'bg-black/75 text-white/90 border border-white/10'
                         }`}>
                           {asset.badge}
@@ -2535,7 +2535,7 @@ export const Details: React.FC = () => {
                     : currentAsset.width >= 3840
                       ? 'bg-amber-400 text-black'
                       : isLogo
-                        ? 'bg-purple-500 text-white'
+                        ? 'bg-[rgb(var(--primary-color))] text-white'
                         : 'bg-white/20 text-white'
                 }`}>
                   {currentAsset.badge}

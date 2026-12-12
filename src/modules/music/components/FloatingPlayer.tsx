@@ -816,7 +816,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                 type="button"
                 onClick={() => openPartyModal()}
                 className={`relative p-1.5 rounded-full transition-colors cursor-pointer hover:bg-white/10 ${
-                  partyCode ? 'text-purple-300 bg-[rgba(var(--primary-color),0.18)]' : 'text-[#98989d] hover:text-white'
+                  partyCode ? 'text-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.18)]' : 'text-[#98989d] hover:text-white'
                 }`}
                 aria-label={partyCode ? `Listen Together (${partyCode})` : 'Listen Together'}
                 title={partyCode ? `Listen Together (${partyCode})` : 'Listen Together'}
