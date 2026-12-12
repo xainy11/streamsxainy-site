@@ -189,7 +189,7 @@ export const ReplayRoute: React.FC = () => {
         </div>
 
         <div className="p-6 rounded-3xl bg-[#141416] border border-white/5 shadow-xl flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0">
+          <div className="w-14 h-14 rounded-2xl bg-[rgba(var(--primary-color),0.15)] text-[rgb(var(--primary-color))] flex items-center justify-center shrink-0">
             <Music className="w-7 h-7" />
           </div>
           <div>

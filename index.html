@@ -6,9 +6,12 @@
       // Apply saved color mode immediately before first paint to prevent theme flash.
       try {
         var savedMode = localStorage.getItem('xainy_mode') || localStorage.getItem('streamhub_mode');
-        document.documentElement.setAttribute('data-theme', savedMode === 'light' ? 'light' : 'dark');
+        var resolvedMode = savedMode === 'dark' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', resolvedMode);
+        document.documentElement.classList.toggle('dark', resolvedMode === 'dark');
       } catch (e) {
-        document.documentElement.setAttribute('data-theme', 'dark');
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.documentElement.classList.remove('dark');
       }
       // Start every page load at the top — prevents the browser restoring the
       // previous scroll position before React mounts and ScrollToTop runs.
@@ -66,7 +69,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate icon" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-    <meta name="theme-color" content="#0B0B0D" />
+    <meta name="theme-color" content="#FFFFFF" />
     <meta name="google-site-verification" content="z0A-HvFgSkQfmY49ynZlHBrB66VB7yDRPajN_fnzX-I" />
 
     <!-- Performance & Fonts: Preconnect & DNS-Prefetch -->

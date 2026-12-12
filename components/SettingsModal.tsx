@@ -24,7 +24,7 @@ interface SettingsModalProps {
 }
 
 const THEME_OPTIONS = [
-  { id: 'amber', name: 'Cinema Amber', hex: '#E5A00D', rgb: '229, 160, 13' },
+  { id: 'amber', name: 'Cinema Amber', hex: '#D97706', rgb: '217, 119, 6' },
   { id: 'crimson', name: 'Deep Crimson', hex: '#E11D48', rgb: '225, 29, 72' },
   { id: 'cobalt', name: 'Cobalt Blue', hex: '#2563EB', rgb: '37, 99, 235' },
   { id: 'emerald', name: 'Studio Emerald', hex: '#10B981', rgb: '16, 185, 129' },
@@ -45,8 +45,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
   const [activeTab, setActiveTab] = useState<'appearance' | 'streaming' | 'data' | 'providers'>('appearance');
   
   const [activeTheme, setActiveTheme] = useState('amber');
-  const [customHex, setCustomHex] = useState('#E5A00D');
-  const [currentMode, setCurrentMode] = useState<'dark' | 'light'>('dark');
+  const [customHex, setCustomHex] = useState('#D97706');
+  const [currentMode, setCurrentMode] = useState<'dark' | 'light'>(() => getMode());
   const [defaultServer, setDefServerState] = useState('ishowstream');
   const [autoplayNext, setAutoplayState] = useState(true);
   
@@ -99,6 +99,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
 
     // Apply instantly — App listens for this event and re-reads stored prefs
     document.documentElement.setAttribute('data-theme', currentMode);
+    document.documentElement.classList.toggle('dark', currentMode === 'dark');
     window.dispatchEvent(new Event('streamhub:settings-changed'));
 
     setSaved(true);
@@ -264,6 +265,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
+                    onClick={() => setCurrentMode('light')}
+                    className={`p-4 rounded-lg border flex items-center gap-3 transition-all text-left ${
+                      currentMode === 'light'
+                        ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.1)] ring-1 ring-[rgb(var(--primary-color))]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-input)] hover:bg-[var(--bg-hover)]'
+                    }`}
+                  >
+                    <div className="p-2.5 rounded-md bg-white text-zinc-900 border border-zinc-200">
+                      <Sun className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-[var(--text-main)]">Crisp White</p>
+                      <p className="text-xs text-[var(--text-muted)]">Clean white default</p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setCurrentMode('dark')}
                     className={`p-4 rounded-lg border flex items-center gap-3 transition-all text-left ${
                       currentMode === 'dark'
@@ -276,25 +295,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                     </div>
                     <div>
                       <p className="text-sm font-bold text-[var(--text-main)]">Cinema Dark</p>
-                      <p className="text-xs text-[var(--text-muted)]">Warm off-black surfaces</p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setCurrentMode('light')}
-                    className={`p-4 rounded-lg border flex items-center gap-3 transition-all text-left ${
-                      currentMode === 'light'
-                        ? 'border-[rgb(var(--primary-color))] bg-[rgba(var(--primary-color),0.1)] ring-1 ring-[rgb(var(--primary-color))]'
-                        : 'border-[var(--border-subtle)] bg-[var(--bg-input)] hover:bg-[var(--bg-hover)]'
-                    }`}
-                  >
-                    <div className="p-2.5 rounded-md bg-white text-zinc-900 border border-slate-200">
-                      <Sun className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-[var(--text-main)]">Crisp Light</p>
-                      <p className="text-xs text-[var(--text-muted)]">High-contrast daytime palette</p>
+                      <p className="text-xs text-[var(--text-muted)]">Off-black theater surfaces</p>
                     </div>
                   </button>
                 </div>

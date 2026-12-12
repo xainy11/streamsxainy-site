@@ -114,9 +114,10 @@ const App: React.FC = () => {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', mode);
+    document.documentElement.classList.toggle('dark', mode === 'dark');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', mode === 'light' ? '#f8fafc' : '#0B0B0D');
+      metaTheme.setAttribute('content', mode === 'light' ? '#FFFFFF' : '#0B0B0D');
     }
   }, [mode]);
 
@@ -144,6 +145,7 @@ const App: React.FC = () => {
   const toggleMode = () => {
     const newMode = mode === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', newMode);
+    document.documentElement.classList.toggle('dark', newMode === 'dark');
     setMode(newMode);
     setStorageMode(newMode);
   };
@@ -222,7 +224,7 @@ const App: React.FC = () => {
       </main>
 
       {!hideSiteChrome && <Footer />}
-      {!hideSiteChrome && hasCurrentTrack && (
+      {!hideSiteChrome && hasCurrentTrack && (musicActiveNow || partyActive) && (
         <Suspense fallback={null}>
           <SiteMusicPlayerBar />
         </Suspense>

@@ -378,14 +378,14 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
         {/* Header */}
         <div className="relative px-5 py-4 border-b border-white/10 flex items-center justify-between bg-white/[0.02] shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-2xl bg-[rgba(var(--primary-color),0.18)] border border-[rgba(var(--primary-color),0.35)] text-purple-300 flex items-center justify-center shadow-inner">
+            <div className="w-9 h-9 rounded-2xl bg-[rgba(var(--primary-color),0.18)] border border-[rgba(var(--primary-color),0.35)] text-[rgb(var(--primary-color))] flex items-center justify-center shadow-inner">
               <Users className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold text-white tracking-tight">Listen Together</h3>
                 {activeCode && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[rgba(var(--primary-color),0.22)] text-purple-200 border border-[rgba(var(--primary-color),0.35)]">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[rgba(var(--primary-color),0.22)] text-[rgb(var(--primary-color))] border border-[rgba(var(--primary-color),0.35)]">
                     {activeCode}
                   </span>
                 )}
@@ -632,7 +632,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
                           canControlPlayback
                             ? 'bg-white/10 hover:bg-white/15 border-white/15 text-white'
                             : hasVotedSkip
-                              ? 'bg-[rgba(var(--primary-color),0.22)] border-[rgba(var(--primary-color),0.4)] text-purple-200'
+                              ? 'bg-[rgba(var(--primary-color),0.22)] border-[rgba(var(--primary-color),0.4)] text-[rgb(var(--primary-color))]'
                               : 'bg-white/[0.06] hover:bg-white/12 border-white/10 text-white/80'
                         }`}
                         title={
@@ -817,7 +817,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
                       >
                         <div>
                           <p className="text-xs font-semibold text-white flex items-center gap-1.5">
-                            <Radio className="w-3.5 h-3.5 text-purple-300" />
+                            <Radio className="w-3.5 h-3.5 text-[rgb(var(--primary-color))]" />
                             Open DJ Mode
                           </p>
                           <p className="text-[10px] text-white/45">
@@ -854,7 +854,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
                       >
                         <div>
                           <p className="text-xs font-semibold text-white flex items-center gap-1.5">
-                            <ListMusic className="w-3.5 h-3.5 text-purple-300" />
+                            <ListMusic className="w-3.5 h-3.5 text-[rgb(var(--primary-color))]" />
                             Collaborative Queue
                           </p>
                           <p className="text-[10px] text-white/45">
@@ -1084,7 +1084,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
                           <div className="min-w-0 flex-1">
                             <span
                               className={`font-bold ${
-                                m.isHost ? 'text-amber-300' : 'text-purple-300'
+                                m.isHost ? 'text-amber-300' : 'text-[rgb(var(--primary-color))]'
                               }`}
                             >
                               {m.name}
@@ -1145,7 +1145,7 @@ export const ListenTogetherModal: React.FC<ListenTogetherModalProps> = ({
               {lastSession && isPartyBackendConfigured && (
                 <div className="p-3.5 rounded-2xl bg-[rgba(var(--primary-color),0.12)] border border-[rgba(var(--primary-color),0.32)] flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-[10px] font-mono uppercase tracking-wider text-purple-300 font-semibold">
+                    <p className="text-[10px] font-mono uppercase tracking-wider text-[rgb(var(--primary-color))] font-semibold">
                       Recent Session
                     </p>
                     <p className="text-xs font-bold text-white truncate">

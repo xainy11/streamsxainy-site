@@ -682,9 +682,9 @@ export const LiveTV: React.FC = () => {
                   key={g}
                   type="button"
                   onClick={() => setActiveGroup(g)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all border ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors border ${
                     activeGroup === g
-                      ? 'bg-[rgb(var(--primary-color))] text-white border-[rgb(var(--primary-color))] shadow-sm'
+                      ? 'bg-[var(--text-main)] text-[var(--bg-main)] border-[var(--text-main)]'
                       : 'bg-[var(--bg-input)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-[var(--text-main)]'
                   }`}
                 >
@@ -769,9 +769,9 @@ export const LiveTV: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSortBy('name')}
-                className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all border ${
+                className={`px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors border ${
                   sortBy === 'name'
-                    ? 'bg-[rgb(var(--primary-color))] text-white border-[rgb(var(--primary-color))]'
+                    ? 'bg-[var(--text-main)] text-[var(--bg-main)] border-[var(--text-main)]'
                     : 'bg-[var(--bg-input)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-[var(--text-main)]'
                 }`}
               >
@@ -780,9 +780,9 @@ export const LiveTV: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSortBy('recently-watched')}
-                className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all border ${
+                className={`px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-colors border ${
                   sortBy === 'recently-watched'
-                    ? 'bg-[rgb(var(--primary-color))] text-white border-[rgb(var(--primary-color))]'
+                    ? 'bg-[var(--text-main)] text-[var(--bg-main)] border-[var(--text-main)]'
                     : 'bg-[var(--bg-input)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-[var(--text-main)]'
                 }`}
               >

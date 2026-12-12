@@ -170,6 +170,10 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
       >
         {STREAMING_PROVIDERS.map((prov) => {
           const isSelected = selectedProvider.id === prov.id;
+          const accentBorder =
+            prov.brandColor.toUpperCase() === '#FFFFFF'
+              ? 'rgb(var(--primary-color))'
+              : prov.brandColor;
           return (
             <button
               key={prov.id}
@@ -183,11 +187,11 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
               <div
                 className={`w-14 h-14 rounded-lg flex items-center justify-center p-2.5 transition-all duration-200 ${
                   isSelected
-                    ? 'bg-[#151518] scale-105'
-                    : 'border border-[var(--border-subtle)] hover:border-white/25 bg-[#111114] opacity-80 hover:opacity-100'
+                    ? 'bg-[#151518] scale-105 shadow-sm'
+                    : 'border border-[var(--border-subtle)] hover:border-[var(--text-muted)]/50 bg-[#141418] opacity-85 hover:opacity-100'
                 }`}
                 style={isSelected ? {
-                  border: `1.5px solid ${prov.brandColor}`,
+                  border: `1.5px solid ${accentBorder}`,
                 } : undefined}
               >
                 <img
@@ -216,14 +220,22 @@ export const StreamingProvidersShowcase: React.FC<StreamingProvidersShowcaseProp
       <div
         className="relative overflow-hidden rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] p-4 sm:p-5 space-y-4"
         style={{
-          borderColor: `${selectedProvider.brandColor}40`,
+          borderColor:
+            selectedProvider.brandColor.toUpperCase() === '#FFFFFF'
+              ? 'var(--border-color)'
+              : `${selectedProvider.brandColor}45`,
         }}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
             <div
               className="w-11 h-11 rounded-lg p-1.5 shrink-0 bg-[#0B0B0D] border flex items-center justify-center"
-              style={{ borderColor: `${selectedProvider.brandColor}55` }}
+              style={{
+                borderColor:
+                  selectedProvider.brandColor.toUpperCase() === '#FFFFFF'
+                    ? 'rgba(255,255,255,0.2)'
+                    : `${selectedProvider.brandColor}55`,
+              }}
             >
               <img
                 src={`https://image.tmdb.org/t/p/original${selectedProvider.logoPath}`}

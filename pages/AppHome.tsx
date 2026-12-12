@@ -32,17 +32,17 @@ const Row = ({ title, items, onSelect, icon }: {
   return (
     <section className="mb-8">
       <div className="flex items-center justify-between px-4 sm:px-6 mb-3">
-        <h2 className="text-[15px] font-bold text-white flex items-center gap-2 tracking-tight">
+        <h2 className="text-[15px] font-bold text-[var(--text-main)] flex items-center gap-2 tracking-tight">
           <span className="w-1 h-4 rounded-full bg-[rgb(var(--primary-color))]" />
           {icon}
           {title}
         </h2>
         <div className="hidden sm:flex gap-1">
           <button onClick={() => ref.current?.scrollBy({ left: -400, behavior: 'smooth' })}
-            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition-colors cursor-pointer">
+            className="p-1.5 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer">
             <ChevronLeft className="w-4 h-4" /></button>
           <button onClick={() => ref.current?.scrollBy({ left: 400, behavior: 'smooth' })}
-            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition-colors cursor-pointer">
+            className="p-1.5 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer">
             <ChevronRight className="w-4 h-4" /></button>
         </div>
       </div>
@@ -179,46 +179,48 @@ export const AppHome: React.FC = () => {
         <>
           {/* Hero spotlight */}
           {hero && (
-            <div className="relative h-[46vh] min-h-[300px] max-h-[480px] overflow-hidden">
-              <img key={hero.id} src={`${TMDB_BACKDROP_W1280}${hero.backdrop_path}`}
-                alt={hero.title || hero.name}
-                className="absolute inset-0 w-full h-full object-cover animate-fade-in" />
-              <div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background: 'linear-gradient(to top, var(--bg-main) 0%, rgba(11,11,13,0.45) 45%, transparent 80%), radial-gradient(ellipse 80% 75% at 0% 100%, rgba(11,11,13,0.85) 0%, transparent 70%)',
-                }}
-              />
-              <div className="absolute bottom-0 left-0 right-0 p-5 sm:p-8">
-                <div className="flex items-center gap-2 text-xs font-medium text-white/75 mb-2 font-mono tabular-nums">
-                  <span className="text-[rgb(var(--primary-color))] font-semibold">Featured #{heroIndex + 1}</span>
-                  <span>·</span>
-                  <span>{hero.media_type === 'tv' ? 'Series' : 'Movie'}</span>
-                  <span>·</span>
-                  <span className="flex items-center gap-1"><Star className="w-3 h-3 fill-amber-400 text-amber-400" />{hero.vote_average?.toFixed(1)}</span>
-                  <span>·</span>
-                  <span>{(hero.release_date || hero.first_air_date || '').split('-')[0]}</span>
+            <div className="px-4 sm:px-6 pt-3">
+              <div className="relative h-[46vh] min-h-[300px] max-h-[460px] rounded-xl overflow-hidden bg-[#0B0B0D] border border-[var(--border-subtle)]">
+                <img key={hero.id} src={`${TMDB_BACKDROP_W1280}${hero.backdrop_path}`}
+                  alt={hero.title || hero.name}
+                  className="absolute inset-0 w-full h-full object-cover object-[center_22%] animate-fade-in" />
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background: 'linear-gradient(to top, rgba(11,11,13,0.92) 0%, rgba(11,11,13,0.4) 55%, transparent 100%), radial-gradient(ellipse 80% 75% at 0% 100%, rgba(11,11,13,0.8) 0%, transparent 70%)',
+                  }}
+                />
+                <div className="absolute bottom-0 left-0 right-0 p-5 sm:p-7">
+                  <div className="flex items-center gap-2 text-xs font-medium text-white/75 mb-2 font-mono tabular-nums">
+                    <span className="text-[rgb(var(--primary-color))] font-semibold">Featured #{heroIndex + 1}</span>
+                    <span>·</span>
+                    <span>{hero.media_type === 'tv' ? 'Series' : 'Movie'}</span>
+                    <span>·</span>
+                    <span className="flex items-center gap-1"><Star className="w-3 h-3 fill-amber-400 text-amber-400" />{hero.vote_average?.toFixed(1)}</span>
+                    <span>·</span>
+                    <span>{(hero.release_date || hero.first_air_date || '').split('-')[0]}</span>
+                  </div>
+                  <h1 className="text-2xl sm:text-4xl font-bold tracking-tight drop-shadow-lg max-w-xl leading-tight text-white">
+                    {hero.title || hero.name}
+                  </h1>
+                  <div className="flex items-center gap-3 mt-4">
+                    <button onClick={() => navigate(hero.media_type === 'tv' ? `/app/watch/tv/${hero.id}/1/1` : `/app/watch/movie/${hero.id}`)}
+                      className="px-5 py-2.5 rounded-lg bg-[#F5F5F7] text-[#0B0B0D] text-sm font-semibold flex items-center gap-2 hover:bg-white transition-colors cursor-pointer">
+                      <PlayCircle className="w-4 h-4" /> Watch Now
+                    </button>
+                    <button onClick={() => goDetails(hero)}
+                      className="px-5 py-2.5 rounded-lg bg-[#151518]/90 border border-white/15 text-white text-sm font-semibold flex items-center gap-2 hover:bg-[#222227] transition-colors cursor-pointer">
+                      <Play className="w-4 h-4 fill-current" /> Details
+                    </button>
+                  </div>
                 </div>
-                <h1 className="text-2xl sm:text-4xl font-bold tracking-tight drop-shadow-lg max-w-xl leading-tight text-white">
-                  {hero.title || hero.name}
-                </h1>
-                <div className="flex items-center gap-3 mt-4">
-                  <button onClick={() => navigate(hero.media_type === 'tv' ? `/app/watch/tv/${hero.id}/1/1` : `/app/watch/movie/${hero.id}`)}
-                    className="px-5 py-2.5 rounded-lg bg-[#F5F5F7] text-[#0B0B0D] text-sm font-semibold flex items-center gap-2 hover:bg-white transition-colors cursor-pointer">
-                    <PlayCircle className="w-4 h-4" /> Watch Now
-                  </button>
-                  <button onClick={() => goDetails(hero)}
-                    className="px-5 py-2.5 rounded-lg bg-[#151518]/90 border border-white/15 text-white text-sm font-semibold flex items-center gap-2 hover:bg-[#222227] transition-colors cursor-pointer">
-                    <Play className="w-4 h-4 fill-current" /> Details
-                  </button>
+                {/* dots */}
+                <div className="absolute top-4 right-4 flex gap-1.5">
+                  {heroItems.map((_, i) => (
+                    <button key={i} onClick={() => setHeroIndex(i)}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${i === heroIndex ? 'w-6 bg-white' : 'w-1.5 bg-white/40'}`} />
+                  ))}
                 </div>
-              </div>
-              {/* dots */}
-              <div className="absolute top-4 right-4 flex gap-1.5">
-                {heroItems.map((_, i) => (
-                  <button key={i} onClick={() => setHeroIndex(i)}
-                    className={`h-1.5 rounded-full transition-all cursor-pointer ${i === heroIndex ? 'w-6 bg-white' : 'w-1.5 bg-white/40'}`} />
-                ))}
               </div>
             </div>
           )}
@@ -244,26 +246,26 @@ export const AppHome: React.FC = () => {
 
       {tab === 'search' && (
         <div className="px-4 pt-4">
-          <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-2xl px-4 h-12 focus-within:border-[rgb(var(--primary-color))]/60 transition-colors">
-            <Search className="w-4 h-4 text-white/40 shrink-0" />
+          <div className="flex items-center gap-2 bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-xl px-4 h-12 focus-within:border-[rgb(var(--primary-color))]/60 transition-colors">
+            <Search className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
             <input
               autoFocus
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search movies & series..."
-              className="flex-1 bg-transparent outline-none text-sm placeholder-white/30"
+              className="flex-1 bg-transparent outline-none text-sm text-[var(--text-main)] placeholder-[var(--text-muted)]"
             />
-            {searchQ.isFetching && <Loader2 className="w-4 h-4 animate-spin text-white/40" />}
+            {searchQ.isFetching && <Loader2 className="w-4 h-4 animate-spin text-[var(--text-muted)]" />}
           </div>
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 mt-5">
             {(searchQ.data || []).map(item => (
               <MediaCard key={`${item.media_type}-${item.id}`} item={item} onClick={goDetails} />
             ))}
             {debounced.length >= 2 && !searchQ.isFetching && (searchQ.data || []).length === 0 && (
-              <p className="col-span-full text-center text-sm text-white/40 py-10">No results for "{debounced}"</p>
+              <p className="col-span-full text-center text-sm text-[var(--text-muted)] py-10">No results for "{debounced}"</p>
             )}
             {debounced.length < 2 && (
-              <p className="col-span-full text-center text-sm text-white/30 py-10">Type to search movies and series</p>
+              <p className="col-span-full text-center text-sm text-[var(--text-muted)] py-10">Type to search movies and series</p>
             )}
           </div>
         </div>
@@ -288,7 +290,7 @@ export const AppHome: React.FC = () => {
               <span className="w-1 h-4 rounded-full bg-[rgb(var(--primary-color))]" /> My Watchlist
             </h2>
             {watchlist.length === 0 ? (
-              <p className="text-sm text-white/40 py-8 text-center">Nothing saved yet — tap the bookmark on any poster.</p>
+              <p className="text-sm text-[var(--text-muted)] py-8 text-center">Nothing saved yet — tap the bookmark on any poster.</p>
             ) : (
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
                 {watchlist.map(item => (
@@ -301,7 +303,7 @@ export const AppHome: React.FC = () => {
       )}
 
       {/* Bottom tab bar — app style */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-main)]/90 backdrop-blur-xl border-t border-white/5">
+      <nav className="fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-main)]/92 backdrop-blur-xl border-t border-[var(--border-subtle)]">
         <div className="max-w-lg mx-auto flex items-center justify-around h-16">
           {([
             { id: 'home', label: 'Home', icon: HomeIcon },
@@ -310,7 +312,7 @@ export const AppHome: React.FC = () => {
           ] as const).map(t => (
             <button key={t.id} onClick={() => setTab(t.id)}
               className={`flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl transition-colors cursor-pointer ${
-                tab === t.id ? 'text-[rgb(var(--primary-color))]' : 'text-white/40 hover:text-white/70'
+                tab === t.id ? 'text-[rgb(var(--primary-color))]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}>
               <t.icon className="w-5 h-5" />
               <span className="text-[10px] font-bold">{t.label}</span>
