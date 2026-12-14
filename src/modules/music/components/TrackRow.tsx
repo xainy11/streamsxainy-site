@@ -17,7 +17,7 @@ interface TrackRowProps {
   onRemoveFromPlaylist?: (track: MusicTrack) => void;
 }
 
-export const TrackRow: React.FC<TrackRowProps> = ({
+export const TrackRow: React.FC<TrackRowProps> = React.memo(({
   track,
   index,
   showArtwork = true,
@@ -87,9 +87,9 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             <Loader2 className="w-3.5 h-3.5 text-white animate-spin" />
           ) : isPlaying ? (
             <div className="flex items-end justify-center gap-0.5 h-3.5 w-3.5">
-              <span className="w-0.5 bg-white h-2.5 animate-pulse rounded-full" />
-              <span className="w-0.5 bg-white h-3.5 animate-pulse rounded-full" style={{ animationDelay: '150ms' }} />
-              <span className="w-0.5 bg-white h-2 animate-pulse rounded-full" style={{ animationDelay: '300ms' }} />
+              <span className="w-0.5 bg-[#FA2D48] h-2.5 rounded-full" />
+              <span className="w-0.5 bg-[#FA2D48] h-3.5 rounded-full" />
+              <span className="w-0.5 bg-[#FA2D48] h-2 rounded-full" />
             </div>
           ) : (
             <>
@@ -394,4 +394,4 @@ export const TrackRow: React.FC<TrackRowProps> = ({
       </div>
     </div>
   );
-};
+});

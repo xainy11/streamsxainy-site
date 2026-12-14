@@ -40,12 +40,21 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
   const sidebarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    let rafId = 0;
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 12);
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const next = window.scrollY > 12;
+        setIsScrolled((prev) => (prev === next ? prev : next));
+      });
     };
-    handleScroll();
+    setIsScrolled(window.scrollY > 12);
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   useEffect(() => {

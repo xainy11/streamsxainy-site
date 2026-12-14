@@ -731,7 +731,17 @@ export class MusicAudioEngine {
       el.src = streamUrl;
       const playPromise = el.play();
       if (playPromise !== undefined) {
-        await playPromise;
+        let playTimer: ReturnType<typeof setTimeout> | null = null;
+        try {
+          await Promise.race([
+            playPromise,
+            new Promise<never>((_, reject) => {
+              playTimer = setTimeout(() => reject(new Error('Audio stream load timeout')), 8500);
+            }),
+          ]);
+        } finally {
+          if (playTimer) clearTimeout(playTimer);
+        }
       }
     } catch (err: any) {
       if (token !== this.loadToken) return;
@@ -741,6 +751,7 @@ export class MusicAudioEngine {
         this.callbacks?.onAutoplayBlocked?.();
         return;
       }
+      try { el.pause(); el.removeAttribute('src'); el.load(); } catch {}
       console.error('Audio play error:', err);
       throw err;
     }

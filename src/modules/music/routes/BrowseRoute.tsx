@@ -41,12 +41,83 @@ const saveCachedShelves = (channelId: string, data: HomeShelf[]) => {
 };
 
 const QUICK_TILES = [
-  { to: '/music/library/liked', label: 'Liked Songs', sub: 'Your favorites', icon: Heart, bg: 'from-rose-500/85 to-pink-700/90' },
-  { to: '/music/radio', label: 'Radio', sub: 'Live stations', icon: Radio, bg: 'from-cyan-600/85 to-slate-800/95' },
-  { to: '/music/replay', label: 'Replay', sub: 'Your year in music', icon: History, bg: 'from-emerald-500/85 to-teal-800/90' },
-  { to: '/music/library/playlists', label: 'Playlists', sub: 'Your mixes', icon: ListMusic, bg: 'from-sky-500/85 to-blue-800/90' },
-  { to: '/music/new', label: 'New Releases', sub: 'Fresh drops', icon: Disc3, bg: 'from-amber-500/85 to-orange-800/90' },
+  { to: '/music/library/liked', label: 'Liked Songs', sub: 'Favorites', icon: Heart, accent: 'text-[#FA2D48]' },
+  { to: '/music/radio', label: 'Radio', sub: 'Live stations', icon: Radio, accent: 'text-sky-400' },
+  { to: '/music/replay', label: 'Replay', sub: 'Year in music', icon: History, accent: 'text-emerald-400' },
+  { to: '/music/library/playlists', label: 'Playlists', sub: 'Your mixes', icon: ListMusic, accent: 'text-amber-400' },
+  { to: '/music/new', label: 'New Releases', sub: 'Fresh drops', icon: Disc3, accent: 'text-white' },
+  { to: '/music/spotify', label: 'Spotify', sub: 'Imported', icon: SlidersHorizontal, accent: 'text-emerald-400' },
 ] as const;
+
+/** Isolated Now Playing / Jump Back In hero so time ticks only re-render this single card */
+const ResumeNowPlayingCard: React.FC = React.memo(() => {
+  const currentTrack = useMusicPlayerStore(state => state.currentTrack);
+  const recentlyPlayed = useMusicPlayerStore(state => state.recentlyPlayed);
+  const playbackStatus = useMusicPlayerStore(state => state.playbackStatus);
+  const currentTime = useMusicPlayerStore(state => state.currentTime);
+  const duration = useMusicPlayerStore(state => state.duration);
+  const togglePlayPause = useMusicPlayerStore(state => state.togglePlayPause);
+  const playTrack = useMusicPlayerStore(state => state.playTrack);
+
+  const hero = currentTrack || recentlyPlayed[0];
+  if (!hero) return null;
+  const isCurrent = Boolean(currentTrack);
+  const progress = isCurrent && duration > 0 ? Math.min(1, currentTime / duration) : 0;
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (isCurrent) togglePlayPause();
+        else playTrack(hero, recentlyPlayed.length ? recentlyPlayed : [hero]);
+      }}
+      className="relative w-full overflow-hidden rounded-2xl bg-[#1e1e22] hover:bg-[#232328] border border-white/[0.09] text-left group cursor-pointer transition-colors"
+    >
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: 'radial-gradient(ellipse 65% 120% at 8% 50%, rgba(250, 45, 72, 0.12), transparent 65%)',
+        }}
+      />
+      <div className="relative flex items-center gap-4 p-4 sm:p-5">
+        <img
+          src={hero.artwork || ARTWORK_PLACEHOLDER}
+          alt={hero.title}
+          referrerPolicy="no-referrer"
+          onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
+          className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-xl object-cover border border-white/10 shadow-md shrink-0"
+        />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isCurrent && playbackStatus === 'playing' ? 'bg-[#FA2D48]' : 'bg-white/40'}`} />
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FA2D48]">
+              {isCurrent
+                ? playbackStatus === 'playing' ? 'Now Playing' : playbackStatus === 'loading' ? 'Loading' : 'Paused'
+                : 'Jump Back In'}
+            </p>
+          </div>
+          <h2 className="text-base sm:text-lg font-bold text-[#f5f5f7] truncate mt-0.5">{hero.title}</h2>
+          <p className="text-xs sm:text-sm text-[#a1a1a6] truncate">{hero.artist}</p>
+          {isCurrent && duration > 0 && (
+            <div className="mt-2.5 h-1 rounded-full bg-white/12 overflow-hidden">
+              <div
+                className="h-full bg-[#FA2D48] rounded-full"
+                style={{ width: `${progress * 100}%` }}
+              />
+            </div>
+          )}
+        </div>
+        <span className="w-11 h-11 rounded-full bg-[#FA2D48] hover:bg-[#ff3b56] text-white flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 active:scale-95 transition-transform">
+          {isCurrent && playbackStatus === 'playing' ? (
+            <Pause className="w-4.5 h-4.5 fill-current" />
+          ) : (
+            <Play className="w-4.5 h-4.5 fill-current ml-0.5" />
+          )}
+        </span>
+      </div>
+    </button>
+  );
+});
 
 interface BrowseRouteProps {
   onOpenAccountModal?: () => void;
@@ -56,11 +127,6 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
   const navigate = useNavigate();
   const playTrack = useMusicPlayerStore(state => state.playTrack);
   const recentlyPlayed = useMusicPlayerStore(state => state.recentlyPlayed);
-  const currentTrack = useMusicPlayerStore(state => state.currentTrack);
-  const playbackStatus = useMusicPlayerStore(state => state.playbackStatus);
-  const currentTime = useMusicPlayerStore(state => state.currentTime);
-  const duration = useMusicPlayerStore(state => state.duration);
-  const togglePlayPause = useMusicPlayerStore(state => state.togglePlayPause);
   const activeChannelId = useSessionStore(state => state.activeChannelId);
   const activeChannel = useSessionStore(state => state.activeChannel);
   const cacheKey = activeChannelId || 'default';
@@ -230,19 +296,19 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
     if (isFeaturedMobile) {
       const rows = tracks.slice(0, 8);
       return (
-        <section key={shelf.id} className="space-y-3">
+        <section key={shelf.id} className="space-y-3" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 340px' }}>
           <div className="flex items-center justify-between px-0.5 lg:px-1">
-            <h3 className="text-[20px] sm:text-2xl font-bold lg:font-black text-white tracking-tight">
+            <h3 className="text-[20px] sm:text-2xl font-bold text-[#f5f5f7] tracking-tight">
               {shelf.title}
             </h3>
             <button
               type="button"
               onClick={() => playTrack(tracks[0], tracks)}
               aria-label={`Play all in ${shelf.title}`}
-              className="w-9 h-9 rounded-full bg-white/10 hover:bg-[#ff5500] text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full bg-white/[0.08] hover:bg-[#FA2D48] text-white flex items-center justify-center transition-colors cursor-pointer"
               title="Play all"
             >
-              <Play className="w-4 h-4 fill-current ml-0.5" />
+              <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
             </button>
           </div>
 
@@ -291,17 +357,17 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
     if (allTracks && tracks.length >= 4) {
       const rows = tracks.slice(0, 8);
       return (
-        <section key={shelf.id} className="space-y-3">
+        <section key={shelf.id} className="space-y-3" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 320px' }}>
           <div className="flex items-center justify-between px-0.5 lg:px-1">
-            <h3 className="text-[20px] sm:text-2xl font-bold lg:font-black text-white tracking-tight">{shelf.title}</h3>
+            <h3 className="text-[20px] sm:text-2xl font-bold text-[#f5f5f7] tracking-tight">{shelf.title}</h3>
             <button
               type="button"
               onClick={() => playTrack(tracks[0], tracks)}
               aria-label={`Play all in ${shelf.title}`}
-              className="w-9 h-9 rounded-full bg-white/10 hover:bg-[#ff5500] text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full bg-white/[0.08] hover:bg-[#FA2D48] text-white flex items-center justify-center transition-colors cursor-pointer"
               title="Play all"
             >
-              <Play className="w-4 h-4 fill-current ml-0.5" />
+              <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
             </button>
           </div>
           <div className="lg:hidden">
@@ -338,29 +404,50 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
     );
   };
 
+  const featuredHighlights = React.useMemo(() => {
+    if (!visibleShelves?.length) return [];
+    const picks: { id: string; eyebrow: string; title: string; subtitle: string; artwork: string; onClick: () => void }[] = [];
+    for (const shelf of visibleShelves) {
+      for (const item of shelf.items) {
+        if (picks.length >= 6) break;
+        if (item.kind === 'playlist' && item.playlist.artwork) {
+          picks.push({
+            id: `pick-pl-${item.playlist.id}`,
+            eyebrow: 'Featured Mix',
+            title: item.playlist.title,
+            subtitle: item.playlist.subtitle || shelf.title,
+            artwork: item.playlist.artwork,
+            onClick: () => navigate(`/music/playlist/${item.playlist.id}`),
+          });
+        } else if (item.kind === 'album' && item.album.artwork) {
+          picks.push({
+            id: `pick-al-${item.album.id}`,
+            eyebrow: 'Featured Album',
+            title: item.album.title,
+            subtitle: item.album.artist || shelf.title,
+            artwork: item.album.artwork,
+            onClick: () => navigate(`/music/album/${item.album.id}`),
+          });
+        }
+      }
+      if (picks.length >= 6) break;
+    }
+    return picks;
+  }, [visibleShelves, navigate]);
+
   return (
     <div
-      className="relative space-y-6 lg:space-y-10 animate-fade-in pb-4 max-w-7xl mx-auto px-0.5 sm:px-4"
+      className="relative space-y-6 lg:space-y-8 pb-4 max-w-7xl mx-auto px-0.5 sm:px-4"
       style={{ fontFamily: 'var(--music-font)' }}
     >
-      {/* Dynamic Artwork Ambient Glow */}
-      {currentTrack?.artwork && (
-        <div className="fixed inset-0 pointer-events-none z-0" aria-hidden="true">
-          <img
-            src={currentTrack.artwork}
-            alt=""
-            referrerPolicy="no-referrer"
-            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-            className="w-full h-full object-cover opacity-[0.12] lg:opacity-[0.28] blur-[100px] scale-110"
-            style={{
-              maskImage:
-                'linear-gradient(to bottom, black 0%, rgba(0,0,0,0.5) 40%, transparent 85%)',
-              WebkitMaskImage:
-                'linear-gradient(to bottom, black 0%, rgba(0,0,0,0.5) 40%, transparent 85%)',
-            }}
-          />
-        </div>
-      )}
+      {/* Lightweight subtle Apple Music top gradient wash (zero GPU blur cost) */}
+      <div
+        className="pointer-events-none absolute -top-6 inset-x-0 h-64 opacity-70"
+        aria-hidden="true"
+        style={{
+          background: 'radial-gradient(ellipse 80% 70% at 50% 0%, rgba(255, 255, 255, 0.045), transparent 72%)',
+        }}
+      />
 
       <div className="relative">
         {/* Desktop Search Bar */}
@@ -467,96 +554,70 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
       )}
 
       {/* Resume / Now Playing hero */}
-      {(() => {
-        const hero = currentTrack || recentlyPlayed[0];
-        if (!hero) return null;
-        const isCurrent = Boolean(currentTrack);
-        const progress = isCurrent && duration > 0 ? Math.min(1, currentTime / duration) : 0;
-        return (
-          <button
-            type="button"
-            onClick={() => {
-              if (isCurrent) togglePlayPause();
-              else playTrack(hero, recentlyPlayed.length ? recentlyPlayed : [hero]);
-            }}
-            className="relative w-full overflow-hidden rounded-2xl bg-[#141414] border border-white/10 text-left group cursor-pointer"
-          >
-            {hero.artwork && (
-              <img
-                src={hero.artwork}
-                alt=""
-                aria-hidden="true"
-                referrerPolicy="no-referrer"
-                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                className="absolute inset-0 w-full h-full object-cover opacity-40 blur-2xl scale-125 pointer-events-none"
-              />
-            )}
-            <div className="relative flex items-center gap-4 p-4 sm:p-5">
-              <img
-                src={hero.artwork || ARTWORK_PLACEHOLDER}
-                alt={hero.title}
-                referrerPolicy="no-referrer"
-                onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shadow-2xl shrink-0"
-              />
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-[#ff8c5a]">
-                  {isCurrent
-                    ? playbackStatus === 'playing' ? 'Now playing' : playbackStatus === 'loading' ? 'Loading' : 'Paused'
-                    : 'Jump back in'}
-                </p>
-                <h2 className="text-lg sm:text-xl font-bold text-white truncate mt-0.5">{hero.title}</h2>
-                <p className="text-sm text-white/60 truncate">{hero.artist}</p>
-                {isCurrent && duration > 0 && (
-                  <div className="mt-2.5 h-1 rounded-full bg-white/15 overflow-hidden">
-                    <div
-                      className="h-full bg-[#ff5500] rounded-full transition-[width] duration-300"
-                      style={{ width: `${progress * 100}%` }}
-                    />
-                  </div>
-                )}
-              </div>
-              <span className="w-12 h-12 rounded-full bg-[#ff5500] hover:bg-[#ff6600] text-white flex items-center justify-center shrink-0 shadow-xl group-hover:scale-105 active:scale-95 transition-transform">
-                {isCurrent && playbackStatus === 'playing' ? (
-                  <Pause className="w-5 h-5 fill-current" />
-                ) : (
-                  <Play className="w-5 h-5 fill-current ml-0.5" />
-                )}
-              </span>
-            </div>
-          </button>
-        );
-      })()}
+      <ResumeNowPlayingCard />
 
-      {/* Quick access tiles — horizontal scroll on mobile, grid on desktop */}
-      <div className="lg:hidden flex gap-3 overflow-x-auto pb-1 -mx-1 px-1 am-scrollbar">
-        {QUICK_TILES.map(({ to, label, sub, icon: Icon, bg }) => (
+      {/* Apple Music Grayish Quick Access Row */}
+      <div className="flex gap-2.5 overflow-x-auto pb-1 -mx-1 px-1 lg:mx-0 lg:px-0 lg:grid lg:grid-cols-6 am-scrollbar">
+        {QUICK_TILES.map(({ to, label, sub, icon: Icon, accent }) => (
           <button
             key={to}
             type="button"
             onClick={() => navigate(to)}
-            className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${bg} ring-1 ring-white/15 w-40 shrink-0 p-4 text-left shadow-lg active:scale-[0.98] transition-transform cursor-pointer`}
+            className="w-36 lg:w-auto shrink-0 rounded-xl bg-[#202024] hover:bg-[#28282d] border border-white/[0.08] p-3.5 text-left active:scale-[0.98] transition-colors cursor-pointer group"
           >
-            <Icon className="w-5 h-5 text-white/95 mb-6" />
-            <p className="text-white font-bold text-sm leading-tight">{label}</p>
-            <p className="text-white/75 text-[11px] mt-0.5">{sub}</p>
+            <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/[0.06] flex items-center justify-center mb-3 group-hover:bg-white/[0.1] transition-colors">
+              <Icon className={`w-4 h-4 ${accent}`} />
+            </div>
+            <p className="text-[#f5f5f7] font-semibold text-[13px] leading-tight truncate">{label}</p>
+            <p className="text-[#8e8e93] text-[11px] mt-0.5 truncate">{sub}</p>
           </button>
         ))}
       </div>
-      <div className="hidden lg:grid relative grid-cols-5 gap-3.5">
-        {QUICK_TILES.map(({ to, label, sub, icon: Icon, bg }) => (
-          <button
-            key={to}
-            type="button"
-            onClick={() => navigate(to)}
-            className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${bg} ring-1 ring-white/15 p-4 xl:p-5 text-left shadow-lg hover:scale-[1.02] active:scale-[0.99] transition-all cursor-pointer group`}
-          >
-            <Icon className="w-6 h-6 text-white/95 mb-7 group-hover:scale-110 transition-transform" />
-            <p className="text-white font-bold text-sm xl:text-base leading-tight">{label}</p>
-            <p className="text-white/75 text-xs mt-0.5 truncate">{sub}</p>
-          </button>
-        ))}
-      </div>
+
+      {/* Apple Music Editorial Top Picks Carousel */}
+      {featuredHighlights.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#f5f5f7] tracking-tight">
+              Top Picks for You
+            </h2>
+          </div>
+          <div className="flex gap-4 overflow-x-auto pb-2 am-scrollbar">
+            {featuredHighlights.map((pick) => (
+              <button
+                key={pick.id}
+                type="button"
+                onClick={pick.onClick}
+                className="w-[260px] sm:w-[290px] shrink-0 rounded-xl bg-[#202024] hover:bg-[#27272c] border border-white/[0.08] overflow-hidden text-left group cursor-pointer transition-colors"
+              >
+                <div className="px-3.5 pt-3 pb-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#a1a1a6]">
+                    {pick.eyebrow}
+                  </p>
+                  <p className="text-[14px] font-bold text-[#f5f5f7] truncate mt-0.5 group-hover:underline">
+                    {pick.title}
+                  </p>
+                  <p className="text-[12px] text-[#8e8e93] truncate">
+                    {pick.subtitle}
+                  </p>
+                </div>
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#18181b]">
+                  <img
+                    src={pick.artwork || ARTWORK_PLACEHOLDER}
+                    alt={pick.title}
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* SoundCloud shelf — imported tracks playable right here */}
       {scTracks.length > 0 && (
@@ -663,12 +724,11 @@ export const BrowseRoute: React.FC<BrowseRouteProps> = ({ onOpenAccountModal }) 
           </div>
         </div>
       ) : (
-        <div className="relative space-y-7 lg:space-y-10">
-          {(visibleShelves ?? []).map((shelf, i) => (
+        <div className="relative space-y-7 lg:space-y-9">
+          {(visibleShelves ?? []).map((shelf) => (
             <div
               key={shelf.id}
-              className="animate-fade-in"
-              style={{ animationDelay: `${Math.min(i, 10) * 60}ms` }}
+              style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 300px' }}
             >
               {renderShelf(shelf)}
             </div>

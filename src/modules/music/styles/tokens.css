@@ -2,19 +2,19 @@
 
 :root {
   --music-font: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --music-bg-main: #0f0f0f;
-  --music-bg-sidebar: #121212;
-  --music-bg-surface: #121212;
-  --music-bg-card: #181818;
-  --music-bg-card-hover: #242424;
-  --music-bg-pill: rgba(32, 32, 34, 0.78);
+  --music-bg-main: #161618;
+  --music-bg-sidebar: #1e1e21;
+  --music-bg-surface: #1e1e21;
+  --music-bg-card: #232327;
+  --music-bg-card-hover: #2c2c31;
+  --music-bg-pill: rgba(34, 34, 38, 0.88);
   --music-border: rgba(255, 255, 255, 0.08);
-  --music-border-strong: rgba(255, 255, 255, 0.15);
-  --music-text-primary: #ffffff;
-  --music-text-secondary: #98989d;
-  --music-text-muted: #666666;
+  --music-border-strong: rgba(255, 255, 255, 0.14);
+  --music-text-primary: #f5f5f7;
+  --music-text-secondary: #a1a1a6;
+  --music-text-muted: #6e6e73;
   --music-accent-white: #ffffff;
-  --music-card-radius: 8px;
+  --music-card-radius: 10px;
 }
 
 .music-shell {
@@ -34,11 +34,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #333333;
+  background: #3a3a3f;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #484848;
+  background: #52525a;
 }
 
 .music-sidebar {
@@ -48,11 +48,11 @@
 
 /* Floating Player Pill */
 .music-floating-pill {
-  background: rgba(30, 30, 32, 0.88) !important;
-  backdrop-filter: blur(32px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(32px) saturate(180%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  box-shadow: 0 16px 45px rgba(0, 0, 0, 0.75) !important;
+  background: rgba(34, 34, 38, 0.88) !important;
+  backdrop-filter: blur(26px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.52) !important;
 }
 
 /* Slim Scrubber */
@@ -77,7 +77,7 @@
 .am-volume {
   -webkit-appearance: none;
   appearance: none;
-  width: 84px;
+  width: 72px;
   height: 4px;
   border-radius: 9999px;
   background: linear-gradient(

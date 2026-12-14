@@ -45,12 +45,14 @@ function cacheKey(title: string, artist: string, quality: 'lossless' | 'high' | 
 
 function cacheGet(key: string) {
   const at = cacheMeta.get(key);
-  if (at === undefined || Date.now() - at > CACHE_TTL) {
+  const val = resolvedCache.get(key);
+  const ttl = val === null ? 90_000 : CACHE_TTL;
+  if (at === undefined || Date.now() - at > ttl) {
     resolvedCache.delete(key);
     cacheMeta.delete(key);
     return undefined;
   }
-  return resolvedCache.get(key);
+  return val;
 }
 
 function cacheSet(key: string, value: { url: string; meta: HiresStream } | null) {
@@ -80,10 +82,13 @@ const q = (quality?: 'lossless' | 'high' | 'low') =>
 
 export async function searchHires(
   query: string,
-  quality?: 'lossless' | 'high' | 'low'
+  quality?: 'lossless' | 'high' | 'low',
+  timeoutMs = 6500
 ): Promise<HiresTrack[]> {
   try {
-    const res = await fetch(`${BASE}?q=${encodeURIComponent(query)}${q(quality)}`);
+    const res = await fetch(`${BASE}?q=${encodeURIComponent(query)}${q(quality)}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data?.tracks) ? data.tracks : [];
@@ -94,10 +99,13 @@ export async function searchHires(
 
 export async function resolveHiresStream(
   id: string,
-  quality?: 'lossless' | 'high' | 'low'
+  quality?: 'lossless' | 'high' | 'low',
+  timeoutMs = 5500
 ): Promise<HiresStream | null> {
   try {
-    const res = await fetch(`${BASE}?id=${encodeURIComponent(id)}${q(quality)}`);
+    const res = await fetch(`${BASE}?id=${encodeURIComponent(id)}${q(quality)}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     if (!res.ok) return null;
     const data = await res.json();
     if (!data?.url || data.encrypted === true) return null;
@@ -105,6 +113,20 @@ export async function resolveHiresStream(
   } catch {
     return null;
   }
+}
+
+function formatHiresStreamResult(stream: HiresStream): { url: string; meta: HiresStream } {
+  const needsProxy =
+    /akamaized\.net|monochrome\.st|qqdl\.site|tidal\.com|kinoplus\.online|126\.net|music\.163\.com|kugou\.com|joox\.com|migu\.cn|deplexo\.com|qq\.com|kuwo\.cn|qianqian\.com/i.test(stream.url) ||
+    stream.provider === 'Monochrome' ||
+    stream.provider === 'Netease' ||
+    stream.provider === 'Kugou' ||
+    stream.provider === 'Joox' ||
+    stream.provider === 'Migu';
+  const url = needsProxy
+    ? `${window.location.origin}${BASE}?proxy=${encodeURIComponent(stream.url)}`
+    : stream.url;
+  return { url, meta: stream };
 }
 
 /**
@@ -150,33 +172,45 @@ export async function tryHiresStream(
       return { t, score };
     })
     .filter((s) => s.score > 0)
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
 
-  // Try top candidates until one resolves to a real stream
-  for (const { t } of scored.slice(0, 4)) {
-    const stream = await resolveHiresStream(t.id, quality);
-    if (stream?.url) {
-      // Monochrome/Tidal, Qobuz, and Chinese CDN upstreams often omit CORS headers (or omit them on redirects),
-      // and the Web Audio graph requires CORS-clean media or playback goes silent.
-      const needsProxy =
-        /akamaized\.net|qobuz\.com|monochrome\.st|qqdl\.site|tidal\.com|kinoplus\.online|126\.net|music\.163\.com|kugou\.com|joox\.com|migu\.cn|deplexo\.com|qq\.com|kuwo\.cn|qianqian\.com/i.test(stream.url) ||
-        stream.provider === 'Qobuz' ||
-        stream.provider === 'Monochrome' ||
-        stream.provider === 'Netease' ||
-        stream.provider === 'Kugou' ||
-        stream.provider === 'Joox' ||
-        stream.provider === 'Migu';
-      // loadStream requires an absolute http(s) URL — relative /api paths throw
-      const url = needsProxy
-        ? `${window.location.origin}${BASE}?proxy=${encodeURIComponent(stream.url)}`
-        : stream.url;
-      const result = { url, meta: stream };
-      cacheSet(key, result);
-      return result;
-    }
+  if (!scored.length) {
+    cacheSet(key, null);
+    return null;
   }
-  cacheSet(key, null);
-  return null;
+
+  try {
+    const candidates = scored.map(async ({ t }) => {
+      const resolved = await resolveHiresStream(t.id, quality);
+      if (!resolved?.url) throw new Error('unavailable');
+      return resolved;
+    });
+    const stream = await new Promise<HiresStream>((resolve, reject) => {
+      let remaining = candidates.length;
+      let settled = false;
+      for (const p of candidates) {
+        p.then(
+          (val) => {
+            if (!settled) {
+              settled = true;
+              resolve(val);
+            }
+          },
+          () => {
+            remaining -= 1;
+            if (remaining === 0 && !settled) reject(new Error('all failed'));
+          }
+        );
+      }
+    });
+    const result = formatHiresStreamResult(stream);
+    cacheSet(key, result);
+    return result;
+  } catch {
+    cacheSet(key, null);
+    return null;
+  }
 }
 
 /** Warm the hires cache for an upcoming track so playback starts instantly. */

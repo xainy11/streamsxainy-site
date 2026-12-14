@@ -7,7 +7,6 @@
  *   - Internet Archive (last-resort FLAC)
  *   - Deezer      (catalog only — rows resolve on any audio source)
  *
- * Qobuz/Tidal upstreams are dead (soundfean suspended, aurix/gglos offline).
  * Shared provider code lives in server/hires/ (outside api/ so Vercel only
  * builds this one function).
  *
@@ -17,7 +16,6 @@
  */
 
 import { searchAll, resolveStream } from '../server/hires/router.js';
-import { isQobuzConfigured } from '../server/hires/providers/qobuz.js';
 
 const json = (res, status, body, extraHeaders = {}) => {
   const headers = {
@@ -71,12 +69,10 @@ async function health() {
   return {
     ok: checks.some((c) => c.reachable),
     audioSources: [
-      ...(isQobuzConfigured() ? ['Qobuz'] : []),
       'Monochrome',
       'Netease',
       'Internet Archive',
     ],
-    qobuzConfigured: isQobuzConfigured(),
     providers: checks,
   };
 }
@@ -84,7 +80,6 @@ async function health() {
 // Hosts we are willing to proxy audio from — prevents open-proxy abuse.
 const PROXY_ALLOWED_SUFFIXES = [
   'akamaized.net',
-  'qobuz.com',
   'monochrome.st',
   'qqdl.site',
   'tidal.com',

@@ -203,9 +203,16 @@ export const removeFromWatchlist = (id: number) => {
   emitStorageChange(WATCHLIST_KEY);
 };
 
+let cachedWatchlistRef: TMDBResult[] | null = null;
+let cachedWatchlistSet = new Set<number>();
+
 export const isInWatchlist = (id: number): boolean => {
   const list = getWatchlist();
-  return !!list.find(i => i.id === id);
+  if (list !== cachedWatchlistRef) {
+    cachedWatchlistRef = list;
+    cachedWatchlistSet = new Set(list.map((i) => i.id));
+  }
+  return cachedWatchlistSet.has(id);
 };
 
 // --- History (Recently Watched Metadata) ---

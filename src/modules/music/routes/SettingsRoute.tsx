@@ -48,7 +48,7 @@ const Toggle: React.FC<{ on: boolean; onChange: (v: boolean) => void }> = ({ on,
 const Section: React.FC<{ icon: React.ReactNode; title: string; desc?: string; children: React.ReactNode }> = ({
   icon, title, desc, children,
 }) => (
-  <div className="bg-[#121212] border border-white/10 rounded-2xl overflow-hidden shadow-xl">
+  <div className="bg-[#1e1e22] border border-white/[0.08] rounded-2xl overflow-hidden shadow-lg">
     <div className="p-5 border-b border-white/10">
       <h2 className="text-base font-bold text-white flex items-center gap-2">
         {icon}

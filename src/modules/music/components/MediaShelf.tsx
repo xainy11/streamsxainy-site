@@ -22,7 +22,7 @@ interface MediaShelfProps {
   onPlayAll?: () => void;
 }
 
-export const MediaShelf: React.FC<MediaShelfProps> = ({
+export const MediaShelf: React.FC<MediaShelfProps> = React.memo(({
   title,
   subtitle,
   items,
@@ -78,7 +78,7 @@ export const MediaShelf: React.FC<MediaShelfProps> = ({
               type="button"
               onClick={(e) => { e.stopPropagation(); onPlayAll(); }}
               aria-label={`Play all in ${title || 'shelf'}`}
-              className="w-9 h-9 rounded-full bg-[#ff5500] hover:bg-[#ff6600] text-white flex items-center justify-center shadow-lg opacity-0 group-hover/shelf:opacity-100 translate-y-1 group-hover/shelf:translate-y-0 transition-all duration-200 cursor-pointer"
+              className="w-9 h-9 rounded-full bg-[#FA2D48] hover:bg-[#ff3b56] text-white flex items-center justify-center shadow-lg opacity-0 group-hover/shelf:opacity-100 translate-y-1 group-hover/shelf:translate-y-0 transition-all duration-200 cursor-pointer"
               title="Play all"
             >
               <Play className="w-4 h-4 fill-current ml-0.5" />
@@ -129,7 +129,7 @@ export const MediaShelf: React.FC<MediaShelfProps> = ({
             {/* Artwork Container */}
             <div className={`relative w-full ${
               aspectRatio === 'video' ? 'aspect-video' : 'aspect-square'
-            } rounded-[8px] overflow-hidden bg-[#18181b] border border-white/10 shadow-md mb-2 transition-all duration-200 group-hover:scale-[1.02] group-hover:shadow-xl`}>
+            } rounded-[10px] overflow-hidden bg-[#232327] border border-white/[0.08] shadow-sm mb-2 transition-transform duration-200 group-hover:scale-[1.02]`}>
               <button
                 type="button"
                 onClick={item.onClick}
@@ -150,22 +150,22 @@ export const MediaShelf: React.FC<MediaShelfProps> = ({
                   }}
                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" 
                 />
-                <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity" />
               </button>
 
               {/* Badge */}
               {item.badge && (
-                <div className="absolute top-2 left-2 px-2 py-0.5 rounded-[4px] bg-black/70 backdrop-blur-md border border-white/15 text-[10px] font-semibold text-white font-mono pointer-events-none">
+                <div className="absolute top-2 left-2 px-2 py-0.5 rounded-[4px] bg-[#18181b]/90 border border-white/15 text-[10px] font-semibold text-white font-mono pointer-events-none">
                   {item.badge}
                 </div>
               )}
 
               {/* Playing equalizer badge */}
               {isThisPlaying && (
-                <div className="absolute bottom-2.5 left-2.5 flex items-end gap-[3px] h-4 px-1.5 py-1 rounded-md bg-black/60 backdrop-blur-sm pointer-events-none">
-                  <span className="w-[3px] bg-white rounded-full animate-pulse" style={{ height: '40%' }} />
-                  <span className="w-[3px] bg-white rounded-full animate-pulse" style={{ height: '90%', animationDelay: '150ms' }} />
-                  <span className="w-[3px] bg-white rounded-full animate-pulse" style={{ height: '60%', animationDelay: '300ms' }} />
+                <div className="absolute bottom-2.5 left-2.5 flex items-end gap-[3px] h-4 px-1.5 py-1 rounded-md bg-[#18181b]/90 border border-white/10 pointer-events-none">
+                  <span className="w-[3px] bg-[#FA2D48] rounded-full" style={{ height: '45%' }} />
+                  <span className="w-[3px] bg-[#FA2D48] rounded-full" style={{ height: '90%' }} />
+                  <span className="w-[3px] bg-[#FA2D48] rounded-full" style={{ height: '65%' }} />
                 </div>
               )}
 
@@ -178,7 +178,7 @@ export const MediaShelf: React.FC<MediaShelfProps> = ({
                     appendToQueue(item.tracks!);
                   }}
                   aria-label={`Add ${item.title} to queue`}
-                  className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 hover:bg-black/80 hover:scale-105 active:scale-95 cursor-pointer z-10"
+                  className="absolute top-2 right-2 w-8 h-8 rounded-full bg-[#18181b]/90 border border-white/20 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-150 hover:bg-[#27272c] hover:scale-105 active:scale-95 cursor-pointer z-10"
                   title={`Add ${item.tracks.length > 1 ? `${item.tracks.length} songs` : 'song'} to queue`}
                 >
                   <ListPlus className="w-3.5 h-3.5" />
@@ -224,4 +224,4 @@ export const MediaShelf: React.FC<MediaShelfProps> = ({
       </div>
     </div>
   );
-};
+});

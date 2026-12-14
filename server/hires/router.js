@@ -1,15 +1,13 @@
 import { monochrome } from './providers/monochrome.js';
-import { qobuz } from './providers/qobuz.js';
 import { netease } from './providers/netease.js';
 import { deezer } from './providers/deezer.js';
 import { archive } from './providers/archive.js';
 import { kugou, joox, migu } from './providers/meting.js';
 import { streamCache, createCache } from './cache.js';
 
-// Qobuz runs first when configured (QOBUZ_APP_ID/SECRET/AUTH_TOKENS); otherwise
-// public sources (Monochrome, Netease, Meting, Internet Archive) serve audio.
-const AUDIO_SOURCES = [qobuz, monochrome, netease, kugou, joox, migu, archive];
-const CATALOGUE_SOURCES = [qobuz, monochrome, netease, deezer, kugou, joox, migu, archive];
+// Public lossless/high sources (Monochrome, Netease, Meting, Internet Archive)
+const AUDIO_SOURCES = [monochrome, netease, kugou, joox, migu, archive];
+const CATALOGUE_SOURCES = [monochrome, netease, deezer, kugou, joox, migu, archive];
 
 const metaCache = createCache(60 * 60 * 1000, 2000);
 

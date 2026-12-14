@@ -129,6 +129,7 @@ export const GlobalMusicRuntime: React.FC = () => {
   const setExtensionConnected = useMusicPlayerStore((state) => state.setExtensionConnected);
 
   const errorStreakRef = useRef(0);
+  const lastErrorAdvanceAtRef = useRef(0);
   const [recoveryNonce, setRecoveryNonce] = useState(0);
   const recoveryResumeRef = useRef<{ trackId: string; seekSec: number } | null>(null);
   const isRecoveringRef = useRef(false);
@@ -602,6 +603,9 @@ export const GlobalMusicRuntime: React.FC = () => {
 
     const currentKey = `${currentTrack.id}:${trackPlayNonce}`;
     if (playbackHealthRef.current.trackKey !== currentKey) {
+      if (Date.now() - lastErrorAdvanceAtRef.current > 2500) {
+        errorStreakRef.current = 0;
+      }
       playbackHealthRef.current = {
         trackKey: currentKey,
         activeTier: null,
@@ -791,19 +795,17 @@ export const GlobalMusicRuntime: React.FC = () => {
           }
         }
 
-        // 2. HI-RES lossless/high resolver
+        // 2. HI-RES lossless resolver (only leads when user explicitly chooses Lossless)
         const qualityPref = useMusicPlayerStore.getState().audioQuality;
-        const hasExt = extensionBridge.getStatus().available;
         if (
           !failedTiers.has('hires') &&
-          (qualityPref === 'lossless' || (qualityPref === 'high' && !hasExt)) &&
+          qualityPref === 'lossless' &&
           currentTrack.title &&
           currentTrack.artist &&
           !currentTrack.isLive
         ) {
-          const hiresTier = qualityPref === 'lossless' ? 'lossless' : 'high';
           try {
-            const hires = await tryHiresStream(currentTrack.title, currentTrack.artist, currentTrack.duration, hiresTier);
+            const hires = await tryHiresStream(currentTrack.title, currentTrack.artist, currentTrack.duration, 'lossless');
             if (hires?.url && engineRef.current && !isCancelled) {
               await engineRef.current.loadStream(hires.url, false, currentTrack.id);
               if (!isCancelled) {
@@ -828,7 +830,7 @@ export const GlobalMusicRuntime: React.FC = () => {
         }
         if (isCancelled) return;
 
-        // 3. Direct InnerTube stream
+        // 3. Direct InnerTube / /api/stream (fast native audio)
         if (!failedTiers.has('innertube')) {
           let streamUrl = '';
           let isDash = false;
@@ -856,34 +858,7 @@ export const GlobalMusicRuntime: React.FC = () => {
         }
         if (isCancelled) return;
 
-        // 3b. Extensionless/mobile hi-res high quality fallback
-        if (
-          !failedTiers.has('hires') &&
-          !extensionBridge.getStatus().available &&
-          qualityPref !== 'lossless' &&
-          currentTrack.title &&
-          currentTrack.artist &&
-          !currentTrack.isLive
-        ) {
-          try {
-            const hiresFallback = await tryHiresStream(currentTrack.title, currentTrack.artist, currentTrack.duration, 'high');
-            if (hiresFallback?.url && engineRef.current && !isCancelled) {
-              await engineRef.current.loadStream(hiresFallback.url, false, currentTrack.id);
-              if (!isCancelled) {
-                const m = hiresFallback.meta;
-                useMusicPlayerStore.getState().setActiveStreamInfo({
-                  label: `${m.quality || 'High'}${m.provider ? ` · ${m.provider}` : ''}`,
-                  isLossless: false,
-                });
-                finishLoadedPlayback('hires');
-                return;
-              }
-            }
-          } catch {}
-        }
-        if (isCancelled) return;
-
-        // 4. YouTube iframe player fallback
+        // 4. YouTube iframe player fallback (fast embedded fallback)
         const tryYouTube = async (id: string): Promise<boolean> => {
           if (!engineRef.current) return false;
           resolvedYtIdRef.current = { trackId: currentTrack.id, youtubeId: id };
@@ -921,6 +896,32 @@ export const GlobalMusicRuntime: React.FC = () => {
             if (isCancelled) return;
             if (altId && (await tryYouTube(altId))) return;
           }
+        }
+        if (isCancelled) return;
+
+        // 4b. Multi-source catalog fallback when direct YouTube & iframe both fail
+        if (
+          !failedTiers.has('hires') &&
+          qualityPref !== 'lossless' &&
+          currentTrack.title &&
+          currentTrack.artist &&
+          !currentTrack.isLive
+        ) {
+          try {
+            const hiresFallback = await tryHiresStream(currentTrack.title, currentTrack.artist, currentTrack.duration, 'high');
+            if (hiresFallback?.url && engineRef.current && !isCancelled) {
+              await engineRef.current.loadStream(hiresFallback.url, false, currentTrack.id);
+              if (!isCancelled) {
+                const m = hiresFallback.meta;
+                useMusicPlayerStore.getState().setActiveStreamInfo({
+                  label: `${m.quality || 'High'}${m.provider ? ` · ${m.provider}` : ''}`,
+                  isLossless: false,
+                });
+                finishLoadedPlayback('hires');
+                return;
+              }
+            }
+          } catch {}
         }
         if (isCancelled) return;
 
@@ -1070,6 +1071,7 @@ export const GlobalMusicRuntime: React.FC = () => {
     if (listenTogetherClient.currentPartyCode && !listenTogetherClient.isCurrentHost) return;
     errorStreakRef.current += 1;
     const timer = window.setTimeout(() => {
+      lastErrorAdvanceAtRef.current = Date.now();
       void advance();
     }, 1200);
     return () => window.clearTimeout(timer);

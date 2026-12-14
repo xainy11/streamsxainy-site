@@ -174,8 +174,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { path: '/music/library/playlists', label: 'Playlists', icon: LayoutList },
     { path: '/music/library/recent', label: 'Recently Played', icon: Clock },
     { path: '/music/library/offline', label: 'Offline', icon: ArrowDownCircle },
-    { path: '/music/spotify', label: 'Spotify', icon: Music },
-    { path: '/music/replay', label: `Replay '${String(new Date().getFullYear()).slice(-2)}`, icon: History },
   ];
 
   const isCurrentPath = (path: string) => {
@@ -192,7 +190,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const sidebarContent = (
     <div
-      className="w-[230px] h-full bg-[#121214] text-[#a1a1aa] flex flex-col justify-between select-none border-r border-white/[0.07] pb-28 lg:pb-0"
+      className="w-[230px] h-full bg-[#1e1e21] text-[#a1a1aa] flex flex-col justify-between select-none border-r border-white/[0.08] pb-28 lg:pb-0"
       style={{ fontFamily: 'var(--music-font)' }}
     >
       {/* Top Scrollable Navigation */}
@@ -364,7 +362,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        {/* Group 4: Utilities (Listen Together + Settings) */}
+        {/* Group 4: Listen Together */}
         <div className="pt-2 border-t border-white/[0.06] space-y-0.5">
           <button
             type="button"
@@ -400,30 +398,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </span>
             )}
           </button>
-
-          <Link
-            to="/music/settings"
-            onClick={onCloseMobile}
-            className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
-              location.pathname === '/music/settings'
-                ? 'bg-white/[0.1] text-white'
-                : 'text-[#a1a1aa] hover:text-white hover:bg-white/[0.05]'
-            }`}
-          >
-            <Settings
-              className={`w-4 h-4 shrink-0 ${
-                location.pathname === '/music/settings'
-                  ? 'text-[rgb(var(--primary-color))]'
-                  : 'text-[#8e8e98]'
-              }`}
-            />
-            <span className="truncate">Settings</span>
-          </Link>
         </div>
       </div>
 
-      {/* Compact Bottom Footer: Account + Slim Cloud/Bridge Strip */}
-      <div className="p-3 space-y-2 border-t border-white/[0.07] bg-[#121214] relative">
+      {/* Compact Bottom Footer: Account + Settings & Synced Strip */}
+      <div className="p-3 space-y-2 border-t border-white/[0.08] bg-[#1a1a1d] relative">
         <div className="relative" ref={popoverRef}>
           <button
             type="button"
@@ -527,37 +506,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </div>
 
-        {/* Single Slim Status Strip: Extension Dot + Cloud Sync */}
-        <div className="flex items-center justify-between gap-2 px-1">
-          {extensionConnected ? (
-            <span
-              title="Companion Extension Connected"
-              className="inline-flex items-center gap-1.5 text-[11px] text-[#8e8e98]"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              Bridge ready
-            </span>
-          ) : (
-            <a
-              href="https://chromewebstore.google.com/detail/bitchord-companion/pkddffeebcmhhanjcigilehaeonkkfih"
-              target="_blank"
-              rel="noreferrer"
-              title="Install Companion Extension"
-              className="inline-flex items-center gap-1.5 text-[11px] text-[#8e8e98] hover:text-white transition-colors"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
-              Get bridge
-            </a>
-          )}
+        {/* Settings + Cloud Synced right under signed-in account */}
+        <div className="flex items-center justify-between gap-1.5">
+          <Link
+            to="/music/settings"
+            onClick={onCloseMobile}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+              location.pathname === '/music/settings'
+                ? 'bg-white/[0.14] text-white'
+                : 'bg-white/[0.05] hover:bg-white/[0.1] text-[#b4b4bd] hover:text-white'
+            }`}
+          >
+            <Settings
+              className={`w-3.5 h-3.5 shrink-0 ${
+                location.pathname === '/music/settings'
+                  ? 'text-[rgb(var(--primary-color))]'
+                  : 'text-[#8e8e98]'
+              }`}
+            />
+            <span>Settings</span>
+          </Link>
 
           {cloudUser ? (
             <Link
               to="/music/settings"
               onClick={onCloseMobile}
               title={`Cloud Synced as ${cloudUser.email || cloudUser.displayName || 'User'}`}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-500/10 hover:bg-emerald-500/20 text-[11px] font-medium text-emerald-300 transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-emerald-500/12 hover:bg-emerald-500/20 text-[11px] font-medium text-emerald-300 transition-colors"
             >
-              <Cloud className="w-3 h-3" />
+              <Cloud className="w-3.5 h-3.5 shrink-0" />
               <span>{cloudSyncing ? 'Syncing…' : 'Synced'}</span>
             </Link>
           ) : (
@@ -566,11 +543,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => void signInWithCloudGoogle()}
               disabled={cloudSigningIn}
               title="Sign in with Google to sync across devices"
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] text-[11px] font-medium text-[#a1a1aa] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white/[0.05] hover:bg-white/[0.1] text-[11px] font-medium text-[#b4b4bd] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
             >
-              <Cloud className="w-3 h-3 text-sky-400" />
+              <Cloud className="w-3.5 h-3.5 text-sky-400 shrink-0" />
               <span>{cloudSigningIn ? 'Linking…' : 'Sync'}</span>
             </button>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between px-1 pt-0.5">
+          {extensionConnected ? (
+            <span
+              title="Companion Extension Connected"
+              className="inline-flex items-center gap-1.5 text-[10px] text-[#8e8e98]"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              Bridge connected
+            </span>
+          ) : (
+            <a
+              href="https://chromewebstore.google.com/detail/bitchord-companion/pkddffeebcmhhanjcigilehaeonkkfih"
+              target="_blank"
+              rel="noreferrer"
+              title="Install Companion Extension"
+              className="inline-flex items-center gap-1.5 text-[10px] text-[#8e8e98] hover:text-white transition-colors"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
+              Get bridge
+            </a>
           )}
         </div>
       </div>
