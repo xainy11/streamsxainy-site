@@ -222,14 +222,14 @@ const MatchCountdown = React.memo(({ date, now }: { date: number; now: number })
 
   if (!countdown.isUpcoming) {
     return (
-      <span className="flex items-center gap-1.5 text-[11px] font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400 bg-amber-500/12 px-2.5 py-1 rounded-lg border border-amber-500/25 whitespace-nowrap backdrop-blur-sm shadow-sm">
+      <span className="flex items-center gap-1.5 text-[11px] font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400 bg-amber-500/12 px-2.5 py-1 rounded-lg border border-amber-500/25 whitespace-nowrap">
         <Timer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" /> Starting Soon
       </span>
     );
   }
 
   return (
-    <span className="flex items-center gap-1.5 text-[11px] font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400 bg-amber-500/12 px-2.5 py-1 rounded-lg border border-amber-500/25 whitespace-nowrap backdrop-blur-sm shadow-sm">
+    <span className="flex items-center gap-1.5 text-[11px] font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400 bg-amber-500/12 px-2.5 py-1 rounded-lg border border-amber-500/25 whitespace-nowrap">
       <Timer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" /> {countdown.shortLabel}
     </span>
   );
@@ -1088,11 +1088,12 @@ const MatchGridCard = React.memo(({
       role="group"
       tabIndex={0}
       aria-label={`Match: ${match.title}. Press Enter to open.`}
-      className={`group relative flex flex-col justify-between rounded-2xl bg-[var(--bg-card)] border cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl min-h-[340px] h-full p-4 ${
+      style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 350px' }}
+      className={`group relative flex flex-col justify-between rounded-2xl bg-[var(--bg-card)] border cursor-pointer transition-colors duration-200 hover:-translate-y-0.5 hover:shadow-lg min-h-[340px] h-full p-4 ${
         isLive 
-          ? 'border-red-500/50 hover:border-red-500 shadow-lg shadow-red-900/20 ring-1 ring-red-500/20' 
+          ? 'border-red-500/50 hover:border-red-500 ring-1 ring-red-500/20' 
           : isMorocco
-            ? 'border-emerald-500/40 hover:border-emerald-500 shadow-emerald-900/10'
+            ? 'border-emerald-500/40 hover:border-emerald-500'
             : 'border-[var(--border-subtle)] hover:border-[rgb(var(--primary-color))]/60'
       }`}
     >
@@ -1134,11 +1135,11 @@ const MatchGridCard = React.memo(({
       {/* Top Header Tags */}
       <div className="relative z-10 flex justify-between items-start gap-2 mb-3">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg bg-[var(--bg-main)]/90 backdrop-blur-md text-[var(--text-main)] border border-[var(--border-subtle)] shadow-sm">
+          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg bg-[var(--bg-main)] text-[var(--text-main)] border border-[var(--border-subtle)]">
             {match.category}
           </span>
           {match.competition && (
-            <span className="max-w-[170px] inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-lg bg-black/50 backdrop-blur-md text-white/85 border border-white/10">
+            <span className="max-w-[170px] inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-lg bg-black/75 text-white/90 border border-white/10">
               {match.category === 'football' && (
                 <LeagueLogo name={match.competition} className="w-3.5 h-3.5" emojiClassName="text-[10px]" />
               )}
@@ -1146,7 +1147,7 @@ const MatchGridCard = React.memo(({
             </span>
           )}
           {isMorocco && (
-            <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 shadow-sm flex items-center gap-1">
+            <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
               <span>🇲🇦</span> Maroc
             </span>
           )}
@@ -1154,8 +1155,8 @@ const MatchGridCard = React.memo(({
 
         <div className="flex items-center gap-1.5 shrink-0">
           {isLive ? (
-            <span className="flex items-center gap-1.5 bg-red-600 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full shadow-md shadow-red-900/40">
-              <span className="w-1.5 h-1.5 bg-white rounded-full animate-ping" />
+            <span className="flex items-center gap-1.5 bg-red-600 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full">
+              <span className="w-1.5 h-1.5 bg-white rounded-full" />
               <span>LIVE {hasReportedMinute ? '' : '~'}{liveMinute}</span>
             </span>
           ) : isMatchFinished(match) ? (
@@ -1170,10 +1171,10 @@ const MatchGridCard = React.memo(({
               onClick={(e) => { e.stopPropagation(); onToggleReminder(match); }}
               aria-label={isReminder ? `Remove kickoff reminder for ${match.title}` : `Set 10-minute kickoff reminder for ${match.title}`}
               aria-pressed={isReminder}
-              className={`p-1.5 rounded-full backdrop-blur-md transition-transform duration-200 border ${
+              className={`p-1.5 rounded-full transition-colors duration-150 border ${
                 isReminder 
-                  ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-500/40 scale-105 shadow-sm shadow-amber-500/20' 
-                  : 'bg-[var(--bg-main)]/80 border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-amber-500 hover:bg-[var(--bg-hover)]'
+                  ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-500/40' 
+                  : 'bg-[var(--bg-main)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-amber-500 hover:bg-[var(--bg-hover)]'
               }`}
               title={isReminder ? 'Kickoff reminder active (10m before)' : 'Remind me 10m before kickoff'}
             >
@@ -1186,10 +1187,10 @@ const MatchGridCard = React.memo(({
             onClick={(e) => { e.stopPropagation(); onToggleFav(match); }}
             aria-label={isFav ? `Remove ${match.title} from favorites` : `Add ${match.title} to favorites`}
             aria-pressed={isFav}
-            className={`p-1.5 rounded-full backdrop-blur-md transition-transform duration-200 border ${
+            className={`p-1.5 rounded-full transition-colors duration-150 border ${
               isFav 
-                ? 'bg-red-500/20 text-red-500 border-red-500/30 scale-105' 
-                : 'bg-[var(--bg-main)]/80 border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-red-500 hover:bg-[var(--bg-hover)]'
+                ? 'bg-red-500/20 text-red-500 border-red-500/30' 
+                : 'bg-[var(--bg-main)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-red-500 hover:bg-[var(--bg-hover)]'
             }`}
             title="Toggle Favorite"
           >
@@ -1234,7 +1235,7 @@ const MatchGridCard = React.memo(({
                     </span>
                   </div>
                   {isLive && (
-                    <span className="text-[9px] font-bold text-red-400 font-mono mt-0.5 animate-pulse">
+                    <span className="text-[9px] font-bold text-red-400 font-mono mt-0.5">
                       {hasReportedMinute ? liveMinute : `~${liveMinute}`}
                     </span>
                   )}
@@ -1314,7 +1315,7 @@ const MatchGridCard = React.memo(({
 
           {isLive ? (
             <span className="text-[10px] font-black text-red-500 uppercase tracking-wider flex items-center gap-1 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
               Live
             </span>
           ) : (
@@ -1408,12 +1409,13 @@ const MatchListRow = React.memo(({
       role="group"
       tabIndex={0}
       aria-label={`Match: ${match.title}. Press Enter to open.`}
-      className={`group relative flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border rounded-2xl p-3 sm:p-4 cursor-pointer transition-all duration-200 ${
+      style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 88px' }}
+      className={`group relative flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border rounded-2xl p-3 sm:p-4 cursor-pointer transition-colors duration-150 ${
         isLive 
           ? 'border-red-500/50 hover:border-red-500' 
           : isMorocco
-            ? 'border-emerald-500/40 hover:border-emerald-500 hover:translate-x-1'
-            : 'border-[var(--border-subtle)] hover:border-[rgb(var(--primary-color))]/50 hover:translate-x-1'
+            ? 'border-emerald-500/40 hover:border-emerald-500'
+            : 'border-[var(--border-subtle)] hover:border-[rgb(var(--primary-color))]/50'
       }`}
     >
       <div className="flex items-center gap-3 sm:gap-5 flex-1 min-w-0">
@@ -1423,7 +1425,6 @@ const MatchListRow = React.memo(({
           {isLive ? (
             <div className="flex flex-col items-center gap-1">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
               </span>
               <span className="text-[10px] font-black text-red-500 tracking-wider">LIVE {liveMinute}</span>
@@ -1836,7 +1837,7 @@ export const Sports: React.FC = () => {
     syncedNow: clockNow,
     offsetMs: apiTimezoneOffsetMs,
     offsetLabel: apiTimezoneOffsetLabel
-  } = useSyncedClock(selectedRegion, { nowStepMs: 10_000, clockStrings: false });
+  } = useSyncedClock(selectedRegion, { nowStepMs: 30_000, clockStrings: false });
 
   const selectedRegionOffset = apiTimezoneOffsetLabel || getScheduleOffsetBadge(selectedRegion);
   const getRegionOffsetLabel = (regionId: string, tz: string) => (
@@ -3679,7 +3680,7 @@ export const Sports: React.FC = () => {
                       </span>
                     ) : isLiveMatchStatus(previewMatch.status) ? (
                       <span className="text-xs font-bold text-red-500 font-mono flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
                         Live · {previewMatch.minute || 'In progress'}
                       </span>
                     ) : (

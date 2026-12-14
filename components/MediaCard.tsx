@@ -15,7 +15,7 @@ interface MediaCardProps {
   onWatchlistChange?: (id: number, inWatchlist: boolean) => void;
 }
 
-export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlistChange }) => {
+export const MediaCard: React.FC<MediaCardProps> = React.memo(({ item, onClick, onWatchlistChange }) => {
   const queryClient = useQueryClient();
   const [inWatchlist, setInWatchlist] = useState(false);
   const [isImageLoaded, setIsImageLoaded] = useState(false);
@@ -96,12 +96,12 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
       {/* Poster Container */}
       <div className="aspect-[2/3] rounded-lg overflow-hidden bg-[var(--bg-card)] relative border border-[var(--border-subtle)] group-hover:border-[rgba(var(--primary-color),0.6)] transition-colors duration-200">
 
-        <div
-          aria-hidden="true"
-          className={`absolute inset-0 skeleton-loader transition-opacity duration-300 pointer-events-none ${
-            isImageLoaded ? 'opacity-0' : 'opacity-100'
-          }`}
-        />
+        {!isImageLoaded && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 skeleton-loader pointer-events-none"
+          />
+        )}
 
         <img
           src={posterUrl}
@@ -160,7 +160,7 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
 
         {/* Airing Countdown or Anime Audio */}
         {item.next_airing_episode ? (
-          <div className="absolute bottom-2 inset-x-2 bg-black/80 backdrop-blur-md px-2 py-1 rounded text-[10px] font-medium text-emerald-400 flex items-center justify-between z-10 font-mono tabular-nums">
+          <div className="absolute bottom-2 inset-x-2 bg-black/85 px-2 py-1 rounded text-[10px] font-medium text-emerald-400 flex items-center justify-between z-10 font-mono tabular-nums">
             <span>Ep {item.next_airing_episode.episode}</span>
             <span className="text-[10px] text-zinc-300">
               {item.next_airing_episode.airingAt - Math.floor(Date.now() / 1000) <= 0
@@ -172,11 +172,11 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
           </div>
         ) : item.anilist_id ? (
           <div className="absolute bottom-2 right-2 flex items-center gap-1 z-10">
-            <span className="bg-black/75 backdrop-blur-md px-1.5 py-0.5 rounded text-[9px] font-semibold text-zinc-200 font-mono">
+            <span className="bg-black/85 px-1.5 py-0.5 rounded text-[9px] font-semibold text-zinc-200 font-mono">
               SUB
             </span>
             {item.is_dubbed && (
-              <span className="bg-black/75 backdrop-blur-md px-1.5 py-0.5 rounded text-[9px] font-semibold text-amber-300 font-mono">
+              <span className="bg-black/85 px-1.5 py-0.5 rounded text-[9px] font-semibold text-amber-300 font-mono">
                 DUB
               </span>
             )}
@@ -197,4 +197,4 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, onClick, onWatchlist
       </div>
     </div>
   );
-};
+});

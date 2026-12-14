@@ -18,7 +18,7 @@ test('buildHiresDownloadFilename formats sanitized Artist - Title with container
 });
 
 test('extractRawUpstreamUrl unwraps /api/hires-stream proxy URLs cleanly', () => {
-  const raw = 'https://streaming-qobuz-std.akamaized.net/file?uid=123';
+  const raw = 'https://audio-edge.monochrome.st/file?uid=123';
   const proxied = `http://localhost:3000/api/hires-stream?proxy=${encodeURIComponent(raw)}`;
   assert.equal(extractRawUpstreamUrl(proxied), raw);
   assert.equal(extractRawUpstreamUrl(raw), raw);

@@ -20,8 +20,70 @@ interface FloatingPlayerProps {
   onUnlockAudio?: () => void;
 }
 
+const formatTime = (secs: number) => {
+  if (isNaN(secs) || secs <= 0) return '0:00';
+  const m = Math.floor(secs / 60);
+  const s = Math.floor(secs % 60);
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+};
+
+const FloatingScrubber: React.FC<{
+  onSeek: (seconds: number) => void;
+  isGuestRestricted: boolean;
+  isOpenDjGuest: boolean;
+}> = React.memo(({ onSeek, isGuestRestricted, isOpenDjGuest }) => {
+  const currentTime = useMusicPlayerStore(state => state.currentTime);
+  const duration = useMusicPlayerStore(state => state.duration);
+  const progressPercent = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+
+  const seekFromClientX = (clientX: number, el: HTMLElement) => {
+    if (!duration || duration <= 0 || isGuestRestricted) return;
+    const rect = el.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const targetSec = ratio * duration;
+    if (isOpenDjGuest) {
+      listenTogetherClient.requestRemoteControl('seek', { positionMs: Math.round(targetSec * 1000) });
+      return;
+    }
+    onSeek(targetSec);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!duration || duration <= 0 || isGuestRestricted) return;
+    e.preventDefault();
+    seekFromClientX(e.clientX, e.currentTarget);
+    const el = e.currentTarget;
+    const onMove = (ev: PointerEvent) => seekFromClientX(ev.clientX, el);
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  return (
+    <div className="flex items-center gap-2 mt-1 w-full">
+      <div
+        onPointerDown={handlePointerDown}
+        className="flex-1 h-[3px] hover:h-[4px] bg-white/15 rounded-full cursor-pointer transition-all overflow-hidden relative group touch-none"
+        title={`Seek playback (${formatTime(currentTime)} / ${formatTime(duration)})`}
+      >
+        <div
+          className="h-full bg-white rounded-full"
+          style={{ width: `${progressPercent}%` }}
+        />
+      </div>
+      {duration > 0 && (
+        <span className="text-[10px] font-mono text-white/45 tabular-nums shrink-0 w-9 text-right select-none">
+          -{formatTime(Math.max(0, duration - currentTime))}
+        </span>
+      )}
+    </div>
+  );
+});
+
 export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
-  onToggleMobileSidebar,
   onSeek,
   onUnlockAudio,
 }) => {
@@ -29,8 +91,6 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
   const [resolving, setResolving] = useState<'artist' | 'album' | null>(null);
   const currentTrack = useMusicPlayerStore(state => state.currentTrack);
   const playbackStatus = useMusicPlayerStore(state => state.playbackStatus);
-  const currentTime = useMusicPlayerStore(state => state.currentTime);
-  const duration = useMusicPlayerStore(state => state.duration);
   const volume = useMusicPlayerStore(state => state.volume);
   const isMuted = useMusicPlayerStore(state => state.isMuted);
   const shuffle = useMusicPlayerStore(state => state.shuffle);
@@ -162,44 +222,9 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
     return 'Off';
   })();
 
-  const progressPercent = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
-
   // Next track in the queue (skips nothing — respects shuffle order already baked into queueIndex)
   const upNextTrack = queue.length > 0 ? queue[(queueIndex + 1) % queue.length] : undefined;
   const upNextIsCurrent = upNextTrack && currentTrack && upNextTrack.id === currentTrack.id && queue.length <= 1;
-
-  const formatTime = (secs: number) => {
-    if (isNaN(secs) || secs <= 0) return '0:00';
-    const m = Math.floor(secs / 60);
-    const s = Math.floor(secs % 60);
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
-  };
-
-  const seekFromClientX = (clientX: number, el: HTMLElement) => {
-    if (!duration || duration <= 0 || isGuestRestricted) return;
-    const rect = el.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    const targetSec = ratio * duration;
-    if (isOpenDjGuest) {
-      listenTogetherClient.requestRemoteControl('seek', { positionMs: Math.round(targetSec * 1000) });
-      return;
-    }
-    onSeek(targetSec);
-  };
-
-  const handleScrubberPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!duration || duration <= 0 || isGuestRestricted) return;
-    e.preventDefault();
-    seekFromClientX(e.clientX, e.currentTarget);
-    const el = e.currentTarget;
-    const onMove = (ev: PointerEvent) => seekFromClientX(ev.clientX, el);
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-  };
 
   const isSoundCloud = !!currentTrack
     && (currentTrack.source === 'soundcloud' || currentTrack.id.startsWith('sc-') || !!currentTrack.soundcloudUrl);
@@ -257,21 +282,21 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
 
   return (
     <>
-      {/* Floating Player Bar */}
-      <div 
-        className="fixed bottom-[calc(4.9rem+env(safe-area-inset-bottom))] lg:bottom-5 inset-x-3 lg:inset-x-auto lg:left-1/2 lg:-translate-x-1/2 z-50 lg:max-w-[860px] lg:w-auto"
+      {/* Floating Player Bar — anchored strictly inside main pane on lg+ so it never overlaps the 230px sidebar */}
+      <div
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-3.5 inset-x-3 lg:left-[230px] lg:right-0 lg:px-5 z-50 pointer-events-none flex justify-center"
         style={{ fontFamily: 'var(--music-font)' }}
       >
-        <div 
-          className="music-floating-pill rounded-3xl lg:rounded-full px-3.5 py-2 lg:px-5 lg:py-2.5 flex items-center justify-between gap-3 lg:gap-5 select-none transition-all shadow-[0_20px_50px_rgba(0,0,0,0.85)] border border-white/15 relative"
+        <div
+          className="pointer-events-auto music-floating-pill w-full lg:max-w-[650px] xl:max-w-[730px] rounded-2xl lg:rounded-full px-3 py-1.5 lg:px-4 lg:py-2 flex items-center justify-between gap-2.5 lg:gap-3.5 select-none relative"
         >
           {/* Mobile mini player */}
           {currentTrack && (
-            <div className="flex lg:hidden items-center justify-between gap-2.5 w-full min-h-[44px]">
+            <div className="flex lg:hidden items-center justify-between gap-2 w-full min-h-[40px]">
               <button
                 type="button"
                 onClick={() => setShowLyrics(true)}
-                className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer py-0.5 rounded-xl focus-visible:outline-2 focus-visible:outline-white"
+                className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer py-0.5 rounded-xl focus-visible:outline-2 focus-visible:outline-white"
                 aria-label={`Open full-screen player for ${currentTrack.title}`}
               >
                 <img
@@ -279,17 +304,17 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                   alt=""
                   referrerPolicy="no-referrer"
                   onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
-                  className="w-10 h-10 rounded-[8px] object-cover shadow-md border border-white/10"
+                  className="w-9 h-9 rounded-lg object-cover border border-white/10 shrink-0"
                 />
                 <div className="min-w-0 flex-1">
                   <p
-                    className={`text-[14px] font-semibold truncate leading-tight ${
+                    className={`text-[13px] font-semibold truncate leading-tight ${
                       playbackStatus === 'error' ? 'text-red-400' : 'text-white'
                     }`}
                   >
                     {currentTrack.title}
                   </p>
-                  <p className="text-[12px] text-[#98989d] truncate leading-tight mt-0.5">
+                  <p className="text-[11px] text-[#a1a1a6] truncate leading-tight mt-0.5">
                     {playbackStatus === 'error' ? 'Tap next to skip' : currentTrack.artist}
                   </p>
                 </div>
@@ -300,16 +325,16 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                   type="button"
                   onClick={handleTransportPlayPause}
                   disabled={isLoading || (isGuestRestricted && !canGuestSyncPlay)}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/10 active:scale-95 disabled:opacity-45 transition-all cursor-pointer"
+                  className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full hover:bg-white/10 active:scale-95 disabled:opacity-45 transition-all cursor-pointer"
                   aria-label={canGuestSyncPlay ? 'Sync audio to party' : isLoading ? 'Loading song' : isPlaying ? 'Pause' : 'Play'}
                   title={canGuestSyncPlay ? 'Tap to sync party audio' : isGuestRestricted ? 'Host controls playback' : isLoading ? 'Loading song...' : isPlaying ? 'Pause' : 'Play'}
                 >
                   {isLoading ? (
-                    <Loader2 className="w-5 h-5 text-white animate-spin" />
+                    <Loader2 className="w-4 h-4 text-white animate-spin" />
                   ) : isPlaying ? (
-                    <Pause className="w-5 h-5 fill-current" />
+                    <Pause className="w-4 h-4 fill-current" />
                   ) : (
-                    <Play className="w-5 h-5 fill-current ml-0.5" />
+                    <Play className="w-4 h-4 fill-current ml-0.5" />
                   )}
                 </button>
 
@@ -317,11 +342,11 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                   type="button"
                   onClick={handleTransportNext}
                   disabled={isGuestRestricted}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/10 active:scale-95 disabled:opacity-45 transition-all cursor-pointer"
+                  className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full hover:bg-white/10 active:scale-95 disabled:opacity-45 transition-all cursor-pointer"
                   aria-label="Next track"
                   title={isGuestRestricted ? 'Host controls playback' : 'Next Track'}
                 >
-                  <svg viewBox="0 0 24 16" className="w-6 h-4 fill-current" aria-hidden="true">
+                  <svg viewBox="0 0 24 16" className="w-5 h-3.5 fill-current" aria-hidden="true">
                     <path d="M1.5 2.4c0-.9.98-1.45 1.75-.98l8.1 5.1c.7.44.7 1.52 0 1.96l-8.1 5.1c-.77.47-1.75-.08-1.75-.98V2.4zM12.5 2.4c0-.9.98-1.45 1.75-.98l8.1 5.1c.7.44.7 1.52 0 1.96l-8.1 5.1c-.77.47-1.75-.08-1.75-.98V2.4z" />
                   </svg>
                 </button>
@@ -329,12 +354,10 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* DESKTOP (>= lg): Full Apple Music Floating Control Capsule                */}
-          {/* ========================================================================= */}
-          <div className="hidden lg:flex items-center justify-between gap-5 w-full">
+          {/* DESKTOP (>= lg): Compact Fluid Apple Music Floating Capsule */}
+          <div className="hidden lg:flex items-center justify-between gap-3 xl:gap-4 w-full min-w-0">
             {/* 1. LEFT: Transport Controls */}
-            <div className="flex items-center gap-2 shrink-0 text-[#98989d]">
+            <div className="flex items-center gap-1 xl:gap-1.5 shrink-0 text-[#a1a1a6]">
               {/* Shuffle */}
               <button
                 type="button"
@@ -420,33 +443,33 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
               </button>
             </div>
 
-            {/* 2. CENTER: Artwork (~8px radius) + Title/Artist + Micro Scrubber */}
-            <div className="flex items-center gap-3 min-w-0 flex-initial">
+            {/* 2. CENTER: Artwork + Fluid Title/Artist + Micro Scrubber */}
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 max-w-[280px]">
               {currentTrack ? (
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0 w-full">
                   <button
                     type="button"
                     onClick={() => setShowLyrics(true)}
                     aria-label="Expand full-screen player"
                     title="Expand Fullscreen Player"
-                    className="shrink-0 rounded-lg overflow-hidden shadow-md border border-white/10 cursor-pointer hover:opacity-85 transition-opacity focus-visible:outline-2 focus-visible:outline-white"
+                    className="shrink-0 rounded-lg overflow-hidden border border-white/10 cursor-pointer hover:opacity-85 transition-opacity focus-visible:outline-2 focus-visible:outline-white"
                   >
                     <img 
                       src={currentTrack.artwork || ARTWORK_PLACEHOLDER} 
                       alt="" 
                       referrerPolicy="no-referrer"
                       onError={(e) => { e.currentTarget.src = ARTWORK_PLACEHOLDER; }}
-                      className="w-10 h-10 object-cover block" 
+                      className="w-9 h-9 object-cover block" 
                     />
                   </button>
                   
-                  <div className="min-w-0 flex flex-col justify-center items-start pr-1 w-[236px]">
-                    <div className="flex items-center gap-1.5 w-full">
+                  <div className="min-w-0 flex-1 flex flex-col justify-center items-start">
+                    <div className="flex items-center gap-1.5 w-full min-w-0">
                       <button
                         type="button"
                         onClick={() => setShowLyrics(true)}
                         title={playbackStatus === 'error' ? 'This song failed to play — use → to skip' : 'Open Fullscreen Player'}
-                        className={`text-[13px] font-semibold truncate hover:underline text-left cursor-pointer leading-snug ${
+                        className={`text-[13px] font-semibold truncate hover:underline text-left cursor-pointer leading-tight ${
                           playbackStatus === 'error' ? 'text-red-400' : 'text-white'
                         }`}
                       >
@@ -459,14 +482,14 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                       )}
                       {isOfflineSaved && (
                         <span
-                          className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-mono font-bold border border-emerald-500/30 shrink-0"
+                          className="hidden xl:inline-block px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-mono font-bold border border-emerald-500/30 shrink-0"
                           title="Cached on device for offline playback"
                         >
                           OFFLINE
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1 text-[11px] text-[#98989d] w-full min-w-0 leading-snug">
+                    <div className="flex items-center gap-1 text-[11px] text-[#a1a1a6] w-full min-w-0 leading-tight mt-0.5">
                       <button
                         type="button"
                         onClick={openArtist}
@@ -474,17 +497,17 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                         className="hover:text-white hover:underline truncate text-left cursor-pointer"
                       >
                         {playbackStatus === 'error'
-                          ? 'Playback failed — press → or tap next to skip'
+                          ? 'Playback failed — press → to skip'
                           : resolving === 'artist' ? 'Opening…' : currentTrack.artist}
                       </button>
                       {currentTrack.album && playbackStatus !== 'error' && (
                         <>
-                          <span className="text-[#55555f] shrink-0">·</span>
+                          <span className="hidden xl:inline text-[#6e6e73] shrink-0">·</span>
                           <button
                             type="button"
                             onClick={openAlbum}
                             title="Go to album"
-                            className="hover:text-white hover:underline truncate text-left cursor-pointer"
+                            className="hidden xl:inline hover:text-white hover:underline truncate text-left cursor-pointer"
                           >
                             {resolving === 'album' ? 'Opening…' : currentTrack.album}
                           </button>
@@ -492,35 +515,22 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                       )}
                     </div>
 
-                    {/* Sleek integrated micro-scrubber (click or drag to seek) + remaining time */}
-                    <div className="flex items-center gap-2 mt-1.5 w-full">
-                      <div 
-                        onPointerDown={handleScrubberPointerDown}
-                        className="flex-1 h-[3px] hover:h-[5px] bg-white/15 rounded-full cursor-pointer transition-all overflow-hidden relative group touch-none"
-                        title={`Seek playback (${formatTime(currentTime)} / ${formatTime(duration)})`}
-                      >
-                        <div 
-                          className="h-full bg-white rounded-full transition-all group-hover:bg-white"
-                          style={{ width: `${progressPercent}%` }}
-                        />
-                      </div>
-                      {duration > 0 && (
-                        <span className="text-[10px] font-mono text-white/40 tabular-nums shrink-0 w-9 text-right select-none">
-                          -{formatTime(Math.max(0, duration - currentTime))}
-                        </span>
-                      )}
-                    </div>
+                    <FloatingScrubber
+                      onSeek={onSeek}
+                      isGuestRestricted={isGuestRestricted}
+                      isOpenDjGuest={isOpenDjGuest}
+                    />
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-xs text-[#98989d] px-2">
+                <div className="flex items-center gap-2 text-xs text-[#a1a1a6] px-2">
                   <span>Select a song to play</span>
                 </div>
               )}
             </div>
 
             {/* 3. RIGHT: Star, More Options Popover, Lyrics, Queue, Volume Control */}
-            <div className="relative flex items-center gap-2 shrink-0 text-[#98989d]">
+            <div className="relative flex items-center gap-1 xl:gap-1.5 shrink-0 text-[#a1a1a6]">
               {/* Star Favorite */}
               <button
                 type="button"
@@ -879,7 +889,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({
                   step={0.01}
                   value={isMuted ? 0 : volume}
                   onChange={(e) => setVolume(Number(e.target.value))}
-                  className="am-volume"
+                  className="am-volume hidden xl:block"
                   style={{ ['--vol' as string]: `${(isMuted ? 0 : volume) * 100}%` } as React.CSSProperties}
                   aria-label="Volume"
                 />

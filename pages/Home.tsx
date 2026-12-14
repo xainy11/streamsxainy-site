@@ -108,13 +108,24 @@ const InteractiveRow = React.memo(({
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
 
+  const checkScrollRafRef = useRef(0);
   const checkScroll = () => {
-    if (scrollRef.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
-      setCanScrollLeft(scrollLeft > 20);
-      setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 20);
-    }
+    if (checkScrollRafRef.current) return;
+    checkScrollRafRef.current = requestAnimationFrame(() => {
+      checkScrollRafRef.current = 0;
+      if (scrollRef.current) {
+        const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
+        const nextLeft = scrollLeft > 20;
+        const nextRight = scrollLeft < scrollWidth - clientWidth - 20;
+        setCanScrollLeft((prev) => (prev === nextLeft ? prev : nextLeft));
+        setCanScrollRight((prev) => (prev === nextRight ? prev : nextRight));
+      }
+    });
   };
+
+  useEffect(() => () => {
+    if (checkScrollRafRef.current) cancelAnimationFrame(checkScrollRafRef.current);
+  }, []);
 
   const scroll = (direction: 'left' | 'right') => {
     if (scrollRef.current) {
@@ -129,6 +140,7 @@ const InteractiveRow = React.memo(({
   if (!items || items.length === 0) return null;
 
   return (
+    <div style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 380px' }}>
     <Reveal className="mb-12 relative group/row">
       <div className="flex items-end justify-between mb-4 px-4 sm:px-6">
         <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
@@ -183,6 +195,7 @@ const InteractiveRow = React.memo(({
         <div className="w-4 shrink-0" />
       </div>
     </Reveal>
+    </div>
   );
 });
 
@@ -236,6 +249,7 @@ const Top10Showcase = React.memo(({
   };
 
   return (
+    <div style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 340px' }}>
     <Reveal className="mb-12 relative group/top10 z-10">
       {/* Shared SVG gradient definitions for rank numerals (dark & light theme reactive) */}
       <svg aria-hidden="true" className="absolute w-0 h-0 overflow-hidden pointer-events-none">
@@ -344,7 +358,7 @@ const Top10Showcase = React.memo(({
                   <svg
                     viewBox={isDoubleDigit ? '0 0 166 140' : isNarrowOne ? '0 0 70 140' : '0 0 98 140'}
                     preserveAspectRatio="xMidYMax meet"
-                    className="w-full h-full overflow-visible drop-shadow-[0_10px_20px_rgba(0,0,0,0.65)] transition-all duration-300"
+                    className="w-full h-full overflow-visible"
                   >
                     {isDoubleDigit ? (
                       <>
@@ -440,6 +454,7 @@ const Top10Showcase = React.memo(({
         <div className="w-4 shrink-0" />
       </div>
     </Reveal>
+    </div>
   );
 });
 
@@ -765,32 +780,36 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
             onMouseEnter={() => setIsHeroHovered(true)}
             onMouseLeave={() => setIsHeroHovered(false)}
           >
-            {/* Backdrop Images with Smooth Cross-Fade */}
+            {/* Backdrop Images — only keep current & adjacent slide mounted so GPU doesn't decode 6 huge textures at once */}
             <div className="absolute inset-0 z-0 overflow-hidden">
-              {featuredList.map((item, idx) => (
-                <div
-                  key={`${item.media_type || 'hero'}-${item.id}`}
-                  className={`absolute inset-0 transition-opacity duration-700 ease-out ${
-                    idx === heroIndex ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                  }`}
-                >
-                  <img
-                    src={`${TMDB_BACKDROP_W1280}${item.backdrop_path}`}
-                    srcSet={item.backdrop_path ? `${TMDB_BACKDROP_W780}${item.backdrop_path} 780w, ${TMDB_BACKDROP_W1280}${item.backdrop_path} 1280w` : undefined}
-                    sizes="(max-width: 1280px) 100vw, 1280px"
-                    alt={item.title || item.name}
-                    referrerPolicy="no-referrer"
-                    loading={idx === 0 ? 'eager' : 'lazy'}
-                    decoding="async"
-                    {...(idx === 0 ? ({ fetchpriority: 'high' } as any) : {})}
-                    onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = BACKDROP_FALLBACK_SVG;
-                    }}
-                    className="w-full h-full object-cover object-[center_22%]"
-                  />
-                </div>
-              ))}
+              {featuredList.map((item, idx) => {
+                const prevIdx = (heroIndex - 1 + featuredList.length) % featuredList.length;
+                if (idx !== heroIndex && idx !== prevIdx) return null;
+                return (
+                  <div
+                    key={`${item.media_type || 'hero'}-${item.id}`}
+                    className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+                      idx === heroIndex ? 'opacity-100 z-[1]' : 'opacity-0 z-0 pointer-events-none'
+                    }`}
+                  >
+                    <img
+                      src={`${TMDB_BACKDROP_W1280}${item.backdrop_path}`}
+                      srcSet={item.backdrop_path ? `${TMDB_BACKDROP_W780}${item.backdrop_path} 780w, ${TMDB_BACKDROP_W1280}${item.backdrop_path} 1280w` : undefined}
+                      sizes="(max-width: 1280px) 100vw, 1280px"
+                      alt={item.title || item.name}
+                      referrerPolicy="no-referrer"
+                      loading={idx === 0 ? 'eager' : 'lazy'}
+                      decoding="async"
+                      {...(idx === 0 ? ({ fetchpriority: 'high' } as any) : {})}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = BACKDROP_FALLBACK_SVG;
+                      }}
+                      className="w-full h-full object-cover object-[center_22%]"
+                    />
+                  </div>
+                );
+              })}
 
               {/* Self-contained bottom-left cinematic scrim (crisp in both Light and Dark page modes) */}
               <div
@@ -805,7 +824,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
             <button
               type="button"
               onClick={goToPrevHero}
-              className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 text-white items-center justify-center opacity-0 group-hover/hero:opacity-100 backdrop-blur-md transition-all cursor-pointer"
+              className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-black/65 hover:bg-black/85 border border-white/15 text-white items-center justify-center opacity-0 group-hover/hero:opacity-100 transition-opacity cursor-pointer"
               aria-label="Previous Spotlight"
             >
               <ChevronLeft className="w-5 h-5" />
@@ -813,7 +832,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
             <button
               type="button"
               onClick={goToNextHero}
-              className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 text-white items-center justify-center opacity-0 group-hover/hero:opacity-100 backdrop-blur-md transition-all cursor-pointer"
+              className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 z-30 w-10 h-10 rounded-full bg-black/65 hover:bg-black/85 border border-white/15 text-white items-center justify-center opacity-0 group-hover/hero:opacity-100 transition-opacity cursor-pointer"
               aria-label="Next Spotlight"
             >
               <ChevronRight className="w-5 h-5" />

@@ -245,7 +245,7 @@ export const MusicModule: React.FC = () => {
 
   return (
     <div 
-      className="music-shell h-full w-full flex bg-[#0f0f0f] text-[#ffffff] relative overflow-hidden"
+      className="music-shell h-full w-full flex bg-[#161618] text-[#f5f5f7] relative overflow-hidden"
       style={{ fontFamily: 'var(--music-font)' }}
     >
       {/* Full-Height Left Sidebar */}
@@ -257,7 +257,7 @@ export const MusicModule: React.FC = () => {
       />
 
       {/* Main Content Scroll View */}
-      <main className="flex-1 min-w-0 h-full overflow-y-auto px-4 sm:px-8 pt-3 sm:pt-6 am-scrollbar bg-black lg:bg-[#0f0f0f] pb-[172px] lg:pb-[140px]">
+      <main className="flex-1 min-w-0 h-full overflow-y-auto px-4 sm:px-8 pt-3 sm:pt-6 am-scrollbar bg-[#161618] pb-[152px] lg:pb-[108px]">
         {/* Mobile top navigation header */}
         <div className="lg:hidden flex items-center justify-between pt-1 pb-2 shrink-0">
           <button

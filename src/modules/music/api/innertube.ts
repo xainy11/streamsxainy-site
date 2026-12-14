@@ -171,7 +171,7 @@ async function resolveServerStreamUrl(videoId: string): Promise<{ url: string; i
   if (!videoId || !/^[\w-]{11}$/.test(videoId) || typeof window === 'undefined') return null;
   try {
     const res = await fetch(`/api/stream?id=${encodeURIComponent(videoId)}`, {
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(5500),
     });
     if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) return null;
     const data = await res.json();

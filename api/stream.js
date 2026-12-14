@@ -131,62 +131,99 @@ const INNERTUBE_CLIENTS = [
 ];
 
 async function resolveFromInnerTube(videoId) {
-  for (const profile of INNERTUBE_CLIENTS) {
-    try {
-      const r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          ...profile.headers,
-        },
-        body: JSON.stringify({
-          videoId,
-          context: { client: profile.client },
-          contentCheckOk: true,
-          racyCheckOk: true,
-        }),
-        signal: AbortSignal.timeout(7000),
-      });
-      if (!r.ok) continue;
-      const data = await r.json();
-      if (data?.playabilityStatus?.status !== 'OK') continue;
-      const best = pickBestAudioFormat(data?.streamingData?.adaptiveFormats);
-      if (best?.url) {
+  try {
+    return await Promise.any(
+      INNERTUBE_CLIENTS.map(async (profile) => {
+        const r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            ...profile.headers,
+          },
+          body: JSON.stringify({
+            videoId,
+            context: { client: profile.client },
+            contentCheckOk: true,
+            racyCheckOk: true,
+          }),
+          signal: AbortSignal.timeout(4500),
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const data = await r.json();
+        if (data?.playabilityStatus?.status !== 'OK') throw new Error('unplayable');
+        const best = pickBestAudioFormat(data?.streamingData?.adaptiveFormats);
+        if (!best?.url) throw new Error('no audio url');
         return {
           url: best.url,
           mimeType: best.mimeType || 'audio/mp4',
           bitrate: Number(best.bitrate) || 0,
           source: `youtube-${profile.name.toLowerCase()}`,
         };
-      }
-    } catch {}
+      })
+    );
+  } catch {
+    return null;
   }
-  return null;
 }
 
 async function resolveFromPiped(videoId) {
-  for (const base of PIPED_INSTANCES) {
-    try {
-      const r = await fetch(`${base}/streams/${videoId}`, {
-        signal: AbortSignal.timeout(4500),
-      });
-      if (!r.ok) continue;
-      const data = await r.json();
-      const streams = (data.audioStreams || []).filter((s) => s && typeof s.url === 'string' && s.url.startsWith('https://'));
-      const mp4 = streams.filter((s) => /mp4|m4a/i.test(s.mimeType || s.format || '')).sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
-      const best = mp4[0] || streams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))[0];
-      if (best?.url) {
+  try {
+    return await Promise.any(
+      PIPED_INSTANCES.map(async (base) => {
+        const r = await fetch(`${base}/streams/${videoId}`, {
+          signal: AbortSignal.timeout(3500),
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const data = await r.json();
+        const streams = (data.audioStreams || []).filter((s) => s && typeof s.url === 'string' && s.url.startsWith('https://'));
+        const mp4 = streams.filter((s) => /mp4|m4a/i.test(s.mimeType || s.format || '')).sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+        const best = mp4[0] || streams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))[0];
+        if (!best?.url) throw new Error('no stream');
         return {
           url: best.url,
           mimeType: best.mimeType || 'audio/mp4',
           bitrate: Number(best.bitrate) || 0,
           source: 'piped',
         };
-      }
-    } catch {}
+      })
+    );
+  } catch {
+    return null;
   }
-  return null;
+}
+
+async function resolveFastStream(videoId) {
+  const innerPromise = resolveFromInnerTube(videoId);
+  let settled = false;
+  let pipedTimer = null;
+
+  const pipedHeadStartPromise = new Promise((resolve) => {
+    pipedTimer = setTimeout(() => {
+      if (settled) return resolve(null);
+      resolveFromPiped(videoId).then(resolve);
+    }, 600);
+  });
+
+  try {
+    const first = await Promise.any([
+      innerPromise.then((res) => {
+        if (!res?.url) throw new Error('innertube empty');
+        return res;
+      }),
+      pipedHeadStartPromise.then((res) => {
+        if (!res?.url) throw new Error('piped empty');
+        return res;
+      }),
+    ]);
+    settled = true;
+    if (pipedTimer) clearTimeout(pipedTimer);
+    return first;
+  } catch {
+    settled = true;
+    if (pipedTimer) clearTimeout(pipedTimer);
+    return null;
+  }
 }
 
 async function proxyAudioStream(req, res, targetUrl) {
@@ -306,7 +343,7 @@ export default async function handler(req, res) {
     });
   }
 
-  const resolved = (await resolveFromInnerTube(id)) || (await resolveFromPiped(id));
+  const resolved = await resolveFastStream(id);
   if (resolved?.url) {
     if (STREAM_CACHE.size >= STREAM_CACHE_MAX) {
       STREAM_CACHE.delete(STREAM_CACHE.keys().next().value);
