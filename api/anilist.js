@@ -59,7 +59,7 @@ export default async function handler(req, res) {
           headers: {
             'Content-Type': 'application/json',
             'Accept': 'application/json',
-            'User-Agent': 'StreamHub/1.0 (+https://xainy.me)',
+            'User-Agent': 'Xainy/1.0 (+https://xainy.me)',
           },
           body: serialized,
         });

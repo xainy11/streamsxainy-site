@@ -45,6 +45,7 @@ import {
   decideGuestStateSyncAction,
 } from '../api/listenTogether';
 import { useListenTogetherStore } from '../store/useListenTogetherStore';
+import { emitPlaybackNotice } from '../../../../services/playbackNotice';
 
 interface QuickStream {
   url: string;
@@ -917,6 +918,7 @@ export const GlobalMusicRuntime: React.FC = () => {
                   label: `${m.quality || 'High'}${m.provider ? ` · ${m.provider}` : ''}`,
                   isLossless: false,
                 });
+                emitPlaybackNotice(`Switched to backup source${m.provider ? ` (${m.provider})` : ''}`, 'warning');
                 finishLoadedPlayback('hires');
                 return;
               }
@@ -933,6 +935,7 @@ export const GlobalMusicRuntime: React.FC = () => {
               await engineRef.current.loadStream(audiusStream, false, currentTrack.id);
               if (!isCancelled) {
                 useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'Audius', isLossless: false });
+                emitPlaybackNotice('Switched to Audius backup stream', 'warning');
                 finishLoadedPlayback('audius');
                 return;
               }
@@ -953,6 +956,7 @@ export const GlobalMusicRuntime: React.FC = () => {
           await engineRef.current.loadStream(fallbackStream, false, currentTrack.id);
           if (!isCancelled) {
             useMusicPlayerStore.getState().setActiveStreamInfo({ label: 'Apple Preview (30s)', isLossless: false });
+            emitPlaybackNotice('Playing 30s preview (full stream unavailable)', 'warning');
             finishLoadedPlayback('fallback');
           }
           return;

@@ -49,7 +49,7 @@ import {
 import type { ContinueWatchingItem, IPTVChannel, TMDBResult } from '../types';
 import type { MusicTrack, Playlist } from '../src/modules/music/types';
 
-const PREFS_UPDATED_KEY = 'streamhub_prefs_client_updated_at';
+const PREFS_UPDATED_KEY = 'xainy_prefs_client_updated_at';
 
 export interface CloudSyncUser {
   uid: string;
@@ -472,7 +472,7 @@ function attachListeners(user: User) {
             if (typeof remote.autoplayNext === 'boolean') {
               setStoredAutoplayNext(remote.autoplayNext);
             }
-            window.dispatchEvent(new Event('streamhub:settings-changed'));
+            window.dispatchEvent(new Event('xainy:settings-changed'));
             replaceMusicSyncData({
               audioQuality: remote.audioQuality,
               autoplayRadio: remote.autoplayRadio,
@@ -666,8 +666,8 @@ export function initCloudSync(): void {
     schedulePush(900);
   };
 
-  window.addEventListener('streamhub_storage_update', onStorageMutation);
-  window.addEventListener('streamhub:settings-changed', onPrefsMutation);
+  window.addEventListener('xainy_storage_update', onStorageMutation);
+  window.addEventListener('xainy:settings-changed', onPrefsMutation);
   window.addEventListener('bitchord:library-updated', onStorageMutation);
   window.addEventListener('bitchord:sync-dirty', (ev: Event) => {
     const reason = (ev as CustomEvent<{ reason?: string }>)?.detail?.reason;

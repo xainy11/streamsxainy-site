@@ -15,15 +15,19 @@
  *   GET /api/hires-stream?health=1               → per-provider status
  */
 
-import { searchAll, resolveStream } from '../server/hires/router.js';
+import { searchAll, resolveStream, getProviderBreakerStatus } from '../server/hires/router.js';
+import {
+  getCorsHeaders,
+  isAuthorizedCaller,
+  checkRateLimit,
+  verifyProxySignature,
+} from '../server/security.js';
 
-const json = (res, status, body, extraHeaders = {}) => {
+const json = (req, res, status, body, extraHeaders = {}) => {
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    ...getCorsHeaders(req, { methods: 'GET, OPTIONS', headers: 'Content-Type, Range' }),
     ...extraHeaders,
   };
   res.writeHead(status, headers);
@@ -74,6 +78,7 @@ async function health() {
       'Internet Archive',
     ],
     providers: checks,
+    breakers: getProviderBreakerStatus(),
   };
 }
 
@@ -139,7 +144,7 @@ function sanitizeAttachmentFilename(rawName) {
  */
 async function proxyStream(req, res, targetUrl, { download = false, filename = '' } = {}) {
   if (!isProxyableHost(targetUrl)) {
-    return json(res, 403, { error: 'host not allowed' });
+    return json(req, res, 403, { error: 'host not allowed' });
   }
   const headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
@@ -165,13 +170,13 @@ async function proxyStream(req, res, targetUrl, { download = false, filename = '
     req.off?.('close', abortOnClose);
     res.off?.('close', abortOnClose);
     if (res.headersSent || res.writableEnded) return;
-    return json(res, 502, { error: `upstream unreachable: ${err?.message || err}` });
+    return json(req, res, 502, { error: `upstream unreachable: ${err?.message || err}` });
   }
   clearTimeout(connectTimer);
 
   const outHeaders = {
     'Content-Type': upstream.headers.get('content-type') || 'application/octet-stream',
-    'Access-Control-Allow-Origin': '*',
+    ...getCorsHeaders(req, { methods: 'GET, OPTIONS', headers: 'Content-Type, Range' }),
     'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, Content-Disposition',
     'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes',
     'Cache-Control': 'no-store',
@@ -225,45 +230,60 @@ async function proxyStream(req, res, targetUrl, { download = false, filename = '
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      ...getCorsHeaders(req, { methods: 'GET, OPTIONS', headers: 'Content-Type, Range' }),
       'Access-Control-Max-Age': '86400',
     });
     return res.end();
   }
   if (req.method !== 'GET') {
-    return json(res, 405, { error: 'method not allowed' }, { Allow: 'GET, OPTIONS' });
+    return json(req, res, 405, { error: 'method not allowed' }, { Allow: 'GET, OPTIONS' });
   }
 
   const url = new URL(req.url, 'http://localhost');
 
   const proxyTarget = url.searchParams.get('proxy');
   if (proxyTarget) {
+    const rate = checkRateLimit(req, { bucket: 'hires-proxy', maxRequests: 180, windowMs: 60_000 });
+    if (!rate.allowed) {
+      return json(req, res, 429, { error: 'too many requests' }, { 'Retry-After': String(rate.retryAfterSec) });
+    }
+    const validSig = verifyProxySignature(proxyTarget, url.searchParams.get('exp'), url.searchParams.get('sig'));
+    if (!validSig && !isAuthorizedCaller(req)) {
+      return json(req, res, 403, { error: 'forbidden origin' });
+    }
     return proxyStream(req, res, proxyTarget, {
       download: url.searchParams.get('download') === '1',
       filename: url.searchParams.get('filename') || '',
     });
   }
 
+  if (!isAuthorizedCaller(req)) {
+    return json(req, res, 403, { error: 'forbidden origin' });
+  }
+
+  const rate = checkRateLimit(req, { bucket: 'hires-api', maxRequests: 60, windowMs: 60_000 });
+  if (!rate.allowed) {
+    return json(req, res, 429, { error: 'too many requests' }, { 'Retry-After': String(rate.retryAfterSec) });
+  }
+
   if (url.searchParams.get('health') === '1') {
     try {
-      return json(res, 200, await health());
+      return json(req, res, 200, await health());
     } catch (err) {
-      return json(res, 500, { ok: false, error: String(err?.message || err) });
+      return json(req, res, 500, { ok: false, error: String(err?.message || err) });
     }
   }
 
   const directId = url.searchParams.get('id');
   if (directId) {
     const stream = await resolveStream(directId, url.searchParams.get('quality'));
-    if (!stream) return json(res, 404, { error: 'not available' });
-    return json(res, 200, stream);
+    if (!stream) return json(req, res, 404, { error: 'not available' });
+    return json(req, res, 200, stream);
   }
 
   const query = url.searchParams.get('q') || '';
   if (!query.trim()) {
-    return json(res, 200, {
+    return json(req, res, 200, {
       name: 'xainy-hires',
       description: 'Multi-source lossless FLAC resolver with automatic failover',
       endpoints: ['?q=', '?id=', '?health=1'],
@@ -272,8 +292,8 @@ export default async function handler(req, res) {
 
   try {
     const { tracks, perSource } = await searchAll(query, url.searchParams.get('quality'));
-    return json(res, 200, { tracks }, { 'X-Addon-Sources': encodeURIComponent(JSON.stringify(perSource)) });
+    return json(req, res, 200, { tracks }, { 'X-Addon-Sources': encodeURIComponent(JSON.stringify(perSource)) });
   } catch (err) {
-    return json(res, 200, { tracks: [], error: String(err?.message || err) });
+    return json(req, res, 200, { tracks: [], error: String(err?.message || err) });
   }
 }

@@ -20,7 +20,7 @@ import {
   saveProgress,
   removeFromProgress,
 } from '../services/storage';
-import { pauseMusicForVideo } from '../services/musicAutoPause';
+import { pauseMusicForVideo, resumeMusicAfterVideo } from '../services/musicAutoPause';
 import {
   resolveMediaImageUrl,
   formatPlaybackClock,
@@ -30,7 +30,9 @@ import {
 } from '../services/homeHelpers';
 import { TMDBResult, MediaType, ContinueWatchingItem } from '../types';
 import { MediaCard } from '../components/MediaCard';
+import { ContinueHubMusicCard } from '../components/ContinueHubMusicCard';
 import { StreamingProvidersShowcase } from '../components/StreamingProvidersShowcase';
+import { useMusicPlayerStore } from '../src/modules/music/store/useMusicPlayerStore';
 import {
   TMDB_BACKDROP_W1280,
   TMDB_BACKDROP_W780,
@@ -508,6 +510,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
   const [isHeroHovered, setIsHeroHovered] = useState(false);
   const [isHeroPaused, setIsHeroPaused] = useState(false);
   const [continueWatchingList, setContinueWatchingList] = useState<ContinueWatchingItem[]>([]);
+  const hasMusicContinue = useMusicPlayerStore((s) => Boolean(s.currentTrack || s.recentlyPlayed.length > 0));
   const [selectedTrailerKey, setSelectedTrailerKey] = useState<string | null>(null);
   const [selectedTrailerTitle, setSelectedTrailerTitle] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -530,10 +533,10 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
       setContinueWatchingList(getProgress());
     };
     syncProgress();
-    window.addEventListener('streamhub_storage_update', syncProgress);
+    window.addEventListener('xainy_storage_update', syncProgress);
     window.addEventListener('storage', syncProgress);
     return () => {
-      window.removeEventListener('streamhub_storage_update', syncProgress);
+      window.removeEventListener('xainy_storage_update', syncProgress);
       window.removeEventListener('storage', syncProgress);
     };
   }, []);
@@ -586,6 +589,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
     const handleHeroKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && selectedTrailerKey) {
         setSelectedTrailerKey(null);
+        resumeMusicAfterVideo();
         return;
       }
       const activeTag = document.activeElement?.tagName;
@@ -738,7 +742,10 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
       {selectedTrailerKey && (
         <div
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-fade-in"
-          onClick={() => setSelectedTrailerKey(null)}
+          onClick={() => {
+            setSelectedTrailerKey(null);
+            resumeMusicAfterVideo();
+          }}
         >
           <div
             className="relative w-full max-w-4xl bg-black rounded-2xl overflow-hidden shadow-2xl border border-white/15"
@@ -751,7 +758,10 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedTrailerKey(null)}
+                onClick={() => {
+                  setSelectedTrailerKey(null);
+                  resumeMusicAfterVideo();
+                }}
                 className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
                 aria-label="Close trailer"
               >
@@ -1032,17 +1042,19 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
           </div>
         </div>
 
-        {/* Continue Watching Row (Fixed AniList URL resolution + Keyboard Accessible) */}
-        {continueWatchingList.length > 0 && activeCategory === 'all' && (
+        {/* Unified Continue Hub (Movies/TV/Anime + Last Played Music) */}
+        {(continueWatchingList.length > 0 || hasMusicContinue) && activeCategory === 'all' && (
           <Reveal className="mb-10 animate-fade-in">
             <div className="flex items-end justify-between mb-4 px-4 sm:px-6 gap-3">
               <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text-main)] tracking-tight">
-                Continue Watching
+                Continue
               </h2>
               <div className="flex items-center gap-3 shrink-0">
-                <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
-                  {continueWatchingList.length} saved
-                </span>
+                {continueWatchingList.length > 0 && (
+                  <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
+                    {continueWatchingList.length} saved
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => navigate('/library')}
@@ -1055,6 +1067,7 @@ export const Home: React.FC<HomeProps> = ({ onSelect }) => {
             </div>
 
             <div className="flex overflow-x-auto space-x-4 px-4 sm:px-6 pb-4 custom-scrollbar scroll-smooth snap-x snap-proximity">
+              <ContinueHubMusicCard />
               {continueWatchingList.map((cw) => {
                 const percent = computeWatchProgressPercent(cw.progress, cw.currentTime, cw.duration);
                 const timeText = formatPlaybackClock(cw.currentTime);

@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎬 StreamHub
+# 🎬 Xainy
 
 ### Cinema, Anime, Live TV, Sports & Hi-Res Music — All in One Hub
 *A cinema-grade progressive web app with multi-server playback, real FLAC streaming, live sports feeds, IPTV, and social listening.*
@@ -18,7 +18,7 @@
 
 ## 🌟 Overview
 
-**StreamHub** aggregates movies, TV, anime, live sports, IPTV channels, and a full music streaming module into one fast, themeable interface. Playback uses third-party embed providers with automatic failover and per-user health tracking, while the music module streams real lossless audio through a multi-provider resolver.
+**Xainy** aggregates movies, TV, anime, live sports, IPTV channels, and a full music streaming module into one fast, themeable interface. Playback uses third-party embed providers with automatic failover and per-user health tracking, while the music module streams real lossless audio through a multi-provider resolver.
 
 ---
 
@@ -157,7 +157,7 @@ Developed and maintained by **Anas**:
 
 ## ⚖️ Legal Disclaimer
 
-StreamHub is a media discovery and playback-aggregation tool. It does not host, upload, or store video files or copyrighted material on its own servers; playback is provided through third-party embed providers. Music streaming resolves public catalog sources and your own connected accounts (YouTube Music / Spotify via the companion extension). Please review our [DMCA Policy](/dmca), [Privacy Policy](/privacy), and [Terms of Service](/terms), and consult local copyright laws before use.
+Xainy is a media discovery and playback-aggregation tool. It does not host, upload, or store video files or copyrighted material on its own servers; playback is provided through third-party embed providers. Music streaming resolves public catalog sources and your own connected accounts (YouTube Music / Spotify via the companion extension). Please review our [DMCA Policy](/dmca), [Privacy Policy](/privacy), and [Terms of Service](/terms), and consult local copyright laws before use.
 
 ---
 

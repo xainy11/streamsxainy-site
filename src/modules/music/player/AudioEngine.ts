@@ -1,7 +1,29 @@
-// @ts-ignore
-import shaka from 'shaka-player/dist/shaka-player.compiled';
 import { MusicTrack } from '../types';
 import { SteeredClock } from './SteeredClock';
+
+let shakaPromise: Promise<any> | null = null;
+let shakaPolyfillsInstalled = false;
+
+async function loadShaka(): Promise<any | null> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+  if (!shakaPromise) {
+    // @ts-ignore — shaka compiled bundle ships without bundled TS decls
+    shakaPromise = import('shaka-player/dist/shaka-player.compiled')
+      .then((m) => {
+        const lib = m?.default ?? m;
+        if (lib?.polyfill && !shakaPolyfillsInstalled) {
+          lib.polyfill.installAll();
+          shakaPolyfillsInstalled = true;
+        }
+        return lib?.Player?.isBrowserSupported?.() ? lib : null;
+      })
+      .catch(() => {
+        shakaPromise = null;
+        return null;
+      });
+  }
+  return shakaPromise;
+}
 
 export interface AudioEngineCallbacks {
   onTimeUpdate?: (currentTime: number, duration?: number) => void;
@@ -157,7 +179,6 @@ export class MusicAudioEngine {
     this.ytReadyPromise = new Promise<boolean>(resolve => { this.resolveYtReady = resolve; });
 
     this.attachPrimaryLifecycleListeners();
-    this.initShaka();
     this.setupMediaSessionHandlers();
     this.initYouTubePlayer();
   }
@@ -321,8 +342,10 @@ export class MusicAudioEngine {
     } catch {}
   }
 
-  private ensureNextShaka(): Promise<any> {
-    if (this.nextShaka) return Promise.resolve(this.nextShaka);
+  private async ensureNextShaka(): Promise<any> {
+    if (this.nextShaka) return this.nextShaka;
+    const shaka = await loadShaka();
+    if (!shaka) return null;
     const player = new shaka.Player();
     player.configure({
       streaming: {
@@ -395,43 +418,41 @@ export class MusicAudioEngine {
   }
 
 
-  private initShaka() {
+  private async ensurePrimaryShaka(): Promise<any> {
+    if (this.player) return this.player;
+    const shaka = await loadShaka();
+    if (!shaka) return null;
     try {
-      if (typeof window !== 'undefined' && shaka && shaka.polyfill) {
-        shaka.polyfill.installAll();
-        if (shaka.Player && shaka.Player.isBrowserSupported()) {
-          this.isShakaSupported = true;
-          this.player = new shaka.Player();
-          this.player.configure({
-            streaming: {
-              bufferingGoal: 30,
-              rebufferingGoal: 4,
-              retryParameters: {
-                maxAttempts: 4,
-                baseDelay: 500,
-                backoffFactor: 2,
-                fuzzFactor: 0.4,
-                timeout: 15000,
-              },
-            },
-            manifest: {
-              dash: {
-                ignoreMinBufferTime: true,
-              },
-            },
-          });
-          this.player.addEventListener?.('error', () => {
-            if (this.activeMode === 'html5' && this.activeSlot === 'a') {
-              this.callbacks?.onStatusChange?.('error');
-            }
-          });
-          this.player.attach(this.audioElement).catch((err: any) => {
-            console.warn('Failed to attach Shaka Player to audio element:', err);
-          });
+      this.isShakaSupported = true;
+      this.player = new shaka.Player();
+      this.player.configure({
+        streaming: {
+          bufferingGoal: 30,
+          rebufferingGoal: 4,
+          retryParameters: {
+            maxAttempts: 4,
+            baseDelay: 500,
+            backoffFactor: 2,
+            fuzzFactor: 0.4,
+            timeout: 15000,
+          },
+        },
+        manifest: {
+          dash: {
+            ignoreMinBufferTime: true,
+          },
+        },
+      });
+      this.player.addEventListener?.('error', () => {
+        if (this.activeMode === 'html5' && this.activeSlot === 'a') {
+          this.callbacks?.onStatusChange?.('error');
         }
-      }
+      });
+      await this.player.attach(this.audioElement);
+      return this.player;
     } catch (err) {
       console.warn('Shaka Player initialization skipped, falling back to progressive audio:', err);
+      return null;
     }
   }
 
@@ -701,7 +722,7 @@ export class MusicAudioEngine {
 
     if (isDash) {
       try {
-        const player = isSlotB ? await this.ensureNextShaka() : this.player;
+        const player = isSlotB ? await this.ensureNextShaka() : await this.ensurePrimaryShaka();
         if (token !== this.loadToken) return;
         if (player) {
           await player.attach(el);

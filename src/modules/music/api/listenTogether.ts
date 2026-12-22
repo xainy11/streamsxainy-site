@@ -1,11 +1,11 @@
-import type { RealtimeChannel } from '@supabase/supabase-js';
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import {
   PartyMember,
   PartyState,
   MusicTrack,
   PartyRoomSettings,
 } from '../types';
-import { supabase, isAppCacheConfigured } from '../../../lib/appCache';
+import { getSupabaseClient, isAppCacheConfigured } from '../../../lib/appCache';
 
 /**
  * Listen Together — real-time synchronized listening over Supabase Realtime.
@@ -285,6 +285,7 @@ export class ListenTogetherClient {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private intentionalLeave = false;
   private visibilityListenerBound = false;
+  private supabaseClient: SupabaseClient | null = null;
 
   public static getInstance(): ListenTogetherClient {
     if (!ListenTogetherClient.instance) {
@@ -352,7 +353,9 @@ export class ListenTogetherClient {
     hostName: string,
     initialSettings?: Partial<PartyRoomSettings>
   ): Promise<{ code?: string; error?: string }> {
-    if (!supabase) return { error: 'Listen Together is not configured on this deployment.' };
+    const client = await getSupabaseClient();
+    if (!client) return { error: 'Listen Together is not configured on this deployment.' };
+    this.supabaseClient = client;
     this.leaveParty();
 
     this.intentionalLeave = false;
@@ -391,7 +394,9 @@ export class ListenTogetherClient {
   }
 
   public async joinParty(code: string, memberName: string): Promise<{ success: boolean; error?: string }> {
-    if (!supabase) return { success: false, error: 'Listen Together is not configured on this deployment.' };
+    const client = await getSupabaseClient();
+    if (!client) return { success: false, error: 'Listen Together is not configured on this deployment.' };
+    this.supabaseClient = client;
     const cleanCode = code.trim().toUpperCase();
     if (!isValidPartyCode(cleanCode)) {
       return { success: false, error: 'Enter the 6-character party code.' };
@@ -437,7 +442,7 @@ export class ListenTogetherClient {
     const code = this.partyCode;
     this.intentionalLeave = true;
 
-    if (this.channel && supabase && !silent) {
+    if (this.channel && this.supabaseClient && !silent) {
       try {
         if (wasHost && code) {
           this.channel.send({
@@ -482,9 +487,9 @@ export class ListenTogetherClient {
       this.syncInterval = null;
     }
     this.clearBurstTimers();
-    if (this.channel && supabase) {
+    if (this.channel && this.supabaseClient) {
       try {
-        supabase.removeChannel(this.channel);
+        this.supabaseClient.removeChannel(this.channel);
       } catch {}
     }
     this.channel = null;
@@ -701,7 +706,7 @@ export class ListenTogetherClient {
     this.subscribed = false;
     this.connectOutcome = 'pending';
     const channelName = `lt-party-${code}`;
-    const channel = supabase!.channel(channelName, {
+    const channel = this.supabaseClient!.channel(channelName, {
       config: {
         presence: { key: this.memberId },
         broadcast: { self: false, ack: false },
@@ -842,11 +847,11 @@ export class ListenTogetherClient {
     this.emit('connecting', { role: this.isHost ? 'host' : 'guest', reconnecting: true });
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      if (this.intentionalLeave || !this.partyCode || !supabase) return;
+      if (this.intentionalLeave || !this.partyCode || !this.supabaseClient) return;
       const code = this.partyCode;
       if (this.channel) {
         try {
-          supabase.removeChannel(this.channel);
+          this.supabaseClient.removeChannel(this.channel);
         } catch {}
         this.channel = null;
       }

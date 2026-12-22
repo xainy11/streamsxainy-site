@@ -18,7 +18,9 @@ import { fetchSubtitles, cueIndexAt, SUBTITLE_LANGUAGES, SubtitleTrack } from '.
 import { fetchScraperStreams, ScraperEmbed } from '../services/scraperStreams';
 import { MediaType, TMDBResult, Stream } from '../types';
 import { TMDB_POSTER_BASE, TMDB_IMAGE_BASE, TMDB_PROFILE_BASE, TMDB_BACKDROP_W1280 } from '../constants';
-import { pauseMusicForVideo } from '../services/musicAutoPause';
+import { pauseMusicForVideo, resumeMusicAfterVideo } from '../services/musicAutoPause';
+import { emitPlaybackNotice } from '../services/playbackNotice';
+import { WatchPartyPanel } from '../components/WatchPartyPanel';
 
 const getThemeHex = () => {
   const colors: Record<string, string> = {
@@ -72,12 +74,15 @@ export const VidyPlayer: React.FC = () => {
   const providerStorageKey = `vidy:provider:${mediaType}:${id}`;
   const initialServer = searchParams.get('server') as ProviderId;
   const [addonVersion, setAddonVersion] = useState(0);
+  const [isWatchPartyOpen, setIsWatchPartyOpen] = useState(false);
+  const [watchPartyActive, setWatchPartyActive] = useState(false);
+  const [watchPartyCount, setWatchPartyCount] = useState(0);
   useEffect(() => {
     const syncAddons = () => setAddonVersion(v => v + 1);
-    window.addEventListener('streamhub:settings-changed', syncAddons);
+    window.addEventListener('xainy:settings-changed', syncAddons);
     window.addEventListener('storage', syncAddons);
     return () => {
-      window.removeEventListener('streamhub:settings-changed', syncAddons);
+      window.removeEventListener('xainy:settings-changed', syncAddons);
       window.removeEventListener('storage', syncAddons);
     };
   }, []);
@@ -85,6 +90,12 @@ export const VidyPlayer: React.FC = () => {
   useEffect(() => {
     pauseMusicForVideo();
   }, [mediaTypeParam, idParam, seasonParam, episodeParam]);
+
+  useEffect(() => {
+    return () => {
+      resumeMusicAfterVideo();
+    };
+  }, []);
 
   const availableProviders = useMemo(() => {
     void addonVersion;
@@ -626,14 +637,18 @@ export const VidyPlayer: React.FC = () => {
       const next = order[(idx + 1) % order.length];
       setAnimeProvider(next.id);
       if (persistChoice) safeStorageSet('vidy:anime-provider', next.id);
-      showToast(message || (manual ? `Switched to ${next.name}` : `Stream timed out — trying ${next.name}`));
+      const msg = message || (manual ? `Switched to ${next.name}` : `Stream timed out — trying ${next.name}`);
+      showToast(msg);
+      if (!manual) emitPlaybackNotice(msg, 'warning');
     } else {
       const order = movieProviderOrder;
       const idx = order.findIndex(p => p.id === provider);
       const next = order[(idx + 1) % order.length];
       setProviderState(next.id);
       if (persistChoice) safeStorageSet(providerStorageKey, next.id);
-      showToast(message || (manual ? `Switched to ${next.name}` : `Stream timed out — trying ${next.name}`));
+      const msg = message || (manual ? `Switched to ${next.name}` : `Stream timed out — trying ${next.name}`);
+      showToast(msg);
+      if (!manual) emitPlaybackNotice(msg, 'warning');
     }
     if (manual) failoverAttempts.current = 0;
     setIsLoading(true);
@@ -1117,6 +1132,24 @@ export const VidyPlayer: React.FC = () => {
               aria-label="Theater Mode"
             >
               {isTheaterMode ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            </button>
+
+            {/* Watch Party */}
+            <button
+              type="button"
+              onClick={() => setIsWatchPartyOpen(v => !v)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                isWatchPartyOpen || watchPartyActive
+                  ? 'bg-[rgb(var(--primary-color))]/15 text-[rgb(var(--primary-color))] border-[rgb(var(--primary-color))]/40'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--bg-input)]/70 hover:bg-[var(--bg-hover)] border-[var(--border-color)]'
+              }`}
+              title="Watch Party"
+              aria-label="Watch Party"
+            >
+              <Users className="w-4 h-4" />
+              {watchPartyActive && watchPartyCount > 0 && (
+                <span className="font-mono tabular-nums">{watchPartyCount}</span>
+              )}
             </button>
 
             {/* Keyboard Shortcuts Dialog Trigger */}
@@ -2059,6 +2092,24 @@ export const VidyPlayer: React.FC = () => {
           </div>
         </div>
       )}
+      <WatchPartyPanel
+        isOpen={isWatchPartyOpen}
+        onClose={() => setIsWatchPartyOpen(false)}
+        title={isEpisode ? `${title} · S${season}E${episode}` : title}
+        getCurrentTimeSec={() => lastSavedTime.current || 0}
+        onRemoteSync={(payload) => {
+          emitPlaybackNotice(
+            payload.action === 'pause'
+              ? `Watch Party paused at ${formatResumeTime(payload.timeSec)}`
+              : `Watch Party jumped to ${formatResumeTime(payload.timeSec)}`,
+            'info'
+          );
+        }}
+        onActiveChange={(active, count) => {
+          setWatchPartyActive(active);
+          setWatchPartyCount(count);
+        }}
+      />
     </main>
   );
 };

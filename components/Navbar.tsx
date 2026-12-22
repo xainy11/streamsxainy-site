@@ -6,6 +6,7 @@ import {
   Flame, Trophy, Tv, Music2, Bookmark, PanelLeft
 } from 'lucide-react';
 import { CommandSearchModal } from './CommandSearchModal';
+import { NavbarNowPlayingPill } from './NavbarNowPlayingPill';
 import { TMDBResult, MediaType } from '../types';
 import { preloadRoute } from '../services/routePreloader';
 import { getWatchlist } from '../services/storage';
@@ -68,10 +69,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
     };
     updateCount();
     window.addEventListener('storage', updateCount);
-    window.addEventListener('streamhub_storage_update', updateCount);
+    window.addEventListener('xainy_storage_update', updateCount);
     return () => {
       window.removeEventListener('storage', updateCount);
-      window.removeEventListener('streamhub_storage_update', updateCount);
+      window.removeEventListener('xainy_storage_update', updateCount);
     };
   }, [location.pathname]);
 
@@ -228,6 +229,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSettings, currentMode, onT
 
             {/* Right Controls */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <NavbarNowPlayingPill />
               <button
                 type="button"
                 onClick={() => setIsCommandOpen(true)}

@@ -93,6 +93,19 @@ export default defineConfig(({ mode }) => {
       cssMinify: true,
       minify: 'esbuild',
       chunkSizeWarningLimit: 1200,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('/firebase/')) return 'vendor-firebase';
+            if (id.includes('/@supabase/')) return 'vendor-supabase';
+            if (id.includes('/shaka-player/')) return 'vendor-shaka';
+            if (id.includes('/hls.js/')) return 'vendor-hls';
+            if (id.includes('/youtubei.js/')) return 'vendor-youtubei';
+            return undefined;
+          },
+        },
+      },
     },
   };
 });

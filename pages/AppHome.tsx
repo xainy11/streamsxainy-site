@@ -167,7 +167,7 @@ export const AppHome: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => window.dispatchEvent(new Event('streamhub:open-settings'))}
+          onClick={() => window.dispatchEvent(new Event('xainy:open-settings'))}
           className="p-2 rounded-lg bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
           aria-label="Open settings"
         >

@@ -24,7 +24,7 @@ export interface FootballLogoResolveOptions {
 
 const INDEX_URL = 'https://football-logos.cc/ac-v3.json';
 const ASSETS_BASE = 'https://assets.football-logos.cc';
-const CACHE_NAME = 'streamhub-football-logos-v1';
+const CACHE_NAME = 'xainy-football-logos-v1';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const RETRY_DELAY_MS = 60 * 1000;
 
@@ -462,7 +462,7 @@ async function readCachedIndexJson(): Promise<FootballLogoEntry[] | null> {
     const cache = await caches.open(CACHE_NAME);
     const cached = await cache.match(INDEX_URL);
     if (!cached) return null;
-    const fetchedAt = Number(cached.headers.get('x-streamhub-fetched-at') || '0');
+    const fetchedAt = Number(cached.headers.get('x-xainy-fetched-at') || '0');
     if (fetchedAt && Date.now() - fetchedAt > CACHE_TTL_MS) return null;
     const data = await cached.json();
     return Array.isArray(data) ? data : null;
@@ -480,7 +480,7 @@ async function writeCachedIndexJson(rawText: string): Promise<void> {
       new Response(rawText, {
         headers: {
           'content-type': 'application/json',
-          'x-streamhub-fetched-at': String(Date.now()),
+          'x-xainy-fetched-at': String(Date.now()),
         },
       })
     );

@@ -1,13 +1,11 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 /**
  * Shared Supabase client + public `app_cache` table helpers.
  *
- * The cache table is a dumb key→JSON store with expiry, used to share
- * expensive lookups (YouTube videoIds, durations, search results) across
- * visitors and survive refreshes. No auth required — anon key only.
- *
- * Requires the `app_cache` table (see supabase/schema.sql).
+ * Lazily imports `@supabase/supabase-js` only when VITE_SUPABASE_URL and
+ * VITE_SUPABASE_ANON_KEY are configured so users without Supabase don't pay
+ * the SDK bundle/parse cost on initial load.
  */
 
 const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
@@ -17,31 +15,41 @@ const SUPABASE_ANON_KEY = metaEnv.VITE_SUPABASE_ANON_KEY || '';
 export const isAppCacheConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
 const globalForSupabase = globalThis as typeof globalThis & {
-  __streamhubSupabaseClient?: SupabaseClient | null;
+  __xainySupabaseClient?: SupabaseClient | null;
+  __xainySupabasePromise?: Promise<SupabaseClient | null> | null;
 };
 
-function getOrCreateSupabaseClient(): SupabaseClient | null {
+export async function getSupabaseClient(): Promise<SupabaseClient | null> {
   if (!isAppCacheConfigured) return null;
-  if (!globalForSupabase.__streamhubSupabaseClient) {
-    globalForSupabase.__streamhubSupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      realtime: { params: { eventsPerSecond: 10 } },
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-        storageKey: 'streamhub-anon-cache',
-      },
-    });
+  if (globalForSupabase.__xainySupabaseClient) {
+    return globalForSupabase.__xainySupabaseClient;
   }
-  return globalForSupabase.__streamhubSupabaseClient;
+  if (!globalForSupabase.__xainySupabasePromise) {
+    globalForSupabase.__xainySupabasePromise = import('@supabase/supabase-js')
+      .then(({ createClient }) => {
+        const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          realtime: { params: { eventsPerSecond: 10 } },
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+            storageKey: 'xainy-anon-cache',
+          },
+        });
+        globalForSupabase.__xainySupabaseClient = client;
+        return client;
+      })
+      .catch(() => {
+        globalForSupabase.__xainySupabasePromise = null;
+        return null;
+      });
+  }
+  return globalForSupabase.__xainySupabasePromise;
 }
-
-export const supabase: SupabaseClient | null = getOrCreateSupabaseClient();
-
-const client = supabase;
 
 /** Read a cached JSON value. Returns null on miss, expiry, or any error. */
 export async function cacheGet<T = unknown>(key: string): Promise<T | null> {
+  const client = await getSupabaseClient();
   if (!client) return null;
   try {
     const { data, error } = await client
@@ -59,9 +67,13 @@ export async function cacheGet<T = unknown>(key: string): Promise<T | null> {
 
 /** Fire-and-forget cache write. Never throws, never blocks callers. */
 export function cacheSet(key: string, value: unknown, ttlMs: number): void {
-  if (!client) return;
+  if (!isAppCacheConfigured) return;
   const expiresAt = new Date(Date.now() + ttlMs).toISOString();
-  void Promise.resolve(
-    client.from('app_cache').upsert({ key, value, expires_at: expiresAt })
-  ).then(() => {}).catch(() => {});
+  void getSupabaseClient()
+    .then((client) => {
+      if (!client) return;
+      return client.from('app_cache').upsert({ key, value, expires_at: expiresAt });
+    })
+    .then(() => {})
+    .catch(() => {});
 }

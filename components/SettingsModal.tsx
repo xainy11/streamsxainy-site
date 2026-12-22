@@ -100,7 +100,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     // Apply instantly — App listens for this event and re-reads stored prefs
     document.documentElement.setAttribute('data-theme', currentMode);
     document.documentElement.classList.toggle('dark', currentMode === 'dark');
-    window.dispatchEvent(new Event('streamhub:settings-changed'));
+    window.dispatchEvent(new Event('xainy:settings-changed'));
 
     setSaved(true);
     setTimeout(() => {

@@ -16,6 +16,13 @@ import {
   signOutCloud,
   syncNow,
 } from '../../../../services/cloudSync';
+import {
+  useOfflineCacheStore,
+  initOfflineCache,
+  cachePlaylistOffline,
+  clearAllOfflineTracks,
+  formatOfflineBytes,
+} from '../api/offlineCache';
 
 /** localStorage keys that make up "your music data" for export/import */
 const MUSIC_DATA_KEYS = [
@@ -101,6 +108,59 @@ export const SettingsRoute: React.FC = () => {
   const cloudSyncing = useCloudSyncStore(s => s.isSyncing);
   const cloudLastSyncedAt = useCloudSyncStore(s => s.lastSyncedAt);
   const cloudError = useCloudSyncStore(s => s.error);
+
+  const offlineEntries = useOfflineCacheStore(s => s.entries);
+  const offlineTotalBytes = useOfflineCacheStore(s => s.totalBytes);
+  const [offlineBusy, setOfflineBusy] = useState(false);
+  const [offlineProgress, setOfflineProgress] = useState<{ done: number; total: number } | null>(null);
+  const [storageEstimate, setStorageEstimate] = useState<{ usage: number; quota: number } | null>(null);
+
+  useEffect(() => {
+    void initOfflineCache();
+    if (navigator.storage?.estimate) {
+      navigator.storage.estimate()
+        .then((est) => {
+          if (typeof est.usage === 'number' && typeof est.quota === 'number' && est.quota > 0) {
+            setStorageEstimate({ usage: est.usage, quota: est.quota });
+          }
+        })
+        .catch(() => {});
+    }
+  }, [offlineTotalBytes]);
+
+  const handleCacheRecent20 = async () => {
+    const recent = useMusicPlayerStore.getState().recentlyPlayed.slice(0, 20);
+    if (!recent.length) {
+      setNotice({ message: 'Play a few tracks first to cache them offline.', type: 'error' });
+      return;
+    }
+    setOfflineBusy(true);
+    setOfflineProgress({ done: 0, total: recent.length });
+    try {
+      const result = await cachePlaylistOffline(recent, (done, total) => {
+        setOfflineProgress({ done, total });
+      });
+      setNotice({
+        message: `Offline cache updated: ${result.cached} added, ${result.skipped} already saved${result.failed ? `, ${result.failed} unavailable` : ''}.`,
+        type: 'success',
+      });
+    } catch {
+      setNotice({ message: 'Failed to cache recent tracks offline.', type: 'error' });
+    } finally {
+      setOfflineBusy(false);
+      setOfflineProgress(null);
+    }
+  };
+
+  const handleClearOffline = async () => {
+    setOfflineBusy(true);
+    try {
+      await clearAllOfflineTracks();
+      setNotice({ message: 'Cleared all offline cached audio.', type: 'success' });
+    } finally {
+      setOfflineBusy(false);
+    }
+  };
 
   // Check Spotify auth state
   useEffect(() => {
@@ -216,11 +276,11 @@ export const SettingsRoute: React.FC = () => {
   const handleExportMusicData = () => {
     const data: Record<string, string | null> = {};
     for (const key of MUSIC_DATA_KEYS) data[key] = localStorage.getItem(key);
-    const blob = new Blob([JSON.stringify({ app: 'streamhub-music', exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'xainy-music', exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `streamhub-music-backup-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `xainy-music-backup-${new Date().toISOString().split('T')[0]}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -659,6 +719,63 @@ export const SettingsRoute: React.FC = () => {
             </div>
           </div>
         </Row>
+      </Section>
+
+      {/* OFFLINE AUDIO STORAGE */}
+      <Section
+        icon={<Download className="w-4 h-4 text-[#FA2D48]" />}
+        title="Offline Audio Storage"
+        desc="Save recently played tracks locally for instant, offline-ready playback"
+      >
+        <div className="p-5 space-y-4">
+          <div className="flex items-center justify-between gap-4 text-xs">
+            <span className="text-white font-semibold tabular-nums">
+              {offlineEntries.length} track{offlineEntries.length === 1 ? '' : 's'} cached · {formatOfflineBytes(offlineTotalBytes)}
+            </span>
+            {storageEstimate && (
+              <span className="text-[#a3a3a3] font-mono text-[11px] tabular-nums">
+                {formatOfflineBytes(storageEstimate.usage)} / {formatOfflineBytes(storageEstimate.quota)} browser quota
+              </span>
+            )}
+          </div>
+          <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#FA2D48] transition-all duration-300"
+              style={{
+                width: `${
+                  storageEstimate && storageEstimate.quota > 0
+                    ? Math.min(100, Math.max(offlineTotalBytes > 0 ? 2 : 0, (offlineTotalBytes / Math.min(storageEstimate.quota, 512 * 1024 * 1024)) * 100))
+                    : Math.min(100, (offlineTotalBytes / (250 * 1024 * 1024)) * 100)
+                }%`,
+              }}
+            />
+          </div>
+          {offlineProgress && (
+            <p className="text-[11px] text-[#a3a3a3] font-mono tabular-nums">
+              Caching track {offlineProgress.done} of {offlineProgress.total}…
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={offlineBusy}
+              onClick={() => void handleCacheRecent20()}
+              className="px-4 py-2 rounded-xl bg-white hover:bg-white/90 disabled:opacity-50 text-black text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{offlineBusy && offlineProgress ? 'Caching…' : 'Cache Last 20 Played'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={offlineBusy || offlineEntries.length === 0}
+              onClick={() => void handleClearOffline()}
+              className="px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 disabled:opacity-40 text-rose-300 border border-rose-500/25 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear Offline Audio</span>
+            </button>
+          </div>
+        </div>
       </Section>
 
       {/* YOUR DATA */}

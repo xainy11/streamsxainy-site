@@ -4,12 +4,18 @@ import { deezer } from './providers/deezer.js';
 import { archive } from './providers/archive.js';
 import { kugou, joox, migu } from './providers/meting.js';
 import { streamCache, createCache } from './cache.js';
+import { createCircuitBreaker } from '../circuitBreaker.js';
 
 // Public lossless/high sources (Monochrome, Netease, Meting, Internet Archive)
 const AUDIO_SOURCES = [monochrome, netease, kugou, joox, migu, archive];
 const CATALOGUE_SOURCES = [monochrome, netease, deezer, kugou, joox, migu, archive];
 
+const providerBreaker = createCircuitBreaker({ failureThreshold: 3, cooldownMs: 5 * 60 * 1000 });
 const metaCache = createCache(60 * 60 * 1000, 2000);
+
+export function getProviderBreakerStatus() {
+  return providerBreaker.getSnapshot();
+}
 
 function decodeRow(row) {
   const { _isrc, _hiRes, _maxSampleRate, ...rest } = row;
@@ -24,17 +30,25 @@ function tierKey(raw) {
 }
 
 export async function searchAll(query, quality) {
-  const results = await Promise.allSettled(CATALOGUE_SOURCES.map((p) => p.search(query, quality)));
+  const activeSources = CATALOGUE_SOURCES.filter((p) => !providerBreaker.isOpen(p.id));
+  const sourcesToQuery = activeSources.length ? activeSources : CATALOGUE_SOURCES;
+  const results = await Promise.allSettled(sourcesToQuery.map((p) => p.search(query, quality)));
   const tracks = [];
   const seen = new Set();
   const perSource = {};
   for (let i = 0; i < results.length; i++) {
-    const provider = CATALOGUE_SOURCES[i];
+    const provider = sourcesToQuery[i];
     const result = results[i];
-    if (result.status === 'rejected' || !result.value?.tracks?.length) {
-      perSource[provider.id] = { ok: result.status === 'fulfilled', count: 0 };
+    if (result.status === 'rejected') {
+      providerBreaker.recordFailure(provider.id, result.reason);
+      perSource[provider.id] = { ok: false, count: 0 };
       continue;
     }
+    if (!result.value?.tracks?.length) {
+      perSource[provider.id] = { ok: true, count: 0 };
+      continue;
+    }
+    providerBreaker.recordSuccess(provider.id);
     perSource[provider.id] = { ok: true, count: result.value.tracks.length };
     for (const row of result.value.tracks) {
       const key = `${row.title.toLowerCase()}|${row.artist.toLowerCase()}|${row.duration || ''}`;
@@ -59,11 +73,16 @@ export async function resolveStream(id, quality) {
   const cached = streamCache.get(`final:${raw}:${tierKey(quality)}`);
   if (cached !== undefined) return cached;
   const own = AUDIO_SOURCES.find((p) => p.id === providerId);
-  if (own) {
+  if (own && !providerBreaker.isOpen(own.id)) {
     try {
       const resolved = await own.resolve(raw, quality);
-      if (resolved) return streamCache.set(`final:${raw}:${tierKey(quality)}`, resolved);
-    } catch {}
+      if (resolved) {
+        providerBreaker.recordSuccess(own.id);
+        return streamCache.set(`final:${raw}:${tierKey(quality)}`, resolved);
+      }
+    } catch (err) {
+      providerBreaker.recordFailure(own.id, err);
+    }
   }
   const cross = await crossResolve(raw, quality);
   if (cross) return streamCache.set(`final:${raw}:${tierKey(quality)}`, cross);
@@ -84,18 +103,27 @@ async function crossResolve(id, quality) {
     .replace(/\s*[\(\[](?:feat|ft|with|prod)[^)\]]*[\)\]]/gi, '')
     .trim();
   const query = `${meta.artist} ${cleanTitle || meta.title}`.trim();
-  const candidates = AUDIO_SOURCES.filter((p) => p.id !== providerId);
+  const activeCandidates = AUDIO_SOURCES.filter((p) => p.id !== providerId && !providerBreaker.isOpen(p.id));
+  const candidates = activeCandidates.length ? activeCandidates : AUDIO_SOURCES.filter((p) => p.id !== providerId);
   const probes = await Promise.allSettled(candidates.map((source) => source.search(query, quality)));
   for (let i = 0; i < candidates.length; i++) {
     const source = candidates[i];
     const probe = probes[i];
-    if (probe.status !== 'fulfilled') continue;
+    if (probe.status !== 'fulfilled') {
+      providerBreaker.recordFailure(source.id, probe.reason);
+      continue;
+    }
     const best = pickBestMatch(probe.value?.tracks || [], meta);
     if (!best) continue;
     try {
       const resolved = await source.resolve(best.id, quality);
-      if (resolved) return resolved;
-    } catch {}
+      if (resolved) {
+        providerBreaker.recordSuccess(source.id);
+        return resolved;
+      }
+    } catch (err) {
+      providerBreaker.recordFailure(source.id, err);
+    }
   }
   return null;
 }

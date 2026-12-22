@@ -6,7 +6,7 @@ import { loadFootballLogosIndex } from './footballLogos';
 const ESPN_API_BASE = 'https://site.api.espn.com/apis/v2/sports/soccer';
 const ESPN_SCOREBOARD_BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 
-// Map StreamHub league IDs to Football-Data.org competition codes
+// Map Xainy league IDs to Football-Data.org competition codes
 export const FD_LEAGUE_MAP: Record<string, string> = {
   laliga: 'PD',
   pl: 'PL',
@@ -16,7 +16,7 @@ export const FD_LEAGUE_MAP: Record<string, string> = {
   ucl: 'CL'
 };
 
-// Map StreamHub league IDs to ESPN soccer slugs (unlimited fallback)
+// Map Xainy league IDs to ESPN soccer slugs (unlimited fallback)
 export const ESPN_LEAGUE_MAP: Record<string, string> = {
   laliga: 'esp.1',
   pl: 'eng.1',
@@ -188,7 +188,7 @@ export const getLiveLeagueStandings = async (leagueId: string, forceRefresh = fa
   void loadFootballLogosIndex();
   const fallbackTable = LEAGUE_TABLES.find(l => l.id === leagueId) || LEAGUE_TABLES[0];
 
-  const lsKey = `streamhub_standings_v2_${leagueId}`;
+  const lsKey = `xainy_standings_v2_${leagueId}`;
   if (forceRefresh) {
     delete standingsMemoryCache[leagueId];
     try {

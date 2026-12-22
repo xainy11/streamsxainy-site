@@ -31,10 +31,10 @@ export const Library: React.FC<LibraryProps> = ({ onSelect }) => {
 
   useEffect(() => {
     loadData();
-    window.addEventListener('streamhub_storage_update', loadData);
+    window.addEventListener('xainy_storage_update', loadData);
     window.addEventListener('storage', loadData);
     return () => {
-      window.removeEventListener('streamhub_storage_update', loadData);
+      window.removeEventListener('xainy_storage_update', loadData);
       window.removeEventListener('storage', loadData);
     };
   }, []);

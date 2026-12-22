@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Hls from 'hls.js';
+import type Hls from 'hls.js';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -334,57 +334,79 @@ export const DirectVideoPlayer: React.FC<DirectVideoPlayerProps> = ({
     const isHls = HLS_URL_RE.test(url);
     let recoveredOnce = false;
 
-    if (isHls && Hls.isSupported()) {
-      video.removeAttribute('src');
-      const hls = new Hls({
-        enableWorker: true,
-        lowLatencyMode: false,
-        maxBufferLength: 60,
-      });
-      hlsRef.current = hls;
-      hls.loadSource(url);
-      hls.attachMedia(video);
-
-      hls.on(Hls.Events.MANIFEST_PARSED, (_evt, data) => {
-        const levels = (data.levels || [])
-          .map((lvl, index) => ({
-            index,
-            height: lvl.height || 0,
-            label: lvl.height ? `${lvl.height}p` : `Track ${index + 1}`,
-          }))
-          .sort((a, b) => b.height - a.height);
-        setHlsLevels(levels);
-        video.volume = volume;
-        video.muted = muted;
-        video.playbackRate = playbackRate;
-        void video.play().catch(() => {});
-      });
-
-      hls.on(Hls.Events.LEVEL_SWITCHED, () => {
-        if (hls.autoLevelEnabled) setSelectedHlsLevel(-1);
-      });
-
-      hls.on(Hls.Events.ERROR, (_evt, data) => {
-        if (!data.fatal) return;
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && !recoveredOnce) {
-          recoveredOnce = true;
-          hls.startLoad();
+    if (isHls) {
+      let cancelled = false;
+      let activeHls: Hls | null = null;
+      const startHls = async () => {
+        const mod = await import('hls.js').catch(() => null);
+        if (cancelled) return;
+        const HlsCtor = mod?.default;
+        if (!HlsCtor || !HlsCtor.isSupported()) {
+          video.src = url;
+          video.load();
+          video.volume = volume;
+          video.muted = muted;
+          video.playbackRate = playbackRate;
+          void video.play().catch(() => {});
           return;
         }
-        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recoveredOnce) {
-          recoveredOnce = true;
-          hls.recoverMediaError();
-          return;
-        }
-        setHasError(true);
-        setIsBuffering(false);
-        setErrorDetail('HLS stream failed to load or was blocked by CORS.');
-        onStreamFailure?.('error');
-      });
+        video.removeAttribute('src');
+        const hls = new HlsCtor({
+          enableWorker: true,
+          lowLatencyMode: false,
+          maxBufferLength: 60,
+        });
+        activeHls = hls;
+        hlsRef.current = hls;
+        hls.loadSource(url);
+        hls.attachMedia(video);
+
+        hls.on(HlsCtor.Events.MANIFEST_PARSED, (_evt, data) => {
+          const levels = (data.levels || [])
+            .map((lvl, index) => ({
+              index,
+              height: lvl.height || 0,
+              label: lvl.height ? `${lvl.height}p` : `Track ${index + 1}`,
+            }))
+            .sort((a, b) => b.height - a.height);
+          setHlsLevels(levels);
+          video.volume = volume;
+          video.muted = muted;
+          video.playbackRate = playbackRate;
+          void video.play().catch(() => {});
+        });
+
+        hls.on(HlsCtor.Events.LEVEL_SWITCHED, () => {
+          if (hls.autoLevelEnabled) setSelectedHlsLevel(-1);
+        });
+
+        hls.on(HlsCtor.Events.ERROR, (_evt, data) => {
+          if (!data.fatal) return;
+          if (data.type === HlsCtor.ErrorTypes.NETWORK_ERROR && !recoveredOnce) {
+            recoveredOnce = true;
+            hls.startLoad();
+            return;
+          }
+          if (data.type === HlsCtor.ErrorTypes.MEDIA_ERROR && !recoveredOnce) {
+            recoveredOnce = true;
+            hls.recoverMediaError();
+            return;
+          }
+          setHasError(true);
+          setIsBuffering(false);
+          setErrorDetail('HLS stream failed to load or was blocked by CORS.');
+          onStreamFailure?.('error');
+        });
+      };
+
+      void startHls();
 
       return () => {
-        hls.destroy();
-        if (hlsRef.current === hls) hlsRef.current = null;
+        cancelled = true;
+        if (activeHls) {
+          activeHls.destroy();
+          if (hlsRef.current === activeHls) hlsRef.current = null;
+        }
       };
     }
 

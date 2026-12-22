@@ -74,12 +74,16 @@ export const getExpectedMatchDurationMs = (category?: string): number => {
   return 4 * 60 * 60 * 1000;
 };
 
+export const getMatchUniqueId = (match: SportsMatch): string => {
+  return match.id || btoa(`${match.title}-${match.date}-${match.category || ''}`).slice(0, 16);
+};
+
 let cachedMatches: SportsMatch[] = [];
 let lastMatchesFetchTime = 0;
 const MATCHES_CACHE_TTL = 30 * 1000; // 30 seconds cache
 
 /**
- * Normalize category to standard StreamHub category keys
+ * Normalize category to standard Xainy category keys
  */
 const normalizeCategory = (cat?: string): string => {
   const c = (cat || '').toLowerCase();

@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Type check
+        run: bun run lint
+
+      - name: Run server & unit tests
+        run: |
+          bun test server/security.test.js
+          bunx tsx --test services/*.test.ts src/modules/music/api/*.test.ts src/modules/music/player/*.test.ts src/modules/music/store/*.test.ts src/modules/music/utils/*.test.ts
+
+      - name: Production build
+        run: bun run build

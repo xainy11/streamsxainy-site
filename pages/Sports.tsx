@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   getAllMatches,
   getExpectedMatchDurationMs,
+  getMatchUniqueId,
   isLiveMatchStatus,
   isMatchFinished,
   normalizeTeamToken,
@@ -33,7 +34,11 @@ import { REGIONS, RegionOption } from '../constants/regions';
 import { getLiveLeagueStandings, getLeagueTopScorers } from '../services/footballApi';
 import { getTeamBrand } from '../data/clubLogos';
 import { TeamLogo, LeagueLogo } from '../components/TeamLogo';
-import { useSyncedClock, formatMatchCountdown, getSyncedNow } from '../services/clockSync';
+import { useSyncedClock, getSyncedNow } from '../services/clockSync';
+import { MatchCountdown } from '../components/sports/MatchCountdown';
+import { MyTeamsStrip } from '../components/sports/MyTeamsStrip';
+import { playScoreAlertSound, requestNotificationPermission } from '../components/sports/alerts';
+import { getTeamTactics, type TacticalPlayer, type TeamTactics } from '../components/sports/tactical';
 import { SportsMultiviewModal } from '../components/SportsMultiviewModal';
 import { Reveal } from '../components/Reveal';
 
@@ -185,10 +190,6 @@ const getLiveMatchMinute = (dateNum: number, category?: string, nowMs = Date.now
 
 const getSportIcon = (_cat?: string) => null;
 
-const getMatchUniqueId = (match: SportsMatch): string => {
-  return match.id || btoa(`${match.title}-${match.date}-${match.category || ''}`).slice(0, 16);
-};
-
 // Check if match involves Moroccan clubs or Atlas Lions
 const isMoroccanMatch = (m: SportsMatch): boolean => {
   return false;
@@ -217,89 +218,7 @@ const useScoreFlash = (score?: { home: number; away: number } | null): boolean =
   return flash;
 };
 
-const MatchCountdown = React.memo(({ date, now }: { date: number; now: number }) => {
-  const countdown = useMemo(() => formatMatchCountdown(date, now), [date, now]);
 
-  if (!countdown.isUpcoming) {
-    return (
-      <span className="flex items-center gap-1.5 text-[11px] font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400 bg-amber-500/12 px-2.5 py-1 rounded-lg border border-amber-500/25 whitespace-nowrap">
-        <Timer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" /> Starting Soon
-      </span>
-    );
-  }
-
-  return (
-    <span className="flex items-center gap-1.5 text-[11px] font-mono font-bold tabular-nums text-amber-600 dark:text-amber-400 bg-amber-500/12 px-2.5 py-1 rounded-lg border border-amber-500/25 whitespace-nowrap">
-      <Timer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" /> {countdown.shortLabel}
-    </span>
-  );
-});
-
-
-// Interactive Goal, Kickoff & Alert Audio Chimes (Web Audio API - no external assets)
-const playScoreAlertSound = (type: 'goal' | 'kickoff' | 'preview' = 'goal') => {
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    if (type === 'goal') {
-      // Fanfare goal chime (C5 -> E5 -> G5)
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(523.25, ctx.currentTime);
-      osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.12);
-      osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.24);
-      gain.gain.setValueAtTime(0.22, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.65);
-    } else if (type === 'kickoff') {
-      // Friendly kickoff alert chime (A4 -> A5)
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(440, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.45);
-    } else {
-      // Subtle toggle preview beep (E5)
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(659.25, ctx.currentTime);
-      gain.gain.setValueAtTime(0.12, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.25);
-    }
-  } catch {
-    // Audio context not allowed or failed
-  }
-};
-
-const requestNotificationPermission = async (): Promise<boolean> => {
-  if (typeof window === 'undefined' || !('Notification' in window)) return false;
-  try {
-    if (Notification.permission === 'granted') return true;
-    if (Notification.permission !== 'denied') {
-      const permission = await Notification.requestPermission();
-      return permission === 'granted';
-    }
-  } catch {
-    return false;
-  }
-  return false;
-};
 
 
 const getStandingsForm = (teamName: string, standings?: LeagueTeamStanding[]): ('W' | 'D' | 'L')[] => {
@@ -322,276 +241,7 @@ const getWinProbability = (match: SportsMatch): { home: number; draw: number; aw
   return { home: homePct, draw: drawPct, away: awayPct };
 };
 
-// ============================================================================
-// TACTICAL LINEUPS & SQUAD FORMATIONS ENGINE
-// ============================================================================
-interface TacticalPlayer {
-  num: number;
-  name: string;
-  pos: 'GK' | 'DF' | 'MF' | 'FW';
-  x: number; // 0-100% on pitch
-  y: number; // 0-100% on pitch
-}
 
-interface TeamTactics {
-  teamName: string;
-  formation: string;
-  manager: string;
-  startingXI: TacticalPlayer[];
-  substitutes: string[];
-}
-
-const KNOWN_TACTICAL_ROSTERS: Record<string, {
-  formation: string;
-  manager: string;
-  players: { num: number; name: string; pos: 'GK' | 'DF' | 'MF' | 'FW' }[];
-  subs: string[];
-}> = {
-  'real madrid': {
-    formation: '4-3-3',
-    manager: 'Carlo Ancelotti',
-    players: [
-      { num: 1, name: 'Courtois', pos: 'GK' },
-      { num: 17, name: 'Lucas V.', pos: 'DF' },
-      { num: 3, name: 'Militão', pos: 'DF' },
-      { num: 22, name: 'Rüdiger', pos: 'DF' },
-      { num: 23, name: 'Mendy', pos: 'DF' },
-      { num: 8, name: 'Valverde', pos: 'MF' },
-      { num: 14, name: 'Tchouaméni', pos: 'MF' },
-      { num: 5, name: 'Bellingham', pos: 'MF' },
-      { num: 11, name: 'Rodrygo', pos: 'FW' },
-      { num: 9, name: 'Mbappé', pos: 'FW' },
-      { num: 7, name: 'Vinícius Jr', pos: 'FW' }
-    ],
-    subs: ['Lunin (GK)', 'Modrić', 'Camavinga', 'Brahim Díaz', 'Endrick', 'Arda Güler', 'Fran García']
-  },
-  'barcelona': {
-    formation: '4-2-3-1',
-    manager: 'Hansi Flick',
-    players: [
-      { num: 1, name: 'Ter Stegen', pos: 'GK' },
-      { num: 23, name: 'Koundé', pos: 'DF' },
-      { num: 2, name: 'Cubarsí', pos: 'DF' },
-      { num: 5, name: 'Iñigo M.', pos: 'DF' },
-      { num: 3, name: 'Balde', pos: 'DF' },
-      { num: 17, name: 'Casadó', pos: 'MF' },
-      { num: 8, name: 'Pedri', pos: 'MF' },
-      { num: 19, name: 'Lamine Yamal', pos: 'FW' },
-      { num: 20, name: 'Dani Olmo', pos: 'MF' },
-      { num: 11, name: 'Raphinha', pos: 'FW' },
-      { num: 9, name: 'Lewandowski', pos: 'FW' }
-    ],
-    subs: ['Iñaki Peña (GK)', 'Gavi', 'Frenkie de Jong', 'Fermín López', 'Ferran Torres', 'Pau Víctor', 'Ronald Araújo']
-  },
-  'manchester city': {
-    formation: '4-1-4-1',
-    manager: 'Pep Guardiola',
-    players: [
-      { num: 31, name: 'Ederson', pos: 'GK' },
-      { num: 82, name: 'Rico Lewis', pos: 'DF' },
-      { num: 25, name: 'Akanji', pos: 'DF' },
-      { num: 3, name: 'Rúben Dias', pos: 'DF' },
-      { num: 24, name: 'Gvardiol', pos: 'DF' },
-      { num: 16, name: 'Rodri', pos: 'MF' },
-      { num: 20, name: 'Bernardo', pos: 'MF' },
-      { num: 17, name: 'De Bruyne', pos: 'MF' },
-      { num: 47, name: 'Foden', pos: 'MF' },
-      { num: 11, name: 'Doku', pos: 'FW' },
-      { num: 9, name: 'Haaland', pos: 'FW' }
-    ],
-    subs: ['Ortega (GK)', 'John Stones', 'Kovačić', 'Gündoğan', 'Jack Grealish', 'Savinho', 'Nathan Aké']
-  },
-  'arsenal': {
-    formation: '4-3-3',
-    manager: 'Mikel Arteta',
-    players: [
-      { num: 22, name: 'Raya', pos: 'GK' },
-      { num: 4, name: 'White', pos: 'DF' },
-      { num: 2, name: 'Saliba', pos: 'DF' },
-      { num: 6, name: 'Gabriel', pos: 'DF' },
-      { num: 12, name: 'Timber', pos: 'DF' },
-      { num: 41, name: 'Rice', pos: 'MF' },
-      { num: 5, name: 'Partey', pos: 'MF' },
-      { num: 8, name: 'Ødegaard', pos: 'MF' },
-      { num: 7, name: 'Saka', pos: 'FW' },
-      { num: 29, name: 'Havertz', pos: 'FW' },
-      { num: 11, name: 'Martinelli', pos: 'FW' }
-    ],
-    subs: ['Neto (GK)', 'Calafiori', 'Zinchenko', 'Mikel Merino', 'Jorginho', 'Trossard', 'Sterling']
-  },
-  'liverpool': {
-    formation: '4-2-3-1',
-    manager: 'Arne Slot',
-    players: [
-      { num: 1, name: 'Alisson', pos: 'GK' },
-      { num: 66, name: 'Alexander-Arnold', pos: 'DF' },
-      { num: 5, name: 'Konaté', pos: 'DF' },
-      { num: 4, name: 'Van Dijk', pos: 'DF' },
-      { num: 26, name: 'Robertson', pos: 'DF' },
-      { num: 38, name: 'Gravenberch', pos: 'MF' },
-      { num: 10, name: 'Mac Allister', pos: 'MF' },
-      { num: 11, name: 'Salah', pos: 'FW' },
-      { num: 8, name: 'Szoboszlai', pos: 'MF' },
-      { num: 7, name: 'Luis Díaz', pos: 'FW' },
-      { num: 9, name: 'Darwin Núñez', pos: 'FW' }
-    ],
-    subs: ['Kelleher (GK)', 'Joe Gomez', 'Quansah', 'Wataru Endō', 'Curtis Jones', 'Cody Gakpo', 'Chiesa']
-  },
-  'paris saint-germain': {
-    formation: '4-3-3',
-    manager: 'Luis Enrique',
-    players: [
-      { num: 1, name: 'Donnarumma', pos: 'GK' },
-      { num: 2, name: 'Hakimi', pos: 'DF' },
-      { num: 5, name: 'Marquinhos', pos: 'DF' },
-      { num: 51, name: 'Pacho', pos: 'DF' },
-      { num: 25, name: 'Nuno Mendes', pos: 'DF' },
-      { num: 33, name: 'Zaïre-Emery', pos: 'MF' },
-      { num: 17, name: 'Vitinha', pos: 'MF' },
-      { num: 87, name: 'João Neves', pos: 'MF' },
-      { num: 10, name: 'Dembélé', pos: 'FW' },
-      { num: 19, name: 'Kang-in Lee', pos: 'FW' },
-      { num: 29, name: 'Barcola', pos: 'FW' }
-    ],
-    subs: ['Safonov (GK)', 'Beraldo', 'Hernandez', 'Fabián Ruiz', 'Asensio', 'Kolo Muani', 'Doué']
-  },
-  'psg': {
-    formation: '4-3-3',
-    manager: 'Luis Enrique',
-    players: [
-      { num: 1, name: 'Donnarumma', pos: 'GK' },
-      { num: 2, name: 'Hakimi', pos: 'DF' },
-      { num: 5, name: 'Marquinhos', pos: 'DF' },
-      { num: 51, name: 'Pacho', pos: 'DF' },
-      { num: 25, name: 'Nuno Mendes', pos: 'DF' },
-      { num: 33, name: 'Zaïre-Emery', pos: 'MF' },
-      { num: 17, name: 'Vitinha', pos: 'MF' },
-      { num: 87, name: 'João Neves', pos: 'MF' },
-      { num: 10, name: 'Dembélé', pos: 'FW' },
-      { num: 19, name: 'Kang-in Lee', pos: 'FW' },
-      { num: 29, name: 'Barcola', pos: 'FW' }
-    ],
-    subs: ['Safonov (GK)', 'Beraldo', 'Hernandez', 'Fabián Ruiz', 'Asensio', 'Kolo Muani', 'Doué']
-  },
-  'bayern munich': {
-    formation: '4-2-3-1',
-    manager: 'Vincent Kompany',
-    players: [
-      { num: 1, name: 'Neuer', pos: 'GK' },
-      { num: 27, name: 'Laimer', pos: 'DF' },
-      { num: 2, name: 'Upamecano', pos: 'DF' },
-      { num: 3, name: 'Kim Min-jae', pos: 'DF' },
-      { num: 19, name: 'Davies', pos: 'DF' },
-      { num: 6, name: 'Kimmich', pos: 'MF' },
-      { num: 45, name: 'Pavlović', pos: 'MF' },
-      { num: 17, name: 'Olise', pos: 'FW' },
-      { num: 42, name: 'Musiala', pos: 'MF' },
-      { num: 7, name: 'Gnabry', pos: 'FW' },
-      { num: 9, name: 'Kane', pos: 'FW' }
-    ],
-    subs: ['Ulreich (GK)', 'Eric Dier', 'Guerreiro', 'Palhinha', 'Sané', 'Coman', 'Thomas Müller']
-  },
-  'inter': {
-    formation: '3-5-2',
-    manager: 'Simone Inzaghi',
-    players: [
-      { num: 1, name: 'Sommer', pos: 'GK' },
-      { num: 28, name: 'Pavard', pos: 'DF' },
-      { num: 15, name: 'Acerbi', pos: 'DF' },
-      { num: 95, name: 'Bastoni', pos: 'DF' },
-      { num: 2, name: 'Dumfries', pos: 'MF' },
-      { num: 23, name: 'Barella', pos: 'MF' },
-      { num: 20, name: 'Çalhanoğlu', pos: 'MF' },
-      { num: 22, name: 'Mkhitaryan', pos: 'MF' },
-      { num: 32, name: 'Dimarco', pos: 'MF' },
-      { num: 9, name: 'Thuram', pos: 'FW' },
-      { num: 10, name: 'Lautaro', pos: 'FW' }
-    ],
-    subs: ['Josep Martínez (GK)', 'De Vrij', 'Bisseck', 'Darmian', 'Frattesi', 'Zieliński', 'Taremi']
-  }
-};
-
-const getTacticalCoordinates = (formation: string, index: number): { x: number; y: number } => {
-  if (index === 0) return { x: 50, y: 88 };
-  if (formation === '4-3-3') {
-    const coords = [
-      { x: 50, y: 88 },
-      { x: 15, y: 70 }, { x: 38, y: 73 }, { x: 62, y: 73 }, { x: 85, y: 70 },
-      { x: 28, y: 48 }, { x: 50, y: 54 }, { x: 72, y: 48 },
-      { x: 18, y: 22 }, { x: 50, y: 16 }, { x: 82, y: 22 }
-    ];
-    return coords[index] || { x: 50, y: 50 };
-  }
-  if (formation === '3-5-2') {
-    const coords = [
-      { x: 50, y: 88 },
-      { x: 24, y: 72 }, { x: 50, y: 75 }, { x: 76, y: 72 },
-      { x: 14, y: 50 }, { x: 32, y: 52 }, { x: 50, y: 46 }, { x: 68, y: 52 }, { x: 86, y: 50 },
-      { x: 36, y: 18 }, { x: 64, y: 18 }
-    ];
-    return coords[index] || { x: 50, y: 50 };
-  }
-  // Default 4-2-3-1
-  const coords = [
-    { x: 50, y: 88 },
-    { x: 15, y: 70 }, { x: 38, y: 73 }, { x: 62, y: 73 }, { x: 85, y: 70 },
-    { x: 35, y: 54 }, { x: 65, y: 54 },
-    { x: 20, y: 34 }, { x: 50, y: 30 }, { x: 80, y: 34 },
-    { x: 50, y: 16 }
-  ];
-  return coords[index] || { x: 50, y: 50 };
-};
-
-const getTeamTactics = (teamName: string): TeamTactics => {
-  const norm = teamName.trim().toLowerCase();
-  const matchedKey = Object.keys(KNOWN_TACTICAL_ROSTERS).find(k => norm.includes(k) || k.includes(norm));
-
-  if (matchedKey) {
-    const data = KNOWN_TACTICAL_ROSTERS[matchedKey];
-    return {
-      teamName,
-      formation: data.formation,
-      manager: data.manager,
-      startingXI: data.players.map((p, idx) => ({
-        ...p,
-        ...getTacticalCoordinates(data.formation, idx)
-      })),
-      substitutes: data.subs
-    };
-  }
-
-  // Deterministic realistic squad generator
-  let hash = 0;
-  for (let i = 0; i < norm.length; i++) hash = norm.charCodeAt(i) + ((hash << 5) - hash);
-  const formations = ['4-3-3', '4-2-3-1', '3-5-2'];
-  const formation = formations[Math.abs(hash) % formations.length];
-  const genericSurnames = ['Silva', 'Santos', 'Costa', 'Gómez', 'Fernández', 'Müller', 'Schmidt', 'Diallo', 'Traoré', 'Jones', 'Davies', 'Martins', 'Alvarez', 'Torres', 'Moreno'];
-
-  const players: { num: number; name: string; pos: 'GK' | 'DF' | 'MF' | 'FW' }[] = [
-    { num: 1, name: 'Keeper', pos: 'GK' },
-    { num: 2, name: genericSurnames[(Math.abs(hash) + 1) % genericSurnames.length], pos: 'DF' },
-    { num: 4, name: genericSurnames[(Math.abs(hash) + 2) % genericSurnames.length], pos: 'DF' },
-    { num: 5, name: genericSurnames[(Math.abs(hash) + 3) % genericSurnames.length], pos: 'DF' },
-    { num: 3, name: genericSurnames[(Math.abs(hash) + 4) % genericSurnames.length], pos: 'DF' },
-    { num: 6, name: genericSurnames[(Math.abs(hash) + 5) % genericSurnames.length], pos: 'MF' },
-    { num: 8, name: genericSurnames[(Math.abs(hash) + 6) % genericSurnames.length], pos: 'MF' },
-    { num: 10, name: genericSurnames[(Math.abs(hash) + 7) % genericSurnames.length], pos: 'MF' },
-    { num: 7, name: genericSurnames[(Math.abs(hash) + 8) % genericSurnames.length], pos: 'FW' },
-    { num: 9, name: genericSurnames[(Math.abs(hash) + 9) % genericSurnames.length], pos: 'FW' },
-    { num: 11, name: genericSurnames[(Math.abs(hash) + 10) % genericSurnames.length], pos: 'FW' },
-  ];
-
-  return {
-    teamName,
-    formation,
-    manager: 'Head Coach',
-    startingXI: players.map((p, idx) => ({
-      ...p,
-      ...getTacticalCoordinates(formation, idx)
-    })),
-    substitutes: ['Reserve GK (13)', 'Defender (15)', 'Midfielder (18)', 'Winger (21)', 'Striker (22)']
-  };
-};
 
 // ============================================================================
 // ADVANCED MATCH STATISTICS ENGINE
@@ -1711,6 +1361,7 @@ export const Sports: React.FC = () => {
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [displayLimit, setDisplayLimit] = useState(24);
+  const [liveDisplayLimit, setLiveDisplayLimit] = useState(24);
   const [isMultiviewOpen, setIsMultiviewOpen] = useState(false);
   const [multiviewInitialMatch, setMultiviewInitialMatch] = useState<SportsMatch | null>(null);
 
@@ -1728,7 +1379,7 @@ export const Sports: React.FC = () => {
   // Live Score Sound Alerts
   const [soundAlertsEnabled, setSoundAlertsEnabled] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('streamhub_sports_sound_alerts') === 'true';
+      return (localStorage.getItem('xainy_sports_sound_alerts') ?? localStorage.getItem('streamhub_sports_sound_alerts')) === 'true';
     } catch {
       return false;
     }
@@ -1738,7 +1389,7 @@ export const Sports: React.FC = () => {
     setSoundAlertsEnabled(prev => {
       const next = !prev;
       try {
-        localStorage.setItem('streamhub_sports_sound_alerts', String(next));
+        localStorage.setItem('xainy_sports_sound_alerts', String(next));
       } catch {}
       if (next) {
         playScoreAlertSound('preview');
@@ -1787,7 +1438,7 @@ export const Sports: React.FC = () => {
   // Region / Timezone State
   const [selectedRegionId, setSelectedRegionId] = useState<string>(() => {
     try {
-      return localStorage.getItem('streamhub_sports_region_id') || 'morocco';
+      return localStorage.getItem('xainy_sports_region_id') || localStorage.getItem('streamhub_sports_region_id') || 'morocco';
     } catch {
       return 'morocco';
     }
@@ -1806,9 +1457,9 @@ export const Sports: React.FC = () => {
   const handleRegionChange = (regionId: string) => {
     setSelectedRegionId(regionId);
     try {
-      localStorage.setItem('streamhub_sports_region_id', regionId);
+      localStorage.setItem('xainy_sports_region_id', regionId);
     } catch {}
-    window.dispatchEvent(new CustomEvent('streamhub_region_changed', { detail: regionId }));
+    window.dispatchEvent(new CustomEvent('xainy_region_changed', { detail: regionId }));
     setIsRegionDropdownOpen(false);
   };
 
@@ -2642,6 +2293,17 @@ export const Sports: React.FC = () => {
         </div>
       </div>
 
+      {/* Pinned My Teams / Reminders Strip */}
+      {!isLoading && (
+        <MyTeamsStrip
+          matches={matches}
+          favorites={favorites}
+          reminders={reminders}
+          onPlay={handlePlayMatch}
+          onOpenMatchCenter={(m) => setPreviewMatch(m)}
+        />
+      )}
+
       {/* Main Body Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 min-h-[50vh]">
         
@@ -2709,7 +2371,7 @@ export const Sports: React.FC = () => {
 
               {layoutMode === 'grid' ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 xl:gap-6">
-                  {live.map(match => (
+                  {live.slice(0, liveDisplayLimit).map(match => (
                     <MatchGridCard
                       key={getMatchUniqueId(match)}
                       match={match}
@@ -2728,7 +2390,7 @@ export const Sports: React.FC = () => {
                 </div>
               ) : (
                 <div className="flex flex-col gap-2.5">
-                  {live.map(match => (
+                  {live.slice(0, liveDisplayLimit).map(match => (
                     <MatchListRow
                       key={getMatchUniqueId(match)}
                       match={match}
@@ -2744,6 +2406,17 @@ export const Sports: React.FC = () => {
                       isReminder={reminders.includes(getMatchUniqueId(match))}
                     />
                   ))}
+                </div>
+              )}
+              {live.length > liveDisplayLimit && (
+                <div className="flex justify-center pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setLiveDisplayLimit((l) => l + 24)}
+                    className="px-6 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-main)] transition-colors cursor-pointer"
+                  >
+                    Show More Live Matches ({live.length - liveDisplayLimit} remaining)
+                  </button>
                 </div>
               )}
             </div>

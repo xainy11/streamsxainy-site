@@ -7,14 +7,15 @@ import {
   ArrowLeft, RotateCw, ExternalLink, Expand,
   AlertCircle, Loader2, Radio, Zap, Globe, Calendar, Clock,
   Trophy, Heart, Check, Play, Info, Volume2,
-  Activity, Languages, BarChart2, ChevronDown, ChevronUp, Tv, Flame
+  Activity, Languages, BarChart2, ChevronDown, ChevronUp, Tv, Flame, Users
 } from 'lucide-react';
 import {
   addFavoriteSportsMatch,
   removeFavoriteSportsMatch,
   getFavoriteSportsMatches
 } from '../services/storage';
-import { pauseMusicForVideo } from '../services/musicAutoPause';
+import { pauseMusicForVideo, resumeMusicAfterVideo } from '../services/musicAutoPause';
+import { emitPlaybackNotice } from '../services/playbackNotice';
 import { REGIONS, RegionOption } from '../constants/regions';
 import {
   getSyncedNow,
@@ -23,6 +24,7 @@ import {
   formatMatchCountdown
 } from '../services/clockSync';
 import { SportsMultiviewModal } from '../components/SportsMultiviewModal';
+import { WatchPartyPanel } from '../components/WatchPartyPanel';
 import { TeamLogo, LeagueLogo } from '../components/TeamLogo';
 
 export const SportsPlayer: React.FC = () => {
@@ -83,20 +85,27 @@ export const SportsPlayer: React.FC = () => {
   const [selectedLanguageFilter, setSelectedLanguageFilter] = useState<string>('all');
   const [showEventsTimeline, setShowEventsTimeline] = useState<boolean>(false);
   const [isMultiviewOpen, setIsMultiviewOpen] = useState(false);
+  const [isWatchPartyOpen, setIsWatchPartyOpen] = useState(false);
+  const [watchPartyActive, setWatchPartyActive] = useState(false);
+  const [watchPartyCount, setWatchPartyCount] = useState(0);
 
   const [selectedRegionId, setSelectedRegionId] = useState<string>(() => {
-    return localStorage.getItem('streamhub_sports_region_id') || 'morocco';
+    try {
+      return localStorage.getItem('xainy_sports_region_id') || localStorage.getItem('streamhub_sports_region_id') || 'morocco';
+    } catch {
+      return 'morocco';
+    }
   });
 
   useEffect(() => {
     const handleRegionEvent = (e: any) => {
-      const regId = e?.detail || localStorage.getItem('streamhub_sports_region_id') || 'morocco';
+      const regId = e?.detail || localStorage.getItem('xainy_sports_region_id') || localStorage.getItem('streamhub_sports_region_id') || 'morocco';
       setSelectedRegionId(regId);
     };
-    window.addEventListener('streamhub_region_changed', handleRegionEvent);
+    window.addEventListener('xainy_region_changed', handleRegionEvent);
     window.addEventListener('storage', handleRegionEvent);
     return () => {
-      window.removeEventListener('streamhub_region_changed', handleRegionEvent);
+      window.removeEventListener('xainy_region_changed', handleRegionEvent);
       window.removeEventListener('storage', handleRegionEvent);
     };
   }, []);
@@ -187,6 +196,12 @@ export const SportsPlayer: React.FC = () => {
     if (activeStream) pauseMusicForVideo();
   }, [activeStream]);
 
+  useEffect(() => {
+    return () => {
+      resumeMusicAfterVideo();
+    };
+  }, []);
+
   const loadSource = async (source: SportsMatchSource) => {
     const key = `${source.source}-${source.id}`;
     setSelectedSourceKey(key);
@@ -213,6 +228,7 @@ export const SportsPlayer: React.FC = () => {
     } catch (e) {
       console.error("Failed to load stream:", e);
       setStreamError(true);
+      emitPlaybackNotice('Sports source unavailable — try another server', 'warning');
     } finally {
       setLoadingSourceId(null);
     }
@@ -422,6 +438,24 @@ export const SportsPlayer: React.FC = () => {
             >
               <Tv className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Multiview</span>
+            </button>
+
+            {/* Watch Party Button */}
+            <button
+              type="button"
+              onClick={() => setIsWatchPartyOpen(v => !v)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                isWatchPartyOpen || watchPartyActive
+                  ? 'bg-[rgb(var(--primary-color))]/15 text-[rgb(var(--primary-color))] border-[rgb(var(--primary-color))]/40'
+                  : 'bg-[var(--bg-card)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+              }`}
+              title="Watch Party"
+              aria-label="Watch Party"
+            >
+              <Users className="w-4 h-4" />
+              {watchPartyActive && watchPartyCount > 0 && (
+                <span className="font-mono tabular-nums">{watchPartyCount}</span>
+              )}
             </button>
 
             {/* Favorite Button */}
@@ -992,6 +1026,17 @@ export const SportsPlayer: React.FC = () => {
         onClose={() => setIsMultiviewOpen(false)}
         allMatches={allMatches}
         initialMatch={match}
+      />
+
+      <WatchPartyPanel
+        isOpen={isWatchPartyOpen}
+        onClose={() => setIsWatchPartyOpen(false)}
+        title={match?.title || channel?.name || 'Live Match'}
+        isLive={true}
+        onActiveChange={(active, count) => {
+          setWatchPartyActive(active);
+          setWatchPartyCount(count);
+        }}
       />
 
     </div>

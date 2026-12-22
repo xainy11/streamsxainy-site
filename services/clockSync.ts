@@ -1,7 +1,7 @@
 /**
  * Centralized Clock & Timezone Synchronization Service
  * 
- * Synchronizes client clocks across StreamHub with the official time.now API
+ * Synchronizes client clocks across Xainy with the official time.now API
  * (https://time.now/developer/api/time?timezone=...) so that countdowns, kickoff times,
  * and live clocks in Sports.tsx, SportsPlayer.tsx, and modals stay 100% in sync
  * regardless of local device OS clock skew or timezone offsets.
@@ -18,7 +18,7 @@ export interface ClockAnchor {
   tz: string;
 }
 
-const STORAGE_KEY = 'streamhub_clock_anchor_v1';
+const STORAGE_KEY = 'xainy_clock_anchor_v1';
 
 export const normalizeTimezone = (tz?: string): string => {
   if (!tz || tz === 'Etc/GMT-1' || tz === 'Etc/GMT+1' || tz === 'UTC') return 'UTC';
@@ -162,7 +162,7 @@ export const syncClockWithApi = async (timezone = 'Africa/Casablanca'): Promise<
     }
 
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('streamhub_clock_synced', { detail: anchor }));
+      window.dispatchEvent(new CustomEvent('xainy_clock_synced', { detail: anchor }));
     }
 
     return anchor;
@@ -248,7 +248,7 @@ export const useSyncedClock = (
         updateTick();
       }
     };
-    window.addEventListener('streamhub_clock_synced', handleSynced);
+    window.addEventListener('xainy_clock_synced', handleSynced);
 
     // 1-second ticker for clock and live countdowns
     updateTick();
@@ -261,7 +261,7 @@ export const useSyncedClock = (
 
     return () => {
       active = false;
-      window.removeEventListener('streamhub_clock_synced', handleSynced);
+      window.removeEventListener('xainy_clock_synced', handleSynced);
       clearInterval(tickInterval);
       clearInterval(syncInterval);
     };

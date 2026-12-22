@@ -78,7 +78,7 @@
     },
     "/users/{userId}/sync/prefs": {
       "schema": { "$ref": "#/entities/UserSyncPrefs" },
-      "description": "Synced StreamHub appearance and playback preferences. Owner read/write only."
+      "description": "Synced Xainy appearance and playback preferences. Owner read/write only."
     },
     "/users/{userId}/sync/cinema": {
       "schema": { "$ref": "#/entities/UserSyncCinema" },

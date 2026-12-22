@@ -4,6 +4,7 @@ import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { Home } from './pages/Home';
 import { SettingsModal } from './components/SettingsModal';
+import { PlaybackToast } from './components/PlaybackToast';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { getTheme, getMode, setMode as setStorageMode, themeToRgb } from './services/storage';
 import { Film, Loader2 } from 'lucide-react';
@@ -46,7 +47,6 @@ const Terms = lazyWithRetry(() => import('./pages/Legal').then(m => ({ default: 
 const NotFound = lazyWithRetry(() => import('./pages/NotFound').then(m => ({ default: m.NotFound })));
 const AppHome = lazyWithRetry(() => import('./pages/AppHome').then(m => ({ default: m.AppHome })));
 const GlobalMusicRuntime = lazyWithRetry(() => import('./src/modules/music/components/GlobalMusicRuntime'));
-const SiteMusicPlayerBar = lazyWithRetry(() => import('./components/SiteMusicPlayerBar'));
 
 const PageLoadingFallback = () => (
   <div className="min-h-[70vh] w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-fade-in">
@@ -93,7 +93,6 @@ const App: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const hasCurrentTrack = useMusicPlayerStore((s) => Boolean(s.currentTrack));
   const musicActiveNow = useMusicPlayerStore(
     (s) => s.playbackStatus === 'playing' || s.playbackStatus === 'loading' || s.trackPlayNonce > 0
   );
@@ -129,11 +128,11 @@ const App: React.FC = () => {
     const openSettingsHandler = () => setIsSettingsOpen(true);
     applyStored();
     // Settings modal applies changes live via this event — no reload needed
-    window.addEventListener('streamhub:settings-changed', applyStored);
-    window.addEventListener('streamhub:open-settings', openSettingsHandler);
+    window.addEventListener('xainy:settings-changed', applyStored);
+    window.addEventListener('xainy:open-settings', openSettingsHandler);
     return () => {
-      window.removeEventListener('streamhub:settings-changed', applyStored);
-      window.removeEventListener('streamhub:open-settings', openSettingsHandler);
+      window.removeEventListener('xainy:settings-changed', applyStored);
+      window.removeEventListener('xainy:open-settings', openSettingsHandler);
     };
   }, [isSettingsOpen]);
 
@@ -224,17 +223,13 @@ const App: React.FC = () => {
       </main>
 
       {!hideSiteChrome && <Footer />}
-      {!hideSiteChrome && hasCurrentTrack && (musicActiveNow || partyActive) && (
-        <Suspense fallback={null}>
-          <SiteMusicPlayerBar />
-        </Suspense>
-      )}
       {hasActivatedMusic && (
         <Suspense fallback={null}>
           <GlobalMusicRuntime />
         </Suspense>
       )}
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+      <PlaybackToast />
     </div>
   );
 };

@@ -8,7 +8,7 @@ import { getStreams, getEpisodeStreams } from '../services/addonService';
 import { isInWatchlist, addToWatchlist, removeFromWatchlist, addToHistory, saveProgress, getProgressForId, getDefaultServer } from '../services/storage';
 import { TMDB_IMAGE_BASE, TMDB_POSTER_BASE, TMDB_IMAGE_ORIGINAL, TMDB_BACKDROP_W1280, TMDB_BACKDROP_W780 } from '../constants';
 import { getAvailableProviders, isProviderAvailable, getHealthBook, healthDotClass } from '../services/streamProviders';
-import { pauseMusicForVideo } from '../services/musicAutoPause';
+import { pauseMusicForVideo, resumeMusicAfterVideo } from '../services/musicAutoPause';
 import { StreamList } from '../components/StreamList';
 import { DirectVideoPlayer, isDirectPlayableStream } from '../components/DirectVideoPlayer';
 import { MediaCard } from '../components/MediaCard';
@@ -18,7 +18,7 @@ import {
   Info, Plus, Check, ChevronRight, Layers, Share2, Loader2,
   AlertTriangle, Home, Clock, Users, Clapperboard, 
   ExternalLink, Image, Zap, CheckCircle2, ChevronDown,
-  Award, Search, Maximize2, Popcorn
+  Award, Search, Maximize2, Popcorn, Music
 } from 'lucide-react';
 
 export interface GalleryAssetItem {
@@ -190,10 +190,10 @@ export const Details: React.FC = () => {
   const [providerVersion, setProviderVersion] = useState(0);
   useEffect(() => {
     const syncProviders = () => setProviderVersion(v => v + 1);
-    window.addEventListener('streamhub:settings-changed', syncProviders);
+    window.addEventListener('xainy:settings-changed', syncProviders);
     window.addEventListener('storage', syncProviders);
     return () => {
-      window.removeEventListener('streamhub:settings-changed', syncProviders);
+      window.removeEventListener('xainy:settings-changed', syncProviders);
       window.removeEventListener('storage', syncProviders);
     };
   }, []);
@@ -688,6 +688,7 @@ export const Details: React.FC = () => {
       if (showTrailerModal && e.key === 'Escape') {
         setShowTrailerModal(false);
         setSelectedTrailer(null);
+        resumeMusicAfterVideo();
         return;
       }
       if (showPosterModal && e.key === 'Escape') {
@@ -1332,6 +1333,16 @@ export const Details: React.FC = () => {
                   <Zap className="w-4 h-4 text-amber-400" />
                   <span>Streams ({streams.length})</span>
                 </button>
+
+                {/* Soundtrack Cross-Link to Xainy Music */}
+                <Link
+                  to={`/music/search?q=${encodeURIComponent(`${title} original soundtrack`)}`}
+                  className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-3 sm:px-4 rounded-lg font-semibold border border-white/15 bg-[#151518]/90 hover:bg-[#222227] text-white transition-colors text-xs sm:text-sm hover:border-[#FA2D48]/60 hover:text-[#FF5C72] group"
+                  title="Listen to soundtrack in Xainy Music"
+                >
+                  <Music className="w-4 h-4 text-[#FA2D48] group-hover:scale-110 transition-transform" />
+                  <span>Soundtrack</span>
+                </Link>
 
                 {/* Watchlist Toggle */}
                 <button
@@ -2717,6 +2728,7 @@ export const Details: React.FC = () => {
           onClick={() => {
             setShowTrailerModal(false);
             setSelectedTrailer(null);
+            resumeMusicAfterVideo();
           }}
         >
           <div 
@@ -2728,6 +2740,7 @@ export const Details: React.FC = () => {
               onClick={() => {
                 setShowTrailerModal(false);
                 setSelectedTrailer(null);
+                resumeMusicAfterVideo();
               }} 
               className="absolute top-4 right-4 z-10 bg-black/60 hover:bg-red-600 text-white p-2 rounded-xl transition-colors shadow-lg cursor-pointer"
               title="Close trailer (Esc)"

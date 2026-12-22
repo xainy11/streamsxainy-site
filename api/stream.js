@@ -10,9 +10,20 @@
  * and guarantees Access-Control-Allow-Origin + 206 Partial Content for iOS Safari / Android Chrome.
  */
 
+import {
+  getCorsHeaders,
+  isAuthorizedCaller,
+  checkRateLimit,
+  verifyProxySignature,
+  buildSignedProxyPath,
+} from '../server/security.js';
+import { createCircuitBreaker } from '../server/circuitBreaker.js';
+
 const STREAM_CACHE = new Map(); // videoId -> { url, mimeType, bitrate, source, expiresAt }
 const STREAM_CACHE_MAX = 400;
 const STREAM_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
+
+const upstreamBreaker = createCircuitBreaker({ failureThreshold: 3, cooldownMs: 5 * 60 * 1000 });
 
 const MAX_PROXY_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB keeps responses fast & avoids serverless truncation
 
@@ -62,13 +73,12 @@ function clampRangeHeader(rawRange) {
   return `bytes=${start}-${start + MAX_PROXY_CHUNK_BYTES - 1}`;
 }
 
-function json(res, code, body) {
+function json(req, res, code, body, extraHeaders = {}) {
   res.writeHead(code, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Range',
+    ...getCorsHeaders(req),
+    ...extraHeaders,
   });
   res.end(JSON.stringify(body));
 }
@@ -131,35 +141,44 @@ const INNERTUBE_CLIENTS = [
 ];
 
 async function resolveFromInnerTube(videoId) {
+  const available = INNERTUBE_CLIENTS.filter((p) => !upstreamBreaker.isOpen(`yt:${p.name}`));
+  const targets = available.length ? available : INNERTUBE_CLIENTS;
   try {
     return await Promise.any(
-      INNERTUBE_CLIENTS.map(async (profile) => {
-        const r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            ...profile.headers,
-          },
-          body: JSON.stringify({
-            videoId,
-            context: { client: profile.client },
-            contentCheckOk: true,
-            racyCheckOk: true,
-          }),
-          signal: AbortSignal.timeout(4500),
-        });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const data = await r.json();
-        if (data?.playabilityStatus?.status !== 'OK') throw new Error('unplayable');
-        const best = pickBestAudioFormat(data?.streamingData?.adaptiveFormats);
-        if (!best?.url) throw new Error('no audio url');
-        return {
-          url: best.url,
-          mimeType: best.mimeType || 'audio/mp4',
-          bitrate: Number(best.bitrate) || 0,
-          source: `youtube-${profile.name.toLowerCase()}`,
-        };
+      targets.map(async (profile) => {
+        const breakerKey = `yt:${profile.name}`;
+        try {
+          const r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              ...profile.headers,
+            },
+            body: JSON.stringify({
+              videoId,
+              context: { client: profile.client },
+              contentCheckOk: true,
+              racyCheckOk: true,
+            }),
+            signal: AbortSignal.timeout(4500),
+          });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const data = await r.json();
+          if (data?.playabilityStatus?.status !== 'OK') throw new Error('unplayable');
+          const best = pickBestAudioFormat(data?.streamingData?.adaptiveFormats);
+          if (!best?.url) throw new Error('no audio url');
+          upstreamBreaker.recordSuccess(breakerKey);
+          return {
+            url: best.url,
+            mimeType: best.mimeType || 'audio/mp4',
+            bitrate: Number(best.bitrate) || 0,
+            source: `youtube-${profile.name.toLowerCase()}`,
+          };
+        } catch (err) {
+          upstreamBreaker.recordFailure(breakerKey, err);
+          throw err;
+        }
       })
     );
   } catch {
@@ -168,24 +187,33 @@ async function resolveFromInnerTube(videoId) {
 }
 
 async function resolveFromPiped(videoId) {
+  const available = PIPED_INSTANCES.filter((base) => !upstreamBreaker.isOpen(`piped:${base}`));
+  const targets = available.length ? available : PIPED_INSTANCES;
   try {
     return await Promise.any(
-      PIPED_INSTANCES.map(async (base) => {
-        const r = await fetch(`${base}/streams/${videoId}`, {
-          signal: AbortSignal.timeout(3500),
-        });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const data = await r.json();
-        const streams = (data.audioStreams || []).filter((s) => s && typeof s.url === 'string' && s.url.startsWith('https://'));
-        const mp4 = streams.filter((s) => /mp4|m4a/i.test(s.mimeType || s.format || '')).sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
-        const best = mp4[0] || streams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))[0];
-        if (!best?.url) throw new Error('no stream');
-        return {
-          url: best.url,
-          mimeType: best.mimeType || 'audio/mp4',
-          bitrate: Number(best.bitrate) || 0,
-          source: 'piped',
-        };
+      targets.map(async (base) => {
+        const breakerKey = `piped:${base}`;
+        try {
+          const r = await fetch(`${base}/streams/${videoId}`, {
+            signal: AbortSignal.timeout(3500),
+          });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const data = await r.json();
+          const streams = (data.audioStreams || []).filter((s) => s && typeof s.url === 'string' && s.url.startsWith('https://'));
+          const mp4 = streams.filter((s) => /mp4|m4a/i.test(s.mimeType || s.format || '')).sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+          const best = mp4[0] || streams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))[0];
+          if (!best?.url) throw new Error('no stream');
+          upstreamBreaker.recordSuccess(breakerKey);
+          return {
+            url: best.url,
+            mimeType: best.mimeType || 'audio/mp4',
+            bitrate: Number(best.bitrate) || 0,
+            source: 'piped',
+          };
+        } catch (err) {
+          upstreamBreaker.recordFailure(breakerKey, err);
+          throw err;
+        }
       })
     );
   } catch {
@@ -228,7 +256,7 @@ async function resolveFastStream(videoId) {
 
 async function proxyAudioStream(req, res, targetUrl) {
   if (!isProxyableHost(targetUrl)) {
-    return json(res, 403, { error: 'host not allowed' });
+    return json(req, res, 403, { error: 'host not allowed' });
   }
   const headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -254,13 +282,13 @@ async function proxyAudioStream(req, res, targetUrl) {
     req.off?.('close', abortOnClose);
     res.off?.('close', abortOnClose);
     if (res.headersSent || res.writableEnded) return;
-    return json(res, 502, { error: `upstream unreachable: ${err?.message || err}` });
+    return json(req, res, 502, { error: `upstream unreachable: ${err?.message || err}` });
   }
   clearTimeout(connectTimer);
 
   const outHeaders = {
     'Content-Type': upstream.headers.get('content-type') || 'audio/mp4',
-    'Access-Control-Allow-Origin': '*',
+    ...getCorsHeaders(req),
     'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
     'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes',
     'Cache-Control': 'no-store',
@@ -310,33 +338,55 @@ async function proxyAudioStream(req, res, targetUrl) {
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Range',
+      ...getCorsHeaders(req),
       'Access-Control-Max-Age': '86400',
     });
     return res.end();
   }
   if (req.method !== 'GET') {
-    return json(res, 405, { error: 'method not allowed' });
+    return json(req, res, 405, { error: 'method not allowed' });
   }
 
   const parsed = new URL(req.url || '/', 'http://localhost');
   const proxyTarget = (req.query?.proxy ?? parsed.searchParams.get('proxy')) || '';
+  const expParam = req.query?.exp ?? parsed.searchParams.get('exp');
+  const sigParam = req.query?.sig ?? parsed.searchParams.get('sig');
+
   if (proxyTarget) {
+    const rate = checkRateLimit(req, { bucket: 'stream-proxy', maxRequests: 240, windowMs: 60_000 });
+    if (!rate.allowed) {
+      return json(req, res, 429, { error: 'too many requests' }, { 'Retry-After': String(rate.retryAfterSec) });
+    }
+    const validSig = verifyProxySignature(String(proxyTarget), expParam, sigParam);
+    if (!validSig && !isAuthorizedCaller(req)) {
+      return json(req, res, 403, { error: 'forbidden origin' });
+    }
     return proxyAudioStream(req, res, String(proxyTarget));
+  }
+
+  if (!isAuthorizedCaller(req)) {
+    return json(req, res, 403, { error: 'forbidden origin' });
+  }
+
+  const rate = checkRateLimit(req, { bucket: 'stream-resolve', maxRequests: 90, windowMs: 60_000 });
+  if (!rate.allowed) {
+    return json(req, res, 429, { error: 'too many requests' }, { 'Retry-After': String(rate.retryAfterSec) });
+  }
+
+  if (String(req.query?.health ?? parsed.searchParams.get('health')) === '1') {
+    return json(req, res, 200, { ok: true, breakers: upstreamBreaker.getSnapshot() });
   }
 
   const id = String((req.query?.id ?? parsed.searchParams.get('id')) || '').trim();
   if (!/^[\w-]{11}$/.test(id)) {
-    return json(res, 400, { error: 'bad id' });
+    return json(req, res, 400, { error: 'bad id' });
   }
 
   const cached = STREAM_CACHE.get(id);
   if (cached && cached.expiresAt > Date.now()) {
-    return json(res, 200, {
+    return json(req, res, 200, {
       url: cached.url,
-      proxyPath: `/api/stream?proxy=${encodeURIComponent(cached.url)}`,
+      proxyPath: buildSignedProxyPath('/api/stream', cached.url),
       mimeType: cached.mimeType,
       bitrate: cached.bitrate,
       source: cached.source,
@@ -349,14 +399,14 @@ export default async function handler(req, res) {
       STREAM_CACHE.delete(STREAM_CACHE.keys().next().value);
     }
     STREAM_CACHE.set(id, { ...resolved, expiresAt: Date.now() + STREAM_CACHE_TTL_MS });
-    return json(res, 200, {
+    return json(req, res, 200, {
       url: resolved.url,
-      proxyPath: `/api/stream?proxy=${encodeURIComponent(resolved.url)}`,
+      proxyPath: buildSignedProxyPath('/api/stream', resolved.url),
       mimeType: resolved.mimeType,
       bitrate: resolved.bitrate,
       source: resolved.source,
     });
   }
 
-  return json(res, 502, { error: 'no stream available' });
+  return json(req, res, 502, { error: 'no stream available' });
 }

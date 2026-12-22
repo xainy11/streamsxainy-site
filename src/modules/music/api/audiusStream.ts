@@ -30,7 +30,7 @@ export async function getAudiusAudioStream(title: string, artist: string): Promi
 
   try {
     const query = encodeURIComponent(`${cleanTitle} ${cleanArtist}`.trim());
-    const res = await fetch(`https://api.audius.co/v1/tracks/search?query=${query}&app_name=streamhub`, {
+    const res = await fetch(`https://api.audius.co/v1/tracks/search?query=${query}&app_name=xainy`, {
       headers: { 'Accept': 'application/json' },
       signal: AbortSignal.timeout(4000),
     });
@@ -50,7 +50,7 @@ export async function getAudiusAudioStream(title: string, artist: string): Promi
     // Pick top track with valid duration > 30s
     const match = tracks.find((t: any) => t.id && t.duration && t.duration > 30) || tracks[0];
     if (match?.id) {
-      const streamUrl = `https://api.audius.co/v1/tracks/${match.id}/stream?app_name=streamhub`;
+      const streamUrl = `https://api.audius.co/v1/tracks/${match.id}/stream?app_name=xainy`;
       audiusCache.set(cacheKey, { streamUrl, duration: match.duration, title: match.title });
       return streamUrl;
     }

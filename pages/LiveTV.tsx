@@ -6,12 +6,12 @@ import {
   Eye, EyeOff, Clock, Info, Play, X, RotateCw, AlertTriangle, Radio
 } from 'lucide-react';
 import { fetchAndParseEPG, getCurrentProgram, EPGData } from '../services/epg';
-import Hls from 'hls.js';
 import { getRecentChannels, addRecentChannel, isFavoriteChannel, toggleFavoriteChannel } from '../services/storage';
 import { initializeIPTVOrgData, getCountryInfo, enrichChannelMetadata, fetchIPTVOrgChannels } from '../services/iptv';
 import type { IPTVOrgChannel } from '../services/iptv';
 import { Skeleton } from '../components/Skeleton';
-import { pauseMusicForVideo } from '../services/musicAutoPause';
+import type HlsType from 'hls.js';
+import { pauseMusicForVideo, resumeMusicAfterVideo } from '../services/musicAutoPause';
 
 const parseCategoryTags = (raw?: string, existing?: string[]): string[] => {
   const seen = new Map<string, string>();
@@ -304,30 +304,51 @@ export const LiveTV: React.FC = () => {
     addRecentChannel(activeChannel);
     setRecentChannels(getRecentChannels());
 
-    if (Hls.isSupported()) {
-      const hls = new Hls({
-        enableWorker: true,
-        lowLatencyMode: true,
-      });
-      hls.loadSource(activeChannel.url);
-      hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        setStreamError(null);
+    let cancelled = false;
+    let hlsInstance: HlsType | null = null;
+
+    const startHls = async () => {
+      const mod = await import('hls.js').catch(() => null);
+      if (cancelled) return;
+      const HlsCtor = mod?.default;
+      if (HlsCtor && HlsCtor.isSupported()) {
+        const hls = new HlsCtor({
+          enableWorker: true,
+          lowLatencyMode: true,
+        });
+        hlsInstance = hls;
+        hls.loadSource(activeChannel.url);
+        hls.attachMedia(video);
+        hls.on(HlsCtor.Events.MANIFEST_PARSED, () => {
+          setStreamError(null);
+          video.play().catch(() => {});
+        });
+        hls.on(HlsCtor.Events.ERROR, (_event, data) => {
+          if (data.fatal) {
+            setStreamError('Broadcast feed offline or blocked by broadcaster CORS policy.');
+          }
+        });
+      } else if (video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = activeChannel.url;
         video.play().catch(() => {});
-      });
-      hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (data.fatal) {
-          setStreamError('Broadcast feed offline or blocked by broadcaster CORS policy.');
-        }
-      });
-      return () => hls.destroy();
-    } else if (video.canPlayType && video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = activeChannel.url;
-      video.play().catch(() => {});
-    } else {
-      setStreamError('Your browser does not support HLS live playback for this channel.');
-    }
+      } else {
+        setStreamError('Your browser does not support HLS live playback for this channel.');
+      }
+    };
+
+    void startHls();
+
+    return () => {
+      cancelled = true;
+      hlsInstance?.destroy();
+    };
   }, [activeChannel, streamRetryKey]);
+
+  useEffect(() => {
+    return () => {
+      resumeMusicAfterVideo();
+    };
+  }, []);
 
   // --- Computed Data ---
   const groups = useMemo(() => {

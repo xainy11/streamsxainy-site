@@ -3,22 +3,49 @@
 import { TMDBResult, IPTVChannel, ContinueWatchingItem, MediaType, StreamProvider } from '../types';
 import { TORRENTIO_BASE_URL } from '../constants';
 
-const WATCHLIST_KEY = 'streamhub_watchlist';
-const HISTORY_KEY = 'streamhub_history';
+const WATCHLIST_KEY = 'xainy_watchlist';
+const HISTORY_KEY = 'xainy_history';
 const THEME_KEY = 'xainy_theme';
 const MODE_KEY = 'xainy_mode';
 const LEGACY_THEME_KEY = 'streamhub_theme';
 const LEGACY_MODE_KEY = 'streamhub_mode';
-const TV_FAVORITES_KEY = 'streamhub_tv_favorites';
-const TV_RECENT_KEY = 'streamhub_tv_recent';
-const PROGRESS_KEY = 'streamhub_progress';
-const PROVIDERS_KEY = 'streamhub_providers';
-const SPORTS_FAVORITES_KEY = 'streamhub_sports_favorites';
+const TV_FAVORITES_KEY = 'xainy_tv_favorites';
+const TV_RECENT_KEY = 'xainy_tv_recent';
+const PROGRESS_KEY = 'xainy_progress';
+const PROVIDERS_KEY = 'xainy_providers';
+const SPORTS_FAVORITES_KEY = 'xainy_sports_favorites';
+
+// One-time safe migration from legacy streamhub_* keys so users lose zero saved data.
+const migrateLegacyKey = (newKey: string, legacyKey: string) => {
+  try {
+    if (typeof window === 'undefined') return;
+    if (localStorage.getItem(newKey) !== null) return;
+    const oldVal = localStorage.getItem(legacyKey);
+    if (oldVal !== null) {
+      localStorage.setItem(newKey, oldVal);
+    }
+  } catch {
+    // Ignore storage quota or private mode failures
+  }
+};
+
+migrateLegacyKey(WATCHLIST_KEY, 'streamhub_watchlist');
+migrateLegacyKey(HISTORY_KEY, 'streamhub_history');
+migrateLegacyKey(THEME_KEY, LEGACY_THEME_KEY);
+migrateLegacyKey(MODE_KEY, LEGACY_MODE_KEY);
+migrateLegacyKey(TV_FAVORITES_KEY, 'streamhub_tv_favorites');
+migrateLegacyKey(TV_RECENT_KEY, 'streamhub_tv_recent');
+migrateLegacyKey(PROGRESS_KEY, 'streamhub_progress');
+migrateLegacyKey(PROVIDERS_KEY, 'streamhub_providers');
+migrateLegacyKey(SPORTS_FAVORITES_KEY, 'streamhub_sports_favorites');
+migrateLegacyKey('xainy_sports_reminders', 'streamhub_sports_reminders');
+migrateLegacyKey('xainy_default_server', 'streamhub_default_server');
+migrateLegacyKey('xainy_autoplay_next', 'streamhub_autoplay_next');
 
 // --- Storage Events for Live Sync across Components ---
 const emitStorageChange = (key: string) => {
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('streamhub_storage_update', { detail: { key } }));
+    window.dispatchEvent(new CustomEvent('xainy_storage_update', { detail: { key } }));
   }
 };
 
@@ -75,6 +102,7 @@ const EVICTABLE_PREFIXES = [
   'streams_',
   'episode_streams_',
   'football_',
+  'xainy_sports_team_logo_',
   'streamhub_sports_team_logo_',
   'ytm_',
   'xainy_stream_',
@@ -375,7 +403,7 @@ export const replaceCinemaSyncData = (data: {
 };
 
 // --- Sports Match Reminders (Kickoff notifications) ---
-const SPORTS_REMINDERS_KEY = 'streamhub_sports_reminders';
+const SPORTS_REMINDERS_KEY = 'xainy_sports_reminders';
 
 export const getMatchReminders = (): string[] => readStoredJSON<string[]>(SPORTS_REMINDERS_KEY, []);
 
@@ -483,8 +511,8 @@ export const setMode = (mode: 'dark' | 'light') => {
   return ok;
 };
 
-const DEFAULT_SERVER_KEY = 'streamhub_default_server';
-const AUTOPLAY_NEXT_KEY = 'streamhub_autoplay_next';
+const DEFAULT_SERVER_KEY = 'xainy_default_server';
+const AUTOPLAY_NEXT_KEY = 'xainy_autoplay_next';
 
 export const getDefaultServer = (): string => {
   try {
