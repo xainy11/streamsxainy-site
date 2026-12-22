@@ -268,6 +268,39 @@ const lastHashes = {
   music: '',
 };
 
+const QUOTA_COOLDOWN_KEY = 'xainy_firestore_quota_until';
+const PROFILE_HASH_KEY = 'xainy_cloud_profile_hash';
+const QUOTA_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 hours pause on quota-exhausted
+
+const isQuotaPaused = (): boolean => {
+  try {
+    const until = Number(localStorage.getItem(QUOTA_COOLDOWN_KEY) || '0');
+    return Number.isFinite(until) && until > Date.now();
+  } catch {
+    return false;
+  }
+};
+
+const isQuotaError = (err: unknown): boolean => {
+  const code = (err as { code?: string })?.code || '';
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return code === 'resource-exhausted' || /quota limit exceeded|resource-exhausted/i.test(msg);
+};
+
+const tripQuotaBreaker = () => {
+  try {
+    localStorage.setItem(QUOTA_COOLDOWN_KEY, String(Date.now() + QUOTA_COOLDOWN_MS));
+  } catch {}
+  if (pushTimer !== null) {
+    window.clearTimeout(pushTimer);
+    pushTimer = null;
+  }
+  useCloudSyncStore.setState({
+    isSyncing: false,
+    error: 'Cloud sync paused — daily Firestore free quota reached. Everything stays saved locally.',
+  });
+};
+
 const buildLocalPrefsPayload = () => {
   const music = useMusicPlayerStore.getState();
   const modeVal = getMode();
@@ -277,7 +310,7 @@ const buildLocalPrefsPayload = () => {
     : 1;
   const vol = Number.isFinite(music.volume) ? Math.min(1, Math.max(0, music.volume)) : 0.85;
   return {
-    theme: String(getTheme() || 'purple').slice(0, 32),
+    theme: String(getTheme() || 'amber').slice(0, 32),
     mode: modeVal === 'light' ? ('light' as const) : ('dark' as const),
     defaultServer: String(getDefaultServer() || 'ishowstream').slice(0, 64),
     autoplayNext: Boolean(getAutoplayNext()),
@@ -327,7 +360,7 @@ async function upsertSyncDocument(
   updatableFields: Record<string, unknown>
 ): Promise<void> {
   const user = auth.currentUser;
-  if (!user) return;
+  if (!user || isQuotaPaused()) return;
 
   const fullPath = pathSegments.join('/');
   const ref =
@@ -358,6 +391,10 @@ async function upsertSyncDocument(
       docExistsMap.set(fullPath, true);
     }
   } catch (err) {
+    if (isQuotaError(err)) {
+      tripQuotaBreaker();
+      return;
+    }
     try {
       handleFirestoreError(err, OperationType.WRITE, fullPath);
     } catch {
@@ -368,18 +405,27 @@ async function upsertSyncDocument(
 }
 
 async function ensureUserProfileDoc(user: User): Promise<void> {
-  if (!user.email) return;
+  if (!user.email || isQuotaPaused()) return;
   const fields: Record<string, unknown> = {
     email: user.email,
   };
   if (user.displayName) fields.displayName = user.displayName.slice(0, 120);
   if (user.photoURL) fields.photoURL = user.photoURL.slice(0, 1000);
+  const hash = JSON.stringify({ uid: user.uid, ...fields });
+  try {
+    if (localStorage.getItem(PROFILE_HASH_KEY) === hash) return;
+  } catch {}
   await upsertSyncDocument(['users', user.uid], fields);
+  if (!isQuotaPaused()) {
+    try {
+      localStorage.setItem(PROFILE_HASH_KEY, hash);
+    } catch {}
+  }
 }
 
 async function pushAllToCloud(force = false): Promise<void> {
   const user = auth.currentUser;
-  if (!user || suppressingLocalEvents) return;
+  if (!user || suppressingLocalEvents || isQuotaPaused()) return;
 
   useCloudSyncStore.setState({ isSyncing: true, error: null });
   try {
@@ -387,6 +433,7 @@ async function pushAllToCloud(force = false): Promise<void> {
     const prefsHash = stableHash(prefs);
     if (force || prefsHash !== lastHashes.prefs) {
       await upsertSyncDocument(['users', user.uid, 'prefs'], prefs);
+      if (isQuotaPaused() || useCloudSyncStore.getState().error) return;
       lastHashes.prefs = prefsHash;
     }
 
@@ -394,6 +441,7 @@ async function pushAllToCloud(force = false): Promise<void> {
     const cinemaHash = stableHash(cinema);
     if (force || cinemaHash !== lastHashes.cinema) {
       await upsertSyncDocument(['users', user.uid, 'cinema'], cinema);
+      if (isQuotaPaused() || useCloudSyncStore.getState().error) return;
       lastHashes.cinema = cinemaHash;
     }
 
@@ -401,17 +449,20 @@ async function pushAllToCloud(force = false): Promise<void> {
     const musicHash = stableHash(music);
     if (force || musicHash !== lastHashes.music) {
       await upsertSyncDocument(['users', user.uid, 'music'], music);
+      if (isQuotaPaused() || useCloudSyncStore.getState().error) return;
       lastHashes.music = musicHash;
     }
 
-    useCloudSyncStore.setState({ lastSyncedAt: Date.now() });
+    if (!isQuotaPaused() && !useCloudSyncStore.getState().error) {
+      useCloudSyncStore.setState({ lastSyncedAt: Date.now() });
+    }
   } finally {
     useCloudSyncStore.setState({ isSyncing: false });
   }
 }
 
-function schedulePush(delayMs = 1500) {
-  if (!auth.currentUser || suppressingLocalEvents) return;
+function schedulePush(delayMs = 15000) {
+  if (!auth.currentUser || suppressingLocalEvents || isQuotaPaused()) return;
   if (pushTimer !== null) window.clearTimeout(pushTimer);
   pushTimer = window.setTimeout(() => {
     pushTimer = null;
@@ -491,6 +542,10 @@ function attachListeners(user: User) {
         }
       },
       (err) => {
+        if (isQuotaError(err)) {
+          tripQuotaBreaker();
+          return;
+        }
         try {
           handleFirestoreError(err, OperationType.GET, `users/${uid}/sync/prefs`);
         } catch {
@@ -568,6 +623,10 @@ function attachListeners(user: User) {
         useCloudSyncStore.setState({ lastSyncedAt: Date.now(), error: null });
       },
       (err) => {
+        if (isQuotaError(err)) {
+          tripQuotaBreaker();
+          return;
+        }
         try {
           handleFirestoreError(err, OperationType.GET, `users/${uid}/sync/cinema`);
         } catch {
@@ -641,6 +700,10 @@ function attachListeners(user: User) {
         useCloudSyncStore.setState({ lastSyncedAt: Date.now(), error: null });
       },
       (err) => {
+        if (isQuotaError(err)) {
+          tripQuotaBreaker();
+          return;
+        }
         try {
           handleFirestoreError(err, OperationType.GET, `users/${uid}/sync/music`);
         } catch {
@@ -657,13 +720,13 @@ export function initCloudSync(): void {
 
   const onStorageMutation = () => {
     if (suppressingLocalEvents) return;
-    schedulePush(1500);
+    schedulePush(15000);
   };
 
   const onPrefsMutation = () => {
     if (suppressingLocalEvents) return;
     setLocalPrefsUpdatedAt(Date.now());
-    schedulePush(900);
+    schedulePush(10000);
   };
 
   window.addEventListener('xainy_storage_update', onStorageMutation);

@@ -67,9 +67,16 @@ export async function searchAll(query, quality) {
   return { tracks, perSource };
 }
 
-export async function resolveStream(id, quality) {
+export async function resolveStream(id, quality, metaHint) {
   const raw = String(id || '');
   const providerId = raw.includes(':') ? raw.split(':')[0] : '';
+  if (metaHint?.title) {
+    metaCache.set(raw, {
+      title: String(metaHint.title),
+      artist: String(metaHint.artist || ''),
+      duration: Number(metaHint.duration) || 0,
+    });
+  }
   const cached = streamCache.get(`final:${raw}:${tierKey(quality)}`);
   if (cached !== undefined) return cached;
   const own = AUDIO_SOURCES.find((p) => p.id === providerId);
@@ -84,14 +91,14 @@ export async function resolveStream(id, quality) {
       providerBreaker.recordFailure(own.id, err);
     }
   }
-  const cross = await crossResolve(raw, quality);
+  const cross = await crossResolve(raw, quality, metaHint);
   if (cross) return streamCache.set(`final:${raw}:${tierKey(quality)}`, cross);
   return null;
 }
 
-async function crossResolve(id, quality) {
+async function crossResolve(id, quality, metaHint) {
   const providerId = id.includes(':') ? id.split(':')[0] : '';
-  let meta = metaCache.get(id);
+  let meta = metaCache.get(id) || (metaHint?.title ? metaHint : null);
   if (!meta && providerId === deezer.id) {
     const dzMeta = await deezer.getTrack(id);
     if (dzMeta) {

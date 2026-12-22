@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const STATIC_CACHE = `xainy-static-${CACHE_VERSION}`;
 const API_CACHE = `xainy-api-${CACHE_VERSION}`;
 const IMAGE_CACHE = `xainy-images-${CACHE_VERSION}`;
@@ -141,7 +141,10 @@ self.addEventListener('fetch', (event) => {
   // SPA navigations: network-first, fall back to cached app shell offline
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => caches.match('/index.html'))
+      fetch(request).catch(async () => {
+        const shell = await caches.match('/index.html');
+        return shell || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+      })
     );
     return;
   }
@@ -186,7 +189,7 @@ self.addEventListener('fetch', (event) => {
             }
             return networkResponse;
           })
-          .catch(() => cachedResponse);
+          .catch(() => cachedResponse || Response.error());
 
         if (cachedResponse && age < API_TTL_MS) {
           void touchEntry(API_CACHE, request.url);
@@ -211,7 +214,7 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => caches.match(request))
+        .catch(async () => (await caches.match(request)) || Response.error())
     );
   }
 });

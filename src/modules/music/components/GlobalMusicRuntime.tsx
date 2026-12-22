@@ -900,10 +900,8 @@ export const GlobalMusicRuntime: React.FC = () => {
         }
         if (isCancelled) return;
 
-        // 4b. Multi-source catalog fallback when direct YouTube & iframe both fail
+        // 4b. Multi-source catalog fallback (high/standard full track) before 30s preview
         if (
-          !failedTiers.has('hires') &&
-          qualityPref !== 'lossless' &&
           currentTrack.title &&
           currentTrack.artist &&
           !currentTrack.isLive

@@ -276,7 +276,17 @@ export default async function handler(req, res) {
 
   const directId = url.searchParams.get('id');
   if (directId) {
-    const stream = await resolveStream(directId, url.searchParams.get('quality'));
+    const titleHint = (url.searchParams.get('title') || '').trim().slice(0, 200);
+    const artistHint = (url.searchParams.get('artist') || '').trim().slice(0, 200);
+    const durationRaw = Number(url.searchParams.get('duration'));
+    const metaHint = titleHint
+      ? {
+          title: titleHint,
+          artist: artistHint,
+          duration: Number.isFinite(durationRaw) && durationRaw > 0 ? durationRaw : 0,
+        }
+      : undefined;
+    const stream = await resolveStream(directId, url.searchParams.get('quality'), metaHint);
     if (!stream) return json(req, res, 404, { error: 'not available' });
     return json(req, res, 200, stream);
   }

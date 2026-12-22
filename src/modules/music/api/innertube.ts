@@ -505,10 +505,10 @@ export async function getSearchSuggestions(query: string): Promise<SearchSuggest
     }
   } catch {}
 
-  // 2. Query YouTube suggest API for query autocomplete if needed
-  if (textSuggestions.length < 5) {
+  // 2. Query YouTube suggest API only when the companion extension can bypass CORS
+  if (textSuggestions.length < 5 && extensionBridge.getStatus().available) {
     try {
-      const suggestUrl = `https://suggestqueries.google.com/complete/search?client=youtube&ds=yt&client=firefox&q=${encodeURIComponent(q)}`;
+      const suggestUrl = `https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=${encodeURIComponent(q)}`;
       const sRes = await extensionBridge.proxyFetch(suggestUrl);
       if (sRes.ok) {
         const sData = await sRes.json();

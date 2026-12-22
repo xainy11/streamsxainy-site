@@ -100,10 +100,16 @@ export async function searchHires(
 export async function resolveHiresStream(
   id: string,
   quality?: 'lossless' | 'high' | 'low',
-  timeoutMs = 5500
+  timeoutMs = 5500,
+  meta?: { title?: string; artist?: string; duration?: number }
 ): Promise<HiresStream | null> {
   try {
-    const res = await fetch(`${BASE}?id=${encodeURIComponent(id)}${q(quality)}`, {
+    const params = new URLSearchParams({ id });
+    if (quality) params.set('quality', quality.toUpperCase());
+    if (meta?.title) params.set('title', meta.title);
+    if (meta?.artist) params.set('artist', meta.artist);
+    if (meta?.duration && meta.duration > 0) params.set('duration', String(Math.round(meta.duration)));
+    const res = await fetch(`${BASE}?${params.toString()}`, {
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
@@ -182,7 +188,11 @@ export async function tryHiresStream(
 
   try {
     const candidates = scored.map(async ({ t }) => {
-      const resolved = await resolveHiresStream(t.id, quality);
+      const resolved = await resolveHiresStream(t.id, quality, 5500, {
+        title: t.title || title,
+        artist: t.artist || artist,
+        duration: t.duration || duration,
+      });
       if (!resolved?.url) throw new Error('unavailable');
       return resolved;
     });

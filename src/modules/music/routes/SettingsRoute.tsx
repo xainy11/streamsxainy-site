@@ -699,11 +699,13 @@ export const SettingsRoute: React.FC = () => {
                   {cloudUser ? cloudUser.displayName || cloudUser.email || 'Google Account' : 'Not Signed In'}
                 </p>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
-                  cloudUser
-                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
-                    : 'bg-white/10 text-[#a3a3a3] border-white/10'
+                  cloudError
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                    : cloudUser
+                      ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                      : 'bg-white/10 text-[#a3a3a3] border-white/10'
                 }`}>
-                  {cloudUser ? 'Synced' : 'Local Only'}
+                  {cloudError ? 'Paused' : cloudUser ? 'Synced' : 'Local Only'}
                 </span>
               </div>
               <p className="text-xs text-[#a3a3a3] truncate mt-0.5">

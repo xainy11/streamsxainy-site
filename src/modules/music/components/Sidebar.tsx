@@ -56,6 +56,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const cloudUser = useCloudSyncStore((state) => state.user);
   const cloudSyncing = useCloudSyncStore((state) => state.isSyncing);
   const cloudSigningIn = useCloudSyncStore((state) => state.isSigningIn);
+  const cloudError = useCloudSyncStore((state) => state.error);
 
   const channels = useSessionStore((state) => state.channels);
   const activeChannel = useSessionStore((state) => state.activeChannel);
@@ -531,11 +532,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Link
               to="/music/settings"
               onClick={onCloseMobile}
-              title={`Cloud Synced as ${cloudUser.email || cloudUser.displayName || 'User'}`}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-emerald-500/12 hover:bg-emerald-500/20 text-[11px] font-medium text-emerald-300 transition-colors"
+              title={cloudError || `Cloud Synced as ${cloudUser.email || cloudUser.displayName || 'User'}`}
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-colors ${
+                cloudError
+                  ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300'
+                  : 'bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-300'
+              }`}
             >
               <Cloud className="w-3.5 h-3.5 shrink-0" />
-              <span>{cloudSyncing ? 'Syncing…' : 'Synced'}</span>
+              <span>{cloudSyncing ? 'Syncing…' : cloudError ? 'Paused' : 'Synced'}</span>
             </Link>
           ) : (
             <button
