@@ -1,9 +1,8 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/xainy11/streamsxainy-site/main/public/og-image.png" alt="Xainy — movies, shows, sports, live TV and music" width="100%" />
 
   # Xainy
 
-  **One beautifully connected place for movies, TV, anime, live sports, IPTV, and music.**
+  **Movies, TV, anime, live sports, IPTV, and music — in one place.**
 
   <a href="https://www.xainy.me"><img src="https://img.shields.io/badge/Launch%20Xainy-FF3D81?style=for-the-badge&logo=google-chrome&logoColor=white" alt="Launch Xainy" /></a>
   <img src="https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=0B0B0D" alt="React 18" />
