@@ -10,7 +10,8 @@ import { useNavigate } from 'react-router-dom';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { useListenTogetherStore } from '../store/useListenTogetherStore';
 import { listenTogetherClient } from '../api/listenTogether';
-import { fetchLyrics } from '../api/lyrics';
+import { fetchLyrics, formatLyricsSourceLabel } from '../api/lyrics';
+import { WordSyncedLyricLine } from './WordSyncedLyricLine';
 import { resolveHiresDownload } from '../api/hiresStream';
 import { resolveArtistId, resolveAlbumId } from '../api/innertube';
 import { resolveSoundCloudArtistId, findSoundCloudPlaylistForTrack } from '../api/soundcloud';
@@ -1150,23 +1151,44 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                   <p className="text-sm font-medium">Loading synchronized lyrics...</p>
                 </div>
               ) : activeLyrics?.synced && activeLyrics.synced.length > 0 ? (
-                activeLyrics.synced.map((line, idx) => {
-                  const isActive = idx === activeLineIdx;
-                  return (
-                    <div
-                      key={`ml-${line.time}-${idx}`}
-                      ref={isActive ? mobileActiveLineRef : null}
-                      onClick={() => emitPartySeek(line.time)}
-                      className={`transition-all duration-300 leading-snug tracking-tight ${
-                        canControlPlayback ? 'cursor-pointer' : 'cursor-default'
-                      } ${
-                        isActive ? 'text-white font-extrabold text-2xl' : 'text-white/30 font-bold text-xl'
-                      }`}
-                    >
-                      {line.text}
-                    </div>
-                  );
-                })
+                <>
+                  {activeLyrics.synced.map((line, idx) => {
+                    const isActive = idx === activeLineIdx;
+                    const isPast = idx < activeLineIdx;
+                    return (
+                      <div
+                        key={`ml-${line.time}-${idx}`}
+                        ref={isActive ? mobileActiveLineRef : null}
+                        onClick={() => emitPartySeek(line.time)}
+                        className={`transition-all duration-300 leading-snug tracking-tight ${
+                          canControlPlayback ? 'cursor-pointer' : 'cursor-default'
+                        } ${line.isBackground ? 'italic pl-4 ' : ''}${
+                          isActive
+                            ? line.isBackground
+                              ? 'text-white/90 font-bold text-lg'
+                              : 'text-white font-extrabold text-2xl'
+                            : isPast
+                              ? line.isBackground
+                                ? 'text-white/30 font-semibold text-base'
+                                : 'text-white/38 font-bold text-xl'
+                              : line.isBackground
+                                ? 'text-white/20 font-semibold text-base'
+                                : 'text-white/28 font-bold text-xl'
+                        }`}
+                      >
+                        <WordSyncedLyricLine
+                          line={line}
+                          currentTime={effectiveTime}
+                          isActive={isActive}
+                          isPast={isPast}
+                        />
+                      </div>
+                    );
+                  })}
+                  <p className="pt-4 text-[11px] font-medium text-white/35">
+                    {formatLyricsSourceLabel(activeLyrics)}
+                  </p>
+                </>
               ) : activeLyrics?.plain ? (
                 <div className="whitespace-pre-line text-xl font-bold leading-relaxed text-white/85">
                   {activeLyrics.plain}
@@ -1998,6 +2020,7 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                 <div className="space-y-8 xl:space-y-10 py-16">
                   {activeLyrics.synced.map((line, idx) => {
                     const isActive = idx === activeLineIdx;
+                    const isPast = idx < activeLineIdx;
 
                     return (
                       <div
@@ -2007,16 +2030,32 @@ export const ImmersivePlayerOverlay: React.FC<ImmersivePlayerOverlayProps> = ({
                         title={canControlPlayback ? 'Jump to this line' : undefined}
                         className={`transition-all duration-300 rounded-xl px-3 py-1.5 leading-snug tracking-tight select-none ${
                           canControlPlayback ? 'cursor-pointer hover:bg-white/[0.04]' : 'cursor-default'
-                        } ${
+                        } ${line.isBackground ? 'italic pl-8 ' : ''}${
                           isActive
-                            ? 'text-white font-extrabold text-[34px] xl:text-[44px] scale-[1.01] origin-left'
-                            : 'text-white/28 hover:text-white/75 font-bold text-[28px] xl:text-[34px]'
+                            ? line.isBackground
+                              ? 'text-white/90 font-bold text-[22px] xl:text-[26px]'
+                              : 'text-white font-extrabold text-[34px] xl:text-[44px] scale-[1.01] origin-left'
+                            : isPast
+                              ? line.isBackground
+                                ? 'text-white/32 hover:text-white/65 font-semibold text-[18px] xl:text-[22px]'
+                                : 'text-white/36 hover:text-white/75 font-bold text-[28px] xl:text-[34px]'
+                              : line.isBackground
+                                ? 'text-white/22 hover:text-white/55 font-semibold text-[18px] xl:text-[22px]'
+                                : 'text-white/28 hover:text-white/75 font-bold text-[28px] xl:text-[34px]'
                         }`}
                       >
-                        {line.text}
+                        <WordSyncedLyricLine
+                          line={line}
+                          currentTime={effectiveTime}
+                          isActive={isActive}
+                          isPast={isPast}
+                        />
                       </div>
                     );
                   })}
+                  <p className="px-3 pt-4 text-xs font-medium text-white/35">
+                    {formatLyricsSourceLabel(activeLyrics)}
+                  </p>
                 </div>
               ) : activeLyrics?.plain ? (
                 <div className="whitespace-pre-line text-2xl xl:text-3xl font-bold leading-relaxed text-white/80 py-10 px-2">

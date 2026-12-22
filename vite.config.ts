@@ -67,6 +67,7 @@ export default defineConfig(({ mode }) => {
           server.middlewares.use('/api/anilist', adaptAndCall('./api/anilist.js'));
           server.middlewares.use('/api/youtubei', adaptAndCall('./api/youtubei.js'));
           server.middlewares.use('/api/paxsenix-lyrics', adaptAndCall('./api/paxsenix-lyrics.js'));
+          server.middlewares.use('/api/better-lyrics', adaptAndCall('./api/better-lyrics.js'));
         },
       },
     ],

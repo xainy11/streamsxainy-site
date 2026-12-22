@@ -71,18 +71,27 @@ export interface SyncedLyricWord {
   text: string;
   start: number; // seconds
   end: number;   // seconds
+  /** False when directly joined to the next syllable (e.g. "e" + "nough"). Defaults to true. */
+  spaceAfter?: boolean;
 }
 
 export interface SyncedLyricLine {
   time: number; // in seconds
+  end?: number; // in seconds
   text: string;
   words?: SyncedLyricWord[];
+  /** True for background/backing vocal lines (ttm:role="x-bg") */
+  isBackground?: boolean;
+  /** Optional vocalist agent ID (e.g. "v1", "v2") for duets */
+  agent?: string;
 }
 
 export interface LyricsData {
   plain?: string;
   ttml?: string;
   synced?: SyncedLyricLine[];
+  provider?: string;
+  hasWordTiming?: boolean;
 }
 
 export interface AddonManifest {

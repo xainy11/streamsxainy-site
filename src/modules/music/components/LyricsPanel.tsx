@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Mic2, Disc, Maximize2, Minimize2 } from 'lucide-react';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
-import { fetchLyrics } from '../api/lyrics';
+import { fetchLyrics, formatLyricsSourceLabel } from '../api/lyrics';
 import { SteeredClock } from '../player/SteeredClock';
+import { WordSyncedLyricLine } from './WordSyncedLyricLine';
 
 // Dynamically import AmLyrics from @uimaxbai/am-lyrics/react if supported
 let AmLyricsLoader: Promise<any> | null = null;
@@ -65,7 +66,12 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
     let isCurrent = true;
     setIsLoadingLyrics(true);
 
-    fetchLyrics(currentTrack.artist, currentTrack.title, currentTrack.duration).then(data => {
+    fetchLyrics(
+      currentTrack.artist,
+      currentTrack.title,
+      currentTrack.duration,
+      currentTrack.youtubeId
+    ).then(data => {
       if (isCurrent) {
         setLyrics(data);
         setIsLoadingLyrics(false);
@@ -90,7 +96,9 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
   if (!showLyrics || !currentTrack) return null;
 
   // Find active line index
-  const hasWordTiming = Boolean(activeLyrics?.synced?.some(l => l.words && l.words.length > 0));
+  const hasWordTiming = Boolean(
+    activeLyrics?.hasWordTiming || activeLyrics?.synced?.some(l => l.words && l.words.length > 0)
+  );
   const activeLineIdx = activeLyrics?.synced
     ? activeLyrics.synced.findIndex((line, i) => {
         const nextTime = activeLyrics.synced![i + 1]?.time ?? Infinity;
@@ -148,11 +156,11 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
 
       {/* Lyrics Content Container */}
       {AmLyricsComponent ? (
-        /* Word/syllable-synced karaoke lyrics via @uimaxbai/am-lyrics —
-           queries lrc.red, BiniLyrics, Unison, LRCLib, Genius & LyricsPlus */
+        /* Word/syllable-synced karaoke lyrics via @uimaxbai/am-lyrics powered by
+           Better Lyrics TTML first, with automatic fallback when unavailable */
         <div className="relative z-10 flex-1 min-h-0 px-3 sm:px-6">
           <AmLyricsComponent
-            key={currentTrack.id}
+            key={`${currentTrack.id}-${hasWordTiming ? 'ttml' : 'auto'}`}
             songTitle={currentTrack.title}
             songArtist={currentTrack.artist}
             songAlbum={currentTrack.album}
@@ -180,7 +188,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
             <p className="text-sm font-semibold">Loading synchronized lyrics...</p>
           </div>
         ) : activeLyrics?.synced && activeLyrics.synced.length > 0 ? (
-          /* Synced Lines with glowing focus, blur transitions & click-to-seek */
+          /* Synced Lines with word/syllable karaoke fill, blur transitions & click-to-seek */
           <div className="max-w-xl mx-auto space-y-6 py-10">
             {activeLyrics.synced.map((line, idx) => {
               const isActive = idx === activeLineIdx;
@@ -192,14 +200,28 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
                   ref={isActive ? activeLineRef : null}
                   onClick={() => onSeek(line.time)}
                   className={`cursor-pointer transition-all duration-300 rounded-2xl px-4 py-2 font-black leading-tight ${
+                    line.isBackground ? 'italic pl-8 ' : ''
+                  }${
                     isActive
-                      ? 'text-white text-2xl sm:text-3xl lg:text-4xl scale-[1.03] text-shadow-lg text-[#ff8093] filter drop-shadow-[0_4px_16px_rgba(250,36,60,0.4)]'
+                      ? line.isBackground
+                        ? 'text-white/90 text-lg sm:text-xl lg:text-2xl scale-[1.01]'
+                        : 'text-white text-2xl sm:text-3xl lg:text-4xl scale-[1.03] filter drop-shadow-[0_4px_16px_rgba(255,255,255,0.18)]'
                       : isPast
-                        ? 'text-white/40 text-xl sm:text-2xl hover:text-white/70 filter blur-[0.4px]'
-                        : 'text-white/20 text-xl sm:text-2xl hover:text-white/60 filter blur-[0.8px]'
+                        ? line.isBackground
+                          ? 'text-white/30 text-base sm:text-lg hover:text-white/60'
+                          : 'text-white/40 text-xl sm:text-2xl hover:text-white/70 filter blur-[0.4px]'
+                        : line.isBackground
+                          ? 'text-white/20 text-base sm:text-lg hover:text-white/50'
+                          : 'text-white/20 text-xl sm:text-2xl hover:text-white/60 filter blur-[0.8px]'
                   }`}
                 >
-                  {line.text}
+                  <WordSyncedLyricLine
+                    line={line}
+                    currentTime={steeredTime}
+                    isActive={isActive}
+                    isPast={isPast}
+                    activeColor="#ff8093"
+                  />
                 </div>
               );
             })}
@@ -223,7 +245,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
       )}
 
       <div className="relative z-10 px-6 py-3 border-t border-white/10 backdrop-blur-xl bg-black/30 flex items-center justify-between text-[11px] text-white/45">
-        <span>{hasWordTiming ? 'Word-synced lyrics' : 'Synchronized lyrics'}</span>
+        <span>{formatLyricsSourceLabel(activeLyrics)}</span>
         <span className="text-white/60">Click any line to seek</span>
       </div>
 
