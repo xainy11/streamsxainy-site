@@ -34,17 +34,39 @@ const cacheKeyFor = (url, method, body) => {
 
 const isCacheable = (url) => !url.includes('/player');
 
+const b64urlEncode = (s) =>
+  Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64urlDecode = (s) => {
+  const b64 = String(s).replace(/-/g, '+').replace(/_/g, '/');
+  return Buffer.from(b64, 'base64').toString('utf8');
+};
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
   if (req.method === 'OPTIONS') return res.status(204).end();
-  if (req.method !== 'POST') {
+  if (req.method !== 'POST' && req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { url, method = 'POST', headers = {}, body } = req.body || {};
+  // GET carries the same payload base64url-encoded in the query string so the
+  // response is CDN-cacheable at the edge (POSTs always hit a lambda).
+  let url, method, headers, body;
+  if (req.method === 'GET') {
+    const q = req.query || {};
+    try {
+      url = b64urlDecode(q.u || '');
+      method = q.m ? b64urlDecode(q.m) : 'POST';
+      headers = q.h ? JSON.parse(b64urlDecode(q.h)) : {};
+      body = q.b ? b64urlDecode(q.b) : undefined;
+    } catch {
+      return res.status(400).json({ error: 'Invalid query params' });
+    }
+  } else {
+    ({ url, method = 'POST', headers = {}, body } = req.body || {});
+  }
   if (typeof url !== 'string') {
     return res.status(400).json({ error: 'Missing url' });
   }
@@ -90,10 +112,20 @@ export default async function handler(req, res) {
 
   const cacheable = isCacheable(url);
   const cacheKey = cacheable ? cacheKeyFor(url, upstreamMethod, upstreamBody ?? body) : null;
+  // GET requests for cacheable catalog endpoints get edge-cached by the CDN —
+  // repeat requests from any user are served without touching a lambda.
+  const cdnCacheable = req.method === 'GET' && cacheable;
+  const setCdnCache = () => {
+    if (cdnCacheable) {
+      res.setHeader('Cache-Control', 'public, s-maxage=290, stale-while-revalidate=600');
+    }
+  };
+
   if (cacheKey) {
     const hit = responseCache.get(cacheKey);
     if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
       res.setHeader('x-proxy-cache', 'HIT');
+      setCdnCache();
       return res.status(hit.status).json(hit.payload);
     }
   }
@@ -131,6 +163,7 @@ export default async function handler(req, res) {
     }
 
     res.setHeader('x-proxy-cache', 'MISS');
+    if (upstream.ok) setCdnCache();
     res.status(upstream.status).json(payload);
   } catch (err) {
     res.status(502).json({ error: 'Upstream request failed', message: String(err?.message || err) });

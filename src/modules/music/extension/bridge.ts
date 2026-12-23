@@ -547,11 +547,26 @@ export class XainyMusicBridge {
 
   private localProxyUnavailable = false;
 
+  /** UTF-8-safe base64url encode (btoa alone breaks on non-Latin1 chars). */
+  private b64urlEncodeStr(s: string): string {
+    const bytes = new TextEncoder().encode(s);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  private parseProxyPayload(res: Response): Promise<any> {
+    return res.json().catch(() => null);
+  }
+
   /**
    * Routes a YouTube InnerTube API call through the site's own serverless function
    * (/api/youtubei). Server-side fetch bypasses CORS, so the public catalog
    * works without the extension (especially on mobile phones). Remembers when
    * /api/youtubei isn't hosted locally so subsequent requests don't spam 404s.
+   *
+   * Cacheable catalog calls (everything except /player) go out as GET so the
+   * CDN can edge-cache them — POSTs always cold-start a lambda per request.
    */
   private async fetchViaServerlessProxy(
     url: string,
@@ -571,25 +586,49 @@ export class XainyMusicBridge {
     const bases = this.localProxyUnavailable
       ? ['https://www.xainy.me/api/youtubei']
       : ['/api/youtubei', 'https://www.xainy.me/api/youtubei'];
+
+    const cacheable = !url.includes('/player');
     let data: any = null;
-    for (const base of bases) {
-      try {
-        const res = await fetch(base, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payload,
-        });
-        const ct = res.headers.get('content-type') || '';
-        if (!res.ok || !ct.includes('json')) {
-          if (base === '/api/youtubei' && (res.status === 404 || res.status === 405 || !ct.includes('json'))) {
-            this.localProxyUnavailable = true;
+
+    // GET path — CDN-cacheable. Skipped entirely when the local dev server
+    // doesn't implement it or the request isn't shareable.
+    if (cacheable) {
+      for (const base of bases) {
+        try {
+          const params = new URLSearchParams({
+            u: this.b64urlEncodeStr(url),
+            m: this.b64urlEncodeStr(method),
+            h: this.b64urlEncodeStr(JSON.stringify(headers || {})),
+          });
+          if (serializedBody) params.set('b', this.b64urlEncodeStr(serializedBody));
+          const res = await fetch(`${base}?${params.toString()}`);
+          const ct = res.headers.get('content-type') || '';
+          if (!res.ok || !ct.includes('json')) continue;
+          const parsed = await this.parseProxyPayload(res);
+          if (parsed && typeof parsed.status === 'number') { data = parsed; break; }
+        } catch {}
+      }
+    }
+
+    if (!data) {
+      for (const base of bases) {
+        try {
+          const res = await fetch(base, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+          });
+          const ct = res.headers.get('content-type') || '';
+          if (!res.ok || !ct.includes('json')) {
+            if (base === '/api/youtubei' && (res.status === 404 || res.status === 405 || !ct.includes('json'))) {
+              this.localProxyUnavailable = true;
+            }
+            continue;
           }
-          continue;
-        }
-        data = await res.json();
-        if (data && typeof data.status === 'number') break;
-        data = null;
-      } catch {}
+          const parsed = await this.parseProxyPayload(res);
+          if (parsed && typeof parsed.status === 'number') { data = parsed; break; }
+        } catch {}
+      }
     }
     if (!data) return null;
     const resHeaders = new Headers();
