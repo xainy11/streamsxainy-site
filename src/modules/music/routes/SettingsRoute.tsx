@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { extensionBridge } from '../extension/bridge';
+import { openExtensionInstall } from '../components/ExtensionBanner';
 import { useMusicPlayerStore, isDiscordRpcEnabled, setDiscordRpcEnabled } from '../store/useMusicPlayerStore';
 import { getInstalledAddons, saveInstalledAddons, fetchAddonManifest } from '../api/addons';
 import { SpotifyIcon, YouTubeMusicIcon, DiscordIcon, ExtensionIcon } from '../../../components/BrandIcons';
@@ -550,15 +551,14 @@ export const SettingsRoute: React.FC = () => {
         {/* Extension */}
         <Row
           right={
-            <a
-              href="https://github.com/anassar12jS/bitchord-extension"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center gap-1.5 transition-all border border-white/10"
+            <button
+              type="button"
+              onClick={openExtensionInstall}
+              className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center gap-1.5 transition-all border border-white/10 cursor-pointer"
             >
               <span>Get</span>
               <ExternalLink className="w-3.5 h-3.5" />
-            </a>
+            </button>
           }
         >
           <div className="flex items-center gap-4 min-w-0">
@@ -573,7 +573,7 @@ export const SettingsRoute: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-[#a3a3a3] truncate mt-0.5">
-                Required for YouTube Music, Spotify, and Discord — load unpacked from GitHub
+                Required for YouTube Music, Spotify, and Discord — ~2 min guided install
               </p>
             </div>
           </div>

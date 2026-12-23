@@ -24,6 +24,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMusicPlayerStore } from '../store/useMusicPlayerStore';
 import { extensionBridge } from '../extension/bridge';
+import { openExtensionInstall } from './ExtensionBanner';
 import { useListenTogetherStore } from '../store/useListenTogetherStore';
 import { useCloudSyncStore, signInWithCloudGoogle } from '../../../../services/cloudSync';
 
@@ -566,16 +567,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
               Bridge connected
             </span>
           ) : (
-            <a
-              href="https://chromewebstore.google.com/detail/bitchord-companion/pkddffeebcmhhanjcigilehaeonkkfih"
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
+              onClick={openExtensionInstall}
               title="Install Companion Extension"
-              className="inline-flex items-center gap-1.5 text-[10px] text-[#8e8e98] hover:text-white transition-colors"
+              className="inline-flex items-center gap-1.5 text-[10px] text-[#8e8e98] hover:text-white transition-colors cursor-pointer bg-transparent border-0 p-0"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
               Get bridge
-            </a>
+            </button>
           )}
         </div>
       </div>
