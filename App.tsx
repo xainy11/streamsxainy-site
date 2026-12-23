@@ -10,7 +10,8 @@ import { getTheme, getMode, setMode as setStorageMode, themeToRgb } from './serv
 import { Film, Loader2 } from 'lucide-react';
 import { TMDBResult } from './types';
 import { warmIdleRoutes } from './services/routePreloader';
-import { initCloudSync } from './services/cloudSync';
+// cloudSync (and the whole Firebase SDK it pulls in) is loaded lazily below —
+// keeping it out of the entry chunk saves ~700KB of parse/execute on first load.
 import { useMusicPlayerStore } from './src/modules/music/store/useMusicPlayerStore';
 import { useListenTogetherStore } from './src/modules/music/store/useListenTogetherStore';
 
@@ -108,7 +109,26 @@ const App: React.FC = () => {
   }, [location.pathname, musicActiveNow, partyActive]);
 
   useEffect(() => {
-    initCloudSync();
+    let cancelled = false;
+    let idleId: number | undefined;
+    let timeoutId: number | undefined;
+    const start = () => {
+      import('./services/cloudSync')
+        .then((m) => { if (!cancelled) m.initCloudSync(); })
+        .catch(() => {});
+    };
+    // Defer until the browser is idle so Firebase doesn't compete with first render
+    const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (typeof window !== 'undefined' && typeof ric === 'function') {
+      idleId = ric.call(window, start, { timeout: 4000 });
+    } else {
+      timeoutId = window.setTimeout(start, 1500);
+    }
+    return () => {
+      cancelled = true;
+      if (idleId !== undefined) (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(idleId);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
   }, []);
 
   useEffect(() => {

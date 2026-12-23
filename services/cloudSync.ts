@@ -1,26 +1,6 @@
 import { create } from 'zustand';
-import {
-  User,
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-} from 'firebase/auth';
-import {
-  doc,
-  getDoc,
-  setDoc,
-  updateDoc,
-  onSnapshot,
-  serverTimestamp,
-  Unsubscribe,
-} from 'firebase/firestore';
-import {
-  auth,
-  db,
-  googleProvider,
-  OperationType,
-  handleFirestoreError,
-} from '../src/firebase';
+import type { User } from 'firebase/auth';
+import type { Unsubscribe } from 'firebase/firestore';
 import {
   getWatchlist,
   getHistory,
@@ -48,6 +28,53 @@ import {
 } from '../src/modules/music/api/soundcloud';
 import type { ContinueWatchingItem, IPTVChannel, TMDBResult } from '../types';
 import type { MusicTrack, Playlist } from '../src/modules/music/types';
+
+// Firebase is loaded lazily — this module is imported by UI components for the
+// sync store, so a static firebase/* import would drag ~700KB into the entry
+// chunk for every visitor, signed in or not.
+type FirebaseBundle = {
+  auth: import('firebase/auth').Auth;
+  db: import('firebase/firestore').Firestore;
+  googleProvider: import('firebase/auth').GoogleAuthProvider;
+  OperationType: typeof import('../src/firebase').OperationType;
+  handleFirestoreError: typeof import('../src/firebase').handleFirestoreError;
+  onAuthStateChanged: typeof import('firebase/auth').onAuthStateChanged;
+  signInWithPopup: typeof import('firebase/auth').signInWithPopup;
+  signOut: typeof import('firebase/auth').signOut;
+  doc: typeof import('firebase/firestore').doc;
+  getDoc: typeof import('firebase/firestore').getDoc;
+  setDoc: typeof import('firebase/firestore').setDoc;
+  updateDoc: typeof import('firebase/firestore').updateDoc;
+  onSnapshot: typeof import('firebase/firestore').onSnapshot;
+  serverTimestamp: typeof import('firebase/firestore').serverTimestamp;
+};
+
+let firebasePromise: Promise<FirebaseBundle> | null = null;
+const getFirebase = (): Promise<FirebaseBundle> => {
+  if (!firebasePromise) {
+    firebasePromise = Promise.all([
+      import('../src/firebase'),
+      import('firebase/auth'),
+      import('firebase/firestore'),
+    ]).then(([app, authMod, fs]) => ({
+      auth: app.auth,
+      db: app.db,
+      googleProvider: app.googleProvider,
+      OperationType: app.OperationType,
+      handleFirestoreError: app.handleFirestoreError,
+      onAuthStateChanged: authMod.onAuthStateChanged,
+      signInWithPopup: authMod.signInWithPopup,
+      signOut: authMod.signOut,
+      doc: fs.doc,
+      getDoc: fs.getDoc,
+      setDoc: fs.setDoc,
+      updateDoc: fs.updateDoc,
+      onSnapshot: fs.onSnapshot,
+      serverTimestamp: fs.serverTimestamp,
+    }));
+  }
+  return firebasePromise;
+};
 
 const PREFS_UPDATED_KEY = 'xainy_prefs_client_updated_at';
 
@@ -268,6 +295,36 @@ const lastHashes = {
   music: '',
 };
 
+// clientUpdatedAt of the last write we made per doc — used to recognise our
+// own onSnapshot echo and skip the expensive local-payload rebuild + merge.
+const lastWriteClientTs = new Map<string, number>();
+
+// Which sync docs have pending local changes. A progress save shouldn't force
+// a rebuild+stringify of the (potentially huge) music playlist payload.
+const dirtySyncDocs = { prefs: false, cinema: false, music: false };
+
+const CINEMA_SYNC_KEYS = new Set([
+  'xainy_watchlist',
+  'xainy_history',
+  'xainy_progress',
+  'xainy_tv_favorites',
+  'xainy_sports_favorites',
+]);
+const PREFS_SYNC_KEYS = new Set([
+  'xainy_theme',
+  'xainy_mode',
+  'xainy_default_server',
+  'xainy_autoplay_next',
+]);
+const PREFS_SYNC_REASONS = new Set([
+  'audioQuality',
+  'autoplayRadio',
+  'crossfade',
+  'playbackRate',
+  'volume',
+]);
+const MUSIC_SYNC_REASONS = new Set(['likes', 'recent']);
+
 const QUOTA_COOLDOWN_KEY = 'xainy_firestore_quota_until';
 const PROFILE_HASH_KEY = 'xainy_cloud_profile_hash';
 const QUOTA_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 hours pause on quota-exhausted
@@ -359,44 +416,49 @@ async function upsertSyncDocument(
   pathSegments: [string, string, string] | [string, string],
   updatableFields: Record<string, unknown>
 ): Promise<void> {
-  const user = auth.currentUser;
+  const fb = await getFirebase();
+  const user = fb.auth.currentUser;
   if (!user || isQuotaPaused()) return;
 
   const fullPath = pathSegments.join('/');
   const ref =
     pathSegments.length === 2
-      ? doc(db, pathSegments[0], pathSegments[1])
-      : doc(db, pathSegments[0], pathSegments[1], 'sync', pathSegments[2]);
+      ? fb.doc(fb.db, pathSegments[0], pathSegments[1])
+      : fb.doc(fb.db, pathSegments[0], pathSegments[1], 'sync', pathSegments[2]);
 
   try {
     let exists = docExistsMap.get(fullPath);
     if (exists === undefined) {
-      const snap = await getDoc(ref);
+      const snap = await fb.getDoc(ref);
       exists = snap.exists();
       docExistsMap.set(fullPath, exists);
     }
 
+    const clientTs = updatableFields.clientUpdatedAt;
     if (exists) {
-      await updateDoc(ref, {
+      await fb.updateDoc(ref, {
         ...updatableFields,
-        updatedAt: serverTimestamp(),
+        updatedAt: fb.serverTimestamp(),
       });
     } else {
-      await setDoc(ref, {
+      await fb.setDoc(ref, {
         ownerId: user.uid,
         ...updatableFields,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        createdAt: fb.serverTimestamp(),
+        updatedAt: fb.serverTimestamp(),
       });
       docExistsMap.set(fullPath, true);
     }
+    // Remember the clientUpdatedAt we wrote so our own snapshot echo can be
+    // recognised and skipped instead of triggering a full merge/rebuild.
+    if (typeof clientTs === 'number') lastWriteClientTs.set(fullPath, clientTs);
   } catch (err) {
     if (isQuotaError(err)) {
       tripQuotaBreaker();
       return;
     }
     try {
-      handleFirestoreError(err, OperationType.WRITE, fullPath);
+      fb.handleFirestoreError(err, fb.OperationType.WRITE, fullPath);
     } catch {
       const msg = err instanceof Error ? err.message : 'Cloud sync write failed.';
       useCloudSyncStore.setState({ error: msg });
@@ -424,33 +486,43 @@ async function ensureUserProfileDoc(user: User): Promise<void> {
 }
 
 async function pushAllToCloud(force = false): Promise<void> {
-  const user = auth.currentUser;
+  const fb = await getFirebase();
+  const user = fb.auth.currentUser;
   if (!user || suppressingLocalEvents || isQuotaPaused()) return;
 
   useCloudSyncStore.setState({ isSyncing: true, error: null });
   try {
-    const prefs = buildLocalPrefsPayload();
-    const prefsHash = stableHash(prefs);
-    if (force || prefsHash !== lastHashes.prefs) {
-      await upsertSyncDocument(['users', user.uid, 'prefs'], prefs);
-      if (isQuotaPaused() || useCloudSyncStore.getState().error) return;
-      lastHashes.prefs = prefsHash;
+    if (force || dirtySyncDocs.prefs) {
+      const prefs = buildLocalPrefsPayload();
+      const prefsHash = stableHash(prefs);
+      if (force || prefsHash !== lastHashes.prefs) {
+        await upsertSyncDocument(['users', user.uid, 'prefs'], prefs);
+        if (isQuotaPaused() || useCloudSyncStore.getState().error) return;
+        lastHashes.prefs = prefsHash;
+      }
+      dirtySyncDocs.prefs = false;
     }
 
-    const cinema = buildLocalCinemaPayload();
-    const cinemaHash = stableHash(cinema);
-    if (force || cinemaHash !== lastHashes.cinema) {
-      await upsertSyncDocument(['users', user.uid, 'cinema'], cinema);
-      if (isQuotaPaused() || useCloudSyncStore.getState().error) return;
-      lastHashes.cinema = cinemaHash;
+    if (force || dirtySyncDocs.cinema) {
+      const cinema = buildLocalCinemaPayload();
+      const cinemaHash = stableHash(cinema);
+      if (force || cinemaHash !== lastHashes.cinema) {
+        await upsertSyncDocument(['users', user.uid, 'cinema'], cinema);
+        if (isQuotaPaused() || useCloudSyncStore.getState().error) return;
+        lastHashes.cinema = cinemaHash;
+      }
+      dirtySyncDocs.cinema = false;
     }
 
-    const music = await buildLocalMusicPayload();
-    const musicHash = stableHash(music);
-    if (force || musicHash !== lastHashes.music) {
-      await upsertSyncDocument(['users', user.uid, 'music'], music);
-      if (isQuotaPaused() || useCloudSyncStore.getState().error) return;
-      lastHashes.music = musicHash;
+    if (force || dirtySyncDocs.music) {
+      const music = await buildLocalMusicPayload();
+      const musicHash = stableHash(music);
+      if (force || musicHash !== lastHashes.music) {
+        await upsertSyncDocument(['users', user.uid, 'music'], music);
+        if (isQuotaPaused() || useCloudSyncStore.getState().error) return;
+        lastHashes.music = musicHash;
+      }
+      dirtySyncDocs.music = false;
     }
 
     if (!isQuotaPaused() && !useCloudSyncStore.getState().error) {
@@ -461,8 +533,55 @@ async function pushAllToCloud(force = false): Promise<void> {
   }
 }
 
+// Mirrors auth.currentUser without needing the Firebase bundle loaded.
+let signedInUid: string | null = null;
+
+/**
+ * Detects a persisted Firebase Auth session WITHOUT loading the SDK — checks
+ * localStorage (legacy persistence) and the default IndexedDB store. Lets us
+ * skip downloading ~700KB of Firebase for the majority of visitors who have
+ * never signed in.
+ */
+const hasFirebaseAuthSession = (): Promise<boolean> => {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('firebase:authUser:')) return Promise.resolve(true);
+    }
+  } catch {}
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open('firebaseLocalStorageDb');
+      req.onupgradeneeded = () => {
+        try { req.transaction?.abort(); } catch {}
+      };
+      req.onerror = () => resolve(false);
+      req.onsuccess = () => {
+        const idb = req.result;
+        try {
+          if (!idb.objectStoreNames.contains('firebaseLocalStorage')) {
+            resolve(false);
+            return;
+          }
+          const tx = idb.transaction('firebaseLocalStorage', 'readonly');
+          const keysReq = tx.objectStore('firebaseLocalStorage').getAllKeys();
+          keysReq.onsuccess = () => {
+            const keys = keysReq.result || [];
+            resolve(keys.some((k) => typeof k === 'string' && k.startsWith('firebase:authUser:')));
+          };
+          keysReq.onerror = () => resolve(false);
+        } catch {
+          resolve(false);
+        }
+      };
+    } catch {
+      resolve(false);
+    }
+  });
+};
+
 function schedulePush(delayMs = 15000) {
-  if (!auth.currentUser || suppressingLocalEvents || isQuotaPaused()) return;
+  if (!signedInUid || suppressingLocalEvents || isQuotaPaused()) return;
   if (pushTimer !== null) window.clearTimeout(pushTimer);
   pushTimer = window.setTimeout(() => {
     pushTimer = null;
@@ -478,26 +597,29 @@ function detachListeners() {
   }
   unsubs = [];
   docExistsMap.clear();
+  lastWriteClientTs.clear();
   lastHashes.prefs = '';
   lastHashes.cinema = '';
   lastHashes.music = '';
+  dirtySyncDocs.prefs = dirtySyncDocs.cinema = dirtySyncDocs.music = false;
   if (pushTimer !== null) {
     window.clearTimeout(pushTimer);
     pushTimer = null;
   }
 }
 
-function attachListeners(user: User) {
+async function attachListeners(user: User) {
+  const fb = await getFirebase();
   detachListeners();
 
   const uid = user.uid;
-  const prefsRef = doc(db, 'users', uid, 'sync', 'prefs');
-  const cinemaRef = doc(db, 'users', uid, 'sync', 'cinema');
-  const musicRef = doc(db, 'users', uid, 'sync', 'music');
+  const prefsRef = fb.doc(fb.db, 'users', uid, 'sync', 'prefs');
+  const cinemaRef = fb.doc(fb.db, 'users', uid, 'sync', 'cinema');
+  const musicRef = fb.doc(fb.db, 'users', uid, 'sync', 'music');
 
   // 1. Prefs listener
   unsubs.push(
-    onSnapshot(
+    fb.onSnapshot(
       prefsRef,
       (snap) => {
         const pathKey = `users/${uid}/prefs`;
@@ -507,6 +629,8 @@ function attachListeners(user: User) {
           return;
         }
         const remote = snap.data();
+        // Own write echo — skip the merge entirely.
+        if (remote.clientUpdatedAt === lastWriteClientTs.get(pathKey)) return;
         const remoteTs = typeof remote.clientUpdatedAt === 'number' ? remote.clientUpdatedAt : 0;
         const localTs = getLocalPrefsUpdatedAt();
         if (remoteTs > localTs) {
@@ -547,7 +671,7 @@ function attachListeners(user: User) {
           return;
         }
         try {
-          handleFirestoreError(err, OperationType.GET, `users/${uid}/sync/prefs`);
+          fb.handleFirestoreError(err, fb.OperationType.GET, `users/${uid}/sync/prefs`);
         } catch {
           useCloudSyncStore.setState({ error: err.message });
         }
@@ -557,7 +681,7 @@ function attachListeners(user: User) {
 
   // 2. Cinema listener
   unsubs.push(
-    onSnapshot(
+    fb.onSnapshot(
       cinemaRef,
       (snap) => {
         const pathKey = `users/${uid}/cinema`;
@@ -567,6 +691,8 @@ function attachListeners(user: User) {
           return;
         }
         const remote = snap.data();
+        // Own write echo — skip rebuilding/merging the local payload.
+        if (remote.clientUpdatedAt === lastWriteClientTs.get(pathKey)) return;
         const local = buildLocalCinemaPayload();
 
         const mergedWatchlist = mergeUniqueById(
@@ -628,7 +754,7 @@ function attachListeners(user: User) {
           return;
         }
         try {
-          handleFirestoreError(err, OperationType.GET, `users/${uid}/sync/cinema`);
+          fb.handleFirestoreError(err, fb.OperationType.GET, `users/${uid}/sync/cinema`);
         } catch {
           useCloudSyncStore.setState({ error: err.message });
         }
@@ -638,7 +764,7 @@ function attachListeners(user: User) {
 
   // 3. Music listener
   unsubs.push(
-    onSnapshot(
+    fb.onSnapshot(
       musicRef,
       async (snap) => {
         const pathKey = `users/${uid}/music`;
@@ -649,6 +775,8 @@ function attachListeners(user: User) {
           return;
         }
         const remote = snap.data();
+        // Own write echo — skip rebuilding/merging the local payload.
+        if (remote.clientUpdatedAt === lastWriteClientTs.get(pathKey)) return;
         const local = await buildLocalMusicPayload();
 
         const mergedLikes = mergeStringUnion(
@@ -705,7 +833,7 @@ function attachListeners(user: User) {
           return;
         }
         try {
-          handleFirestoreError(err, OperationType.GET, `users/${uid}/sync/music`);
+          fb.handleFirestoreError(err, fb.OperationType.GET, `users/${uid}/sync/music`);
         } catch {
           useCloudSyncStore.setState({ error: err.message });
         }
@@ -718,58 +846,86 @@ export function initCloudSync(): void {
   if (initialized || typeof window === 'undefined') return;
   initialized = true;
 
-  const onStorageMutation = () => {
+  const onStorageMutation = (ev: Event) => {
     if (suppressingLocalEvents) return;
+    const key = (ev as CustomEvent<{ key?: string }>)?.detail?.key;
+    if (key && CINEMA_SYNC_KEYS.has(key)) {
+      dirtySyncDocs.cinema = true;
+    } else if (key && PREFS_SYNC_KEYS.has(key)) {
+      dirtySyncDocs.prefs = true;
+    } else {
+      // Unknown/unmapped key — mark everything dirty to stay safe.
+      dirtySyncDocs.prefs = dirtySyncDocs.cinema = dirtySyncDocs.music = true;
+    }
+    schedulePush(15000);
+  };
+
+  const onMusicMutation = () => {
+    if (suppressingLocalEvents) return;
+    dirtySyncDocs.music = true;
     schedulePush(15000);
   };
 
   const onPrefsMutation = () => {
     if (suppressingLocalEvents) return;
     setLocalPrefsUpdatedAt(Date.now());
+    dirtySyncDocs.prefs = true;
     schedulePush(10000);
   };
 
   window.addEventListener('xainy_storage_update', onStorageMutation);
   window.addEventListener('xainy:settings-changed', onPrefsMutation);
-  window.addEventListener('bitchord:library-updated', onStorageMutation);
+  window.addEventListener('bitchord:library-updated', onMusicMutation);
   window.addEventListener('bitchord:sync-dirty', (ev: Event) => {
     const reason = (ev as CustomEvent<{ reason?: string }>)?.detail?.reason;
-    if (
-      reason === 'audioQuality' ||
-      reason === 'autoplayRadio' ||
-      reason === 'crossfade' ||
-      reason === 'playbackRate' ||
-      reason === 'volume'
-    ) {
+    if (reason && PREFS_SYNC_REASONS.has(reason)) {
       onPrefsMutation();
+    } else if (reason && MUSIC_SYNC_REASONS.has(reason)) {
+      onMusicMutation();
     } else {
-      onStorageMutation();
+      dirtySyncDocs.prefs = dirtySyncDocs.cinema = dirtySyncDocs.music = true;
+      schedulePush(15000);
     }
   });
 
-  onAuthStateChanged(auth, async (user) => {
-    useCloudSyncStore.setState({
-      user: toCloudUser(user),
-      authReady: true,
-      error: null,
-    });
+  // Only pay the Firebase download when a persisted session actually exists.
+  // Mid-session sign-ins go through signInWithCloudGoogle, which loads it on demand.
+  void hasFirebaseAuthSession()
+    .then((hasSession) => {
+      if (!hasSession) return null;
+      return getFirebase();
+    })
+    .then((fb) => {
+      if (!fb) return;
+      fb.onAuthStateChanged(fb.auth, async (user) => {
+        signedInUid = user?.uid ?? null;
+        useCloudSyncStore.setState({
+          user: toCloudUser(user),
+          authReady: true,
+          error: null,
+        });
 
-    if (user) {
-      await ensureUserProfileDoc(user);
-      attachListeners(user);
-    } else {
-      detachListeners();
-    }
-  });
+        if (user) {
+          await ensureUserProfileDoc(user);
+          void attachListeners(user);
+        } else {
+          detachListeners();
+        }
+      });
+    })
+    .catch(() => {});
 }
 
 export async function signInWithCloudGoogle(): Promise<void> {
   useCloudSyncStore.setState({ isSigningIn: true, error: null });
   try {
-    const cred = await signInWithPopup(auth, googleProvider);
+    const fb = await getFirebase();
+    const cred = await fb.signInWithPopup(fb.auth, fb.googleProvider);
     if (cred.user) {
+      signedInUid = cred.user.uid;
       await ensureUserProfileDoc(cred.user);
-      attachListeners(cred.user);
+      await attachListeners(cred.user);
+      dirtySyncDocs.prefs = dirtySyncDocs.cinema = dirtySyncDocs.music = true;
       await pushAllToCloud(false);
     }
   } catch (err: any) {
@@ -788,8 +944,10 @@ export async function signInWithCloudGoogle(): Promise<void> {
 
 export async function signOutCloud(): Promise<void> {
   try {
+    const fb = await getFirebase();
     detachListeners();
-    await signOut(auth);
+    signedInUid = null;
+    await fb.signOut(fb.auth);
     useCloudSyncStore.setState({
       user: null,
       lastSyncedAt: null,
@@ -801,7 +959,9 @@ export async function signOutCloud(): Promise<void> {
 }
 
 export async function syncNow(): Promise<void> {
-  if (!auth.currentUser) return;
-  await ensureUserProfileDoc(auth.currentUser);
+  const fb = await getFirebase();
+  const user = fb.auth.currentUser;
+  if (!user) return;
+  await ensureUserProfileDoc(user);
   await pushAllToCloud(true);
 }
